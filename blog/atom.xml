@@ -1,0 +1,523 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh">
+    <title>bigfish的网络博客</title>
+    <subtitle>记录技术和生活</subtitle>
+    <link rel="self" type="application/atom+xml" href="https://blog.bigfisharc.cn/atom.xml"/>
+    <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn"/>
+    <generator uri="https://www.getzola.org/">Zola</generator>
+    <updated>2026-10-25T14:30:00+08:00</updated>
+    <id>https://blog.bigfisharc.cn/atom.xml</id>
+    <entry xml:lang="zh">
+        <title>从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合</title>
+        <published>2026-10-25T14:30:00+08:00</published>
+        <updated>2026-10-25T14:30:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/</id>
+        
+        <summary type="html">&lt;p&gt;“把这个配置里的端口改成 8080。”&lt;/p&gt;
+&lt;p&gt;模型可以提出一个 &lt;code&gt;edit_file&lt;/code&gt; 调用，却不会因为自己输出了 JSON，文件就真的发生变化。程序要找到工具、校验参数、执行修改，把结果写回上下文，再决定是否请求模型下一轮。&lt;/p&gt;
+&lt;p&gt;如果只看这一件事，Agent Loop 已经足够说明问题。但当 Agent 变成一个完整应用，事情会继续扩大：模型服务要替换，工具要按插件装卸，会话要持久化，任务要取消，运行中的副作用要在作用域结束时清理，甚至同一套能力还要按不同配置隔离。&lt;/p&gt;
+&lt;p&gt;这时，rpi Agent Loop 和 Cordis 会同时出现在讨论里。它们都能被描述为“Agent 框架”，也都能参与模型和工具的调用，但它们解决的不是同一个层次的问题。&lt;/p&gt;
+&lt;p&gt;结论先放在这里：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;&lt;strong&gt;rpi Agent Loop 主要负责一次任务怎样向前推进；Cordis 主要负责一个 Agent 应用由哪些服务和插件组成，以及这些部件怎样被注入、替换、隔离和销毁。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Cordis 的 &lt;code&gt;agent-loop&lt;/code&gt; 插件本身确实实现了具体的 Agent 执行循环。因此，准确的比较对象不是“rpi loop 对 Cordis 核心”，而是“rpi-agent loop 对 Cordis 的 agent-loop 插件”，或者比较两套完整 runtime。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;本文沿着同一个 &lt;code&gt;edit_file&lt;/code&gt; 动作，从简单闭环一路看到运行时边界，再讨论各自的优缺点和组合方式。源码事实以 rpi 提交 &lt;code&gt;27bc919df41cc08846682774b48bd2aa0a33e158&lt;/code&gt;、rpi 0.5.0，以及 deepseek-harness 提交 &lt;code&gt;47f943859bef60e4160492346772ded9b24f765a&lt;/code&gt;、vendor Cordis 4.0.1、agent-loop &lt;code&gt;0.1.0-rc.5&lt;/code&gt; 为基线。没有同条件性能测试，本文不把 Rust 和 TypeScript 的语言差异写成吞吐结论。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区</title>
+        <published>2026-10-24T10:55:00+08:00</published>
+        <updated>2026-10-24T10:55:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/</id>
+        
+        <summary type="html">&lt;p&gt;你可能已经有一个能工作的 rpi 项目：代码在自己的电脑上，模型凭据也不想交给第三方平台，但每次启动 Agent 都要守着终端。&lt;strong&gt;rpi-web 解决的不是“再造一个聊天框”，而是把这个本地工作区搬到浏览器里。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;浏览器负责看见会话、文件、工具卡片和 Git diff；真正读写项目、调用模型、保存 transcript 的进程，仍然运行在你的电脑或服务器上。这个边界很重要：它既是 rpi-web 的吸引力，也是你部署远程访问时必须理解的安全边界。&lt;/p&gt;
+&lt;p&gt;下面这张图先把整条链路摆出来。看懂它，再执行安装命令，你就不会把“浏览器密码”“模型 API key”“项目目录”和“会话历史”混成一件事。&lt;/p&gt;
+&lt;figure&gt;
+  &lt;div style=&quot;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;&quot;&gt;
+    &lt;a href=&quot;/images/rpi-web-browser-guide-20261024/rpi-web-principle.html&quot;&gt;
+      &lt;img src=&quot;/images/rpi-web-browser-guide-20261024/rpi-web-principle.png&quot; alt=&quot;rpi-web 工作原理：浏览器连接 Web 服务，Web 服务为会话启动原生 rpi RPC 子进程，子进程访问项目目录和模型 Provider，会话索引与 transcript 单独保存&quot; style=&quot;display:block;width:100%;min-width:720px;max-width:none;height:auto;&quot;&gt;
+    &lt;/a&gt;
+  &lt;/div&gt;
+  &lt;figcaption&gt;图 1：rpi-web 的关键边界。桌面端直接阅读，手机端可横向拖动查看细节，也可以点击图片打开支持缩放和拖动的交互版；图中关系依据 rpi-web 项目 README 和源码整理，不代表性能测试。&lt;/figcaption&gt;
+&lt;/figure&gt;
+&lt;h2 id=&quot;xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke&quot;&gt;&lt;a class=&quot;zola-anchor&quot; href=&quot;#xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke&quot; aria-label=&quot;Anchor link for: xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke&quot;&gt;先理解三个原则：为什么它不只是一个网页壳&lt;/a&gt;&lt;/h2&gt;
+&lt;h3 id=&quot;1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti&quot;&gt;&lt;a class=&quot;zola-anchor&quot; href=&quot;#1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti&quot; aria-label=&quot;Anchor link for: 1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti&quot;&gt;1. 浏览器是观察和操作入口，不是 Agent 本体&lt;/a&gt;&lt;/h3&gt;
+&lt;p&gt;rpi-web 的前端会显示流式对话、工具调用、文件预览和 Git 变更，但项目 README 描述的运行链是 &lt;code&gt;browser → Web server → rpi --mode rpc&lt;/code&gt;。浏览器断开时，服务端的会话和项目文件并不会因此变成浏览器本地数据。&lt;/p&gt;
+&lt;h3 id=&quot;2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng&quot;&gt;&lt;a class=&quot;zola-anchor&quot; href=&quot;#2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng&quot; aria-label=&quot;Anchor link for: 2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng&quot;&gt;2. 一次打开的会话，对应一个原生 rpi 子进程&lt;/a&gt;&lt;/h3&gt;
+&lt;p&gt;Web 服务负责把浏览器请求接到会话运行时。每个打开的会话都有独立的 native host，因此“新建会话”不是换一个网页标签，而是建立一条独立的 Agent 上下文。工具真正执行在哪里？在运行 Web 服务的那台机器上。&lt;/p&gt;
+&lt;h3 id=&quot;3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun&quot;&gt;&lt;a class=&quot;zola-anchor&quot; href=&quot;#3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun&quot; aria-label=&quot;Anchor link for: 3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun&quot;&gt;3. 可恢复性来自服务端的分层保存&lt;/a&gt;&lt;/h3&gt;
+&lt;p&gt;项目源文件、会话 transcript、registry 索引和 &lt;code&gt;projects.json&lt;/code&gt; 不是同一个文件。registry 负责会话的标题、置顶和归档等组织信息；native host 保存真正的 transcript；源码仍在项目目录。重启后要恢复历史，不能只备份一个索引文件。&lt;/p&gt;
+&lt;p&gt;因此，rpi-web 最适合三类人：想在浏览器里操作本地 Agent 的个人开发者；把项目放在家用服务器或开发机上的用户；需要查看文件和 Git 变更、又不想把执行权交给 SaaS 的团队。它不是多租户在线 IDE，也不是完整的浏览器自动化工具。&lt;/p&gt;
+&lt;p&gt;这篇文章按项目当前的 &lt;code&gt;rpi-web 0.1.7&lt;/code&gt; 资料来写，主线是从安装到完成第一次会话。先不讨论性能，也不把 &lt;code&gt;rpi-web&lt;/code&gt; 写成一个完整的 Web IDE：它目前最重要的价值，是让你用浏览器操作 rpi 的项目、会话、工具和 Git 变更。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>100 万个任务同时等待，Rust 比 Go 少用 86% 内存</title>
+        <published>2026-10-19T22:45:00+08:00</published>
+        <updated>2026-10-19T22:45:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/"/>
+        <id>https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/</id>
+        
+        <summary type="html">&lt;p&gt;同样创建 100 万个任务，让它们都停下来等待一个信号，需要多少内存？&lt;/p&gt;
+&lt;p&gt;这次本地测试中，Go 的进程 RSS 约为 &lt;strong&gt;2.56 GiB&lt;/strong&gt;，Rust/Tokio 约为 &lt;strong&gt;0.36 GiB&lt;/strong&gt;。按未舍入的中位数计算，Rust 低约 &lt;strong&gt;85.9%&lt;/strong&gt;。&lt;/p&gt;
+&lt;p&gt;这里的 Rust 任务已经交给 Tokio、实际执行并进入等待。测量后，两端都广播唤醒信号，核对了全部 100 万个任务的完成数。&lt;/p&gt;
+&lt;p&gt;这组差异，适合用来理解 Rust 无栈协程的价值：一个任务暂时没事可做时，程序需要为它保留多少东西？&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>Rust 重写 Pi：会话启动耗时降 91%，就绪内存少 78%</title>
+        <published>2026-10-19T21:55:00+08:00</published>
+        <updated>2026-10-19T21:55:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/rust-agent-runtime-worth/"/>
+        <id>https://blog.bigfisharc.cn/blog/rust-agent-runtime-worth/</id>
+        
+        <summary type="html">&lt;p&gt;同样打开一个带有 100 条历史消息的 Agent 会话，rpi 用了 &lt;strong&gt;16.9 毫秒&lt;/strong&gt;，Pi 用了 &lt;strong&gt;194.9 毫秒&lt;/strong&gt;。&lt;/p&gt;
+&lt;p&gt;等到程序就绪，rpi 的进程驻留内存是 &lt;strong&gt;21.4 MiB&lt;/strong&gt;，Pi 是 &lt;strong&gt;96.1 MiB&lt;/strong&gt;。&lt;/p&gt;
+&lt;p&gt;换成比例，Rust 版 rpi 的会话启动耗时少约 91%，就绪内存少约 78%。把历史增加到 5,000 条，rpi 在这两项上依然领先。&lt;/p&gt;
+&lt;p&gt;rpi 是用 Rust 重新实现的 Pi 编码助手，既能作为终端工具运行，也能作为库进入 Rust 应用。这篇只看它已经拿到明确收益的两个环节：&lt;strong&gt;打开已有会话，需要等多久；打开以后，占用多少内存。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;下面的数据来自 2026 年 10 月 6 日保存的基准，对比 rpi 0.3.15 与 Pi 0.87.1。本次重新核对原始记录与统计结果，没有重跑当前版本。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>把 coding agent 做成库：rpi 的架构、历史与集成取舍</title>
+        <published>2026-10-18T11:01:00+08:00</published>
+        <updated>2026-10-18T11:01:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261018-1101-ba-coding-agentzuo-cheng-ku-rpijia-gou-li-shi-yu-dui-zhao/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261018-1101-ba-coding-agentzuo-cheng-ku-rpijia-gou-li-shi-yu-dui-zhao/</id>
+        
+        <summary type="html">&lt;p&gt;“把这个配置里的端口改成 8080。”&lt;/p&gt;
+&lt;p&gt;在终端里，这是一条普通的 coding-agent 请求：读文件、修改、显示结果。如果要把同样的能力接进编辑器或内部服务，事情就多了一层。界面得知道工具什么时候开始，应用得决定取消后怎么办，进程重启后还得分清任务究竟做到了哪一步。&lt;/p&gt;
+&lt;p&gt;模型可以提出修改，却不会替应用管理这些状态。把 agent 接进产品，最终要回答的是：&lt;strong&gt;谁来对这次任务的执行过程负责？&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://github.com/bigfish1913/pi-rust&quot;&gt;rpi&lt;/a&gt; 选择先提供运行时库，再在上面构建 CLI。它最初是 Mario Zechner 发起的 &lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://github.com/earendil-works/pi&quot;&gt;Pi TypeScript SDK&lt;/a&gt; 的 Rust 重新实现，后来发展出自己的执行基础设施和插件的二进制接口（ABI）。本文核心架构以 0.5.0、提交 &lt;code&gt;e247f58&lt;/code&gt; 为准；仓外工具扩展的例子另参考 &lt;code&gt;rpi-package&lt;/code&gt; 的 &lt;code&gt;f43bfc0&lt;/code&gt;。&lt;/p&gt;
+&lt;p&gt;我看这个项目时，最关心的不是它拆出了九个 crate，而是应用拿走终端之后，剩下的运行时还能不能把一项任务交代清楚。正常跑通只是起点；中途崩溃、换成插件工具，才更能看出这些边界有没有用。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>Rust FFI 和 ABI 是什么关系？从一个字段写错的结构体说起</title>
+        <published>2026-10-17T23:05:00+08:00</published>
+        <updated>2026-10-17T23:05:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261017-2305-rust-ffihe-abishi-shen-me-guan-xi/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261017-2305-rust-ffihe-abishi-shen-me-guan-xi/</id>
+        
+        <summary type="html">&lt;p&gt;先看一个能正常跑起来、但结果是错的例子。&lt;/p&gt;
+&lt;p&gt;插件侧编译成 &lt;code&gt;cdylib&lt;/code&gt;，导出两个函数。&lt;code&gt;cdylib&lt;/code&gt; 是供其他代码加载、调用的动态库产物，不要求调用方也是 Rust：&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;rust&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;#&lt;/span&gt;&lt;span&gt;[&lt;/span&gt;&lt;span&gt;repr&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt;C&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;pub&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; struct&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; Point&lt;/span&gt;&lt;span&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;    pub&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; x&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;    pub&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; y&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;#&lt;/span&gt;&lt;span&gt;[&lt;/span&gt;&lt;span&gt;no_mangle&lt;/span&gt;&lt;span&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;pub&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; extern&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;C&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; fn&lt;/span&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt; point_new&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt;x&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; y&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt; -&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; Point&lt;/span&gt;&lt;span&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt;    Point&lt;/span&gt;&lt;span&gt; {&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; x&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; y&lt;/span&gt;&lt;span&gt; }&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;#&lt;/span&gt;&lt;span&gt;[&lt;/span&gt;&lt;span&gt;no_mangle&lt;/span&gt;&lt;span&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;pub&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; extern&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;C&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; fn&lt;/span&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt; add&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt;a&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; b&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt; -&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3&quot;&gt;    a&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt; +&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; b&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;}&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;宿主用 Windows 的 &lt;code&gt;LoadLibraryA&lt;/code&gt; / &lt;code&gt;GetProcAddress&lt;/code&gt; 加载库、查找函数。它自己也定义了一个 &lt;code&gt;Point&lt;/code&gt;，却把字段顺序写反了。下面节选类型声明和调用，&lt;code&gt;symbol_address&lt;/code&gt; 是已查到的函数地址；完整宿主源码见后文下载链接：&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;rust&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;#&lt;/span&gt;&lt;span&gt;[&lt;/span&gt;&lt;span&gt;repr&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt;C&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;struct&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; Point&lt;/span&gt;&lt;span&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3&quot;&gt;    y&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3&quot;&gt;    x&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;}&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-5 z-d-4&quot;&gt;//&lt;/span&gt;&lt;span class=&quot;z-l-5 z-d-4&quot;&gt; 从查到的地址构造函数指针；声明由宿主自己保证正确。&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;let&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; new_fn&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;:&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; extern&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt; &amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;C&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt; fn&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt;i32&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; i32&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt; -&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt; Point&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt; unsafe&lt;/span&gt;&lt;span&gt; {&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt;    std&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-8 z-d-10&quot;&gt;mem&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;::&lt;/span&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt;transmute&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt;symbol_address&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;}&lt;/span&gt;&lt;span&gt;;&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-2 z-d-8&quot;&gt;let&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; p&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt; =&lt;/span&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt; new_fn&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-7 z-d-2&quot;&gt;1&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-7 z-d-2&quot;&gt; 2&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span&gt;;&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt;println!&lt;/span&gt;&lt;span&gt;(&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;point_new(1,2) -&amp;gt; x=&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;{&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;}&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt; y=&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;{&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;}&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;&amp;quot;&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; p&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;.&lt;/span&gt;&lt;span&gt;x&lt;/span&gt;&lt;span&gt;,&lt;/span&gt;&lt;span class=&quot;z-l-3&quot;&gt; p&lt;/span&gt;&lt;span class=&quot;z-d-8&quot;&gt;.&lt;/span&gt;&lt;span&gt;y&lt;/span&gt;&lt;span&gt;)&lt;/span&gt;&lt;span&gt;;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;在 rustc 1.94.0、&lt;code&gt;x86_64-pc-windows-msvc&lt;/code&gt; 环境下，这个实验打印：&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;add(2,3) = 5&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;point_new(1,2) -&amp;gt; x=2 y=1&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;没有编译错误、链接错误，也没有崩溃。插件返回的第一个整数是 &lt;code&gt;1&lt;/code&gt;，宿主却把它当作 &lt;code&gt;y&lt;/code&gt;；第二个整数是 &lt;code&gt;2&lt;/code&gt;，宿主把它当作 &lt;code&gt;x&lt;/code&gt;。&lt;/p&gt;
+&lt;p&gt;这个例子里，两个结构体的字段类型、大小和对齐恰好相同，交换字段名没有改变底层传递形状。错的是双方对这些字节的解释。它提醒我们：&lt;strong&gt;调用能完成，不等于接口约定一致。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;本文先解释这个 &lt;code&gt;Point&lt;/code&gt;，再看调用约定、符号、内存和失败处理。最后把它们对回上一篇《&lt;a href=&quot;https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/&quot;&gt;从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的&lt;/a&gt;》中的插件接口。不需要先读上一篇。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>DeepSeek 又更新了一个小版本：改了什么，该怎么看？</title>
+        <published>2026-10-17T19:49:00+08:00</published>
+        <updated>2026-10-17T19:49:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/pareto-performance-cost/"/>
+        <id>https://blog.bigfisharc.cn/blog/pareto-performance-cost/</id>
+        
+        <content type="html" xml:base="https://blog.bigfisharc.cn/blog/pareto-performance-cost/">&lt;p&gt;DeepSeek V4.1 Flash 又更新了，版本变成了 V4.1-Flash-1017。按发布文的说法，网页端、APP 和 API 已经同步切换到新版。&lt;/p&gt;
+&lt;p&gt;看版本名，这更像一次沿着现有产品继续打磨的更新。它具体改了什么，为什么值得关注？读完发布文，我认为应该把注意力放在三件事上：&lt;strong&gt;同样的任务能否完成得更好、更快、更省；能否少靠用户指挥，把完整项目做出来；搜索工具开放后，使用方式和账单会有什么变化。&lt;/strong&gt;&lt;/p&gt;
+&lt;table&gt;&lt;thead&gt;&lt;tr&gt;&lt;th&gt;更新重点&lt;/th&gt;&lt;th&gt;发布文说了什么&lt;/th&gt;&lt;th&gt;对使用者意味着什么&lt;/th&gt;&lt;/tr&gt;&lt;/thead&gt;&lt;tbody&gt;
+&lt;tr&gt;&lt;td&gt;任务效率&lt;/td&gt;&lt;td&gt;基准成绩提升，任务耗时和输出长度缩短&lt;/td&gt;&lt;td&gt;需要同时观察完成效果、等待时间和整项任务费用&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;完整项目开发&lt;/td&gt;&lt;td&gt;加强游戏、3D 建模等从零开发能力，适配多个执行框架&lt;/td&gt;&lt;td&gt;可以尝试把更完整的目标交给模型，再检查它能独立推进到哪一步&lt;/td&gt;&lt;/tr&gt;
+&lt;tr&gt;&lt;td&gt;搜索接口开放&lt;/td&gt;&lt;td&gt;开放 Search、Fetch，公布按次价格及部分调用的计费时间&lt;/td&gt;&lt;td&gt;接入工具更方便，也需要把工具调用计入预算&lt;/td&gt;&lt;/tr&gt;
+&lt;/tbody&gt;&lt;/table&gt;
+&lt;p&gt;这三项变化并不是每位用户都同样有感。只在网页里聊天，可能更在意回答质量和等待时间；用模型做项目，关心的是代码跑不跑得通、要接手几次；自己接 API，则还要看框架适配和完整账单。&lt;/p&gt;
+&lt;p&gt;本文依据所提供的发布文文字解读。用户提供了发布文里的一张配图，即下面的基准成绩表；性能／成本曲线图和项目演示素材仍未取得。凡这张表里没有的说法，都只是对发布文主张的解释。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;先看第一项变化：完成任务的效率。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;原文强调，新版在基准测试上取得提升，同时缩短了任务运行时间和输出长度。这比单纯说“分数更高”多了一层意思：它希望证明，成绩提高的同时，用户付出的时间和费用也减少了。&lt;/p&gt;
+&lt;p&gt;&lt;a href=&quot;/img/pareto-performance-cost/01-benchmark-scores.png&quot;&gt;&lt;img src=&quot;/img/pareto-performance-cost/01-benchmark-scores.png&quot; alt=&quot;用户提供的发布文配图：基准成绩对照表，11 行基准 × 6 个模型；表下脚注说明带 * 的数字仅测 HLE 文本子集，并注明各行使用的测试框架&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot; /&gt;&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;这是一张成绩表，不是费用图。最左一列是基准名称，往右六列依次是新版 V4.1-Flash-1017、上一版 V4.1-Flash，以及 Kimi K3、GLM、GPT、Claude Opus 5 四家对照模型（表头还带了各自的版本号，这里不逐一转录）。&lt;/p&gt;
+&lt;p&gt;先横着读第一件事：11 个基准里，新版的每个数字都高于上一版。差距最大的三项是 Terminal-Bench 4.0（42.3 对 31.2）、ProgramBench（29.1 对 20.3）和 Apex Bench v1.1（72.1 对 64.6）；差距最小的是 ZeroBench-main，51.0 对 49.0。这一半主张，表是支持的。&lt;/p&gt;
+&lt;p&gt;再竖着读第二件事：把其他几家也算进来，新版只在 DeepSWE（77.0）、Automation-Bench（60.5）、Agents&#39; Last Exam（35.4）和 Apex Bench v1.1（72.1）四项上排第一。HLE、Terminal-Bench 4.0、ProgramBench、NL2Repo-Bench、Chartography 和 BabyVision 六项的最高分属于 Claude Opus 5，ZeroBench-main 的最高分是 GPT 的 53.0。所以“超过上一版”和“全场第一”是两件事。&lt;/p&gt;
+&lt;p&gt;读这张表还有几处细节。HLE 那一行的前两列各写了两个数，新版是 42.6 / 44.0，后一个带星号；脚注说带 * 的数字只测了 HLE 的文本子集，所以这一格的分数要看成一个带条件的值，不宜和后续列的单个数直接对比。行标签里的括号也是条件：HLE 标的是“w/o tools”，末尾三行标的是“w/tools”。GLM 的 Chartography、BabyVision、ZeroBench-main 三格里只有一道短横，没有数字就等于没有可比成绩，不能按零分处理。表下的小字另说明：Terminal-Bench 4.0 用的是 Claude Code 框架，DeepSWE 用 Mini-SWE-V2 框架，ZeroBench-main 用 Pass@5 评测。同一张表里混着不同框架、不同工具条件和不同判分方式，跨列比较要带上这些前提。&lt;/p&gt;
+&lt;p&gt;文章用“性能–费用的帕累托改进”描述这件事。这个术语可以先翻译成一句话：在所比较的指标中，至少一项变好，其他项不变差。&lt;/p&gt;
+&lt;p&gt;举个假设例子：同样一百个编程任务，旧方案完成七十个，平均每项花一元；新方案完成八十个，平均每项只花七角。效果更好，费用更低，就是帕累托改进。这里的数字只是解释概念，不是 DeepSeek 实测。如果新方案完成八十个，费用却涨到一元五角，那就需要判断多出的效果值不值得这笔钱。&lt;/p&gt;
+&lt;p&gt;严格来说，同样效果更便宜，或者同样费用效果更好，也属于帕累托改进，不要求两项同时提高。&lt;/p&gt;
+&lt;p&gt;原文进一步说，在多个 Harness 下达到了新的性能–费用帕累托最优。这里的 Harness 是围绕模型组织工具和任务执行的框架。“最优”是指在给定比较范围内，没有另一个方案能在费用和效果上都不差，并且至少一项更好。这样的方案可以有多个，各自处在不同的价格和效果位置。&lt;/p&gt;
+&lt;p&gt;所以，这段话值得关注的是它对任务效率的主张。成绩这一半现在有了具体数字，费用那一半还没有：表里只有分数，没有每项任务的耗时和花费，发布文提到的性能／成本曲线图也没有随材料提供。“帕累托最优”必须两项一起看，单凭这张表还不能确认。&lt;/p&gt;
+&lt;p&gt;对使用者来说，更直接的问题是：&lt;strong&gt;原来做不好的任务，现在能不能做好；原来反复修改的任务，现在是否少费一些工夫？&lt;/strong&gt; 这是检验这次更新有没有价值的入口。&lt;/p&gt;
+&lt;p&gt;输出长度缩短，也要放进这个问题里看。编程任务的目标是得到满足要求的结果，短一点但能完成工作，可能比写得很长却需要反复返工更有用。不过，原文没有披露具体过程，不能据此认定新版一定减少了某一类重试。&lt;/p&gt;
+&lt;p&gt;费用方面尤其要分清：这段发布文没有列出模型输入、输出 token 的新旧价格，因此不能把“任务成本降低”直接读成“token 降价”。Token 是模型处理文本的计量单位；即使单价不变，完成任务所需的生成用量减少，也可能让费用下降。最终仍要合并看输入、输出、工具调用和失败重试的开销。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;第二项变化，是把更多完整项目交给模型。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;发布文用了“许愿式编程一键成真”这个标题，并列出四个案例：故宫 3D 建模、网页版赛车游戏、基于 Godot 的《传送门2》复刻，以及展现史前到现代发展历程的 Valley of Ages。&lt;/p&gt;
+&lt;p&gt;这些例子试图展示的是围绕一个目标，把项目各部分组织起来的能力。以赛车游戏为例，用户给出需求后，项目仍需要处理场景、车辆控制、碰撞、界面和运行方式。模型能否把这些部分接起来，比单独生成一段代码更接近实际开发中的问题。&lt;/p&gt;
+&lt;p&gt;原文强调“较少的提示词与素材参考”和“极短的交互轮次”。我的理解是，这次更新希望减少用户逐步指导的负担：不必每次都告诉模型下一步改哪个文件，而是让它承担更多规划和推进工作。&lt;/p&gt;
+&lt;p&gt;这里要把两个数量分开：用户说了几轮话，模型内部执行了多少步。一次请求背后仍可能包含多次模型调用、文件操作和运行检查。对人来说省事，并不意味着系统只工作了一次，也不能仅凭交互轮次推算费用。&lt;/p&gt;
+&lt;p&gt;原文把能力提升归因于“基于自反馈的强化学习”。可以粗略理解为，训练过程利用反馈信号，改善模型处理任务时的行为选择。用“尝试完成任务、获得反馈、调整后续行为”来理解这条链，已经足够帮助阅读发布文。&lt;/p&gt;
+&lt;p&gt;至于反馈怎样产生、怎样核验、奖励如何设计，所提供文字没有披露；也不能把训练中的改进，理解为用户每次让模型修代码时，模型都会现场更新参数。&lt;/p&gt;
+&lt;p&gt;这项能力还需要执行环境配合。模型提出修改计划之后，要有程序实际操作文件、运行命令，再把结果交回模型。这就是 Harness 一类框架发挥作用的地方。模型和框架如何配合，会影响最终的开发体验。&lt;/p&gt;
+&lt;p&gt;因此，原文专门提到针对 DeepSeek Harness、腾讯 CodeBuddy、WorkBuddy 进行优化，并建议把 DeepSeek Harness 升级到 &lt;strong&gt;0.2.1-rc.1 及以上版本&lt;/strong&gt;。使用这个框架的人，应该把适配版本作为体验更新的前提。V4.1-Flash-1017 是模型版本，0.2.1-rc.1 是框架版本，两者各管一部分。&lt;/p&gt;
+&lt;p&gt;DeepSWE 这一项现在能读到成绩（77.0，对照里最高），但发布文所说的性能／成本图同样没有提供。只有分数没有费用轴，就判断不出它落在那条曲线的什么位置，也推不出换到你自己的项目上要花多少钱。另外，这一行用的是 Mini-SWE-V2 框架，和你本地搭的执行环境不会自动一致。&lt;/p&gt;
+&lt;p&gt;这些项目展示值得拿来发现新的使用场景，但是否可交付，还需要相应的验收。游戏要检查操作和逻辑，3D 展示要看精度与交互，实际项目还要考虑维护。这里更值得尝试的，是让模型承担一个边界清楚、能够运行检查的小项目，观察它在哪些环节需要人接手。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;第三项变化，是搜索能力的开放，以及随之而来的工具费用。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;发布文称，DeepSeek 开放了自研搜索的 Search 与 Fetch 接口。可以把两者理解为两个相连的动作：Search 帮助查找信息，Fetch 帮助读取指定网页内容。做开发时，先找官方文档，再读取相关页面，就是一个容易理解的场景。&lt;/p&gt;
+&lt;p&gt;它们的意义在于，模型执行任务时可以借助外部信息。发布文还介绍了搜索规模及对低质内容的过滤机制，这些属于发布方自述；结果是否可靠，仍要看具体来源与内容，不能仅凭索引规模判断。&lt;/p&gt;
+&lt;p&gt;对接 API 的开发者，更需要留意计费。按原文给出的价格，&lt;strong&gt;Search 和 Fetch 均为 5 元／千次，即各自每次 0.005 元。&lt;/strong&gt; 假设一项任务调用八次 Search、十二次 Fetch，按该标准计算，工具调用费就是：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;（8 + 12）× 0.005 元 = 0.10 元。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;这只是计费示例，不包含模型 token 等其他费用。搜索一次后再抓取一个网页，是两项接口操作，需要分别计入调用次数。&lt;/p&gt;
+&lt;p&gt;原文还指出，在 DeepSeek Harness、Claude Code、Codex 中使用 DeepSeek API 时，已经会通过服务端工具调用访问 Search／Fetch。这部分此前未计费的接口调用，将在 &lt;strong&gt;北京时间 2026 年 11 月 1 日 00:00&lt;/strong&gt; 开始按次收费。&lt;/p&gt;
+&lt;p&gt;这个范围要读准：此前未计费的是文中指定的 Search／Fetch 调用，不能理解成所有模型调用免费。为项目估算费用时，也要把生效日期之后的工具费用加入预算，实际规则以官方当期文档和账单为准。&lt;/p&gt;
+&lt;p&gt;这与前面“更省钱”的说法并不必然矛盾：模型生成费用可能减少，工具费用则单独计算。一个真实任务最后省了多少，要把两部分放进同一张账单里比较。&lt;/p&gt;
+&lt;p&gt;看完这些变化，我对这次小版本更新的判断是：它值得关注的地方，在于能否降低把一个任务做完的代价。代码能力、执行框架和搜索工具，都围绕这件事发生联系。&lt;/p&gt;
+&lt;p&gt;如果主要使用网页端或 APP，可以继续用熟悉的任务观察回答是否更贴合要求、等待是否缩短，无需因为版本名变化就额外配置开发框架。&lt;/p&gt;
+&lt;p&gt;如果用它辅助编程，可以选一个已有明确验收标准的小项目，先把相关框架升级到适配版本，再记录完成效果、人工接手次数和实际耗时。对“许愿式编程”的判断，应该落到这些结果上。&lt;/p&gt;
+&lt;p&gt;如果通过 API 接入，则需要同时检查模型调用、工具使用和账单。尤其是搜索较多的工作流，不能只比较生成文本用了多少 token。&lt;/p&gt;
+&lt;p&gt;版本名只增加了一个后缀，实际意义却可能体现在每天的等待和返工中。它是否值得切换，最终要看熟悉的工作能不能更顺利地完成。这也是阅读这份更新时，最值得保留的判断标准。&lt;/p&gt;
+</content>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>Provider 不属于 Agent 核心：rpi 的分层理由与收益</title>
+        <published>2026-10-17T18:10:00+08:00</published>
+        <updated>2026-10-17T18:10:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/</id>
+        
+        <summary type="html">&lt;p&gt;先把项目定位说清楚，否则&quot;为什么这样分层&quot;没有判断依据。&lt;/p&gt;
+&lt;p&gt;&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://github.com/bigfish1913/pi-rust&quot;&gt;rpi&lt;/a&gt; 是一个 Rust 原生的 coding-agent runtime，加一个建立在它之上的终端 agent。九个 crate 覆盖 provider 适配、可恢复的 agent 循环、工具、会话持久化、终端界面和一套稳定的插件 ABI；同一套代码支持三种用法：装成 &lt;code&gt;rpi&lt;/code&gt; 命令直接用、作为 &lt;code&gt;rpi-agent&lt;/code&gt; 库嵌进自己的进程、编译成 cdylib 插件去扩展全局 &lt;code&gt;rpi&lt;/code&gt; 的每一次会话。&lt;/p&gt;
+&lt;p&gt;这个定位带来一个硬约束：&lt;strong&gt;同一份供应商适配代码，既要能在你自己的进程里以库的形式跑，也要能作为一个动态库被别人的 &lt;code&gt;rpi&lt;/code&gt; 加载。&lt;/strong&gt; 如果 provider 是 Agent 核心里的 &lt;code&gt;match provider { ... }&lt;/code&gt;，第二种用法就不成立——插件没法修改宿主的核心分支。所以 provider 必须被拆成一个契约加若干可替换实现。&lt;/p&gt;
+&lt;p&gt;下面按&quot;定位决定边界 → 每个决策的理由 → 换来的收益与代价 → 还没收敛的地方&quot;讲一遍。对照的是 pi-rust 提交 &lt;code&gt;162d0dd&lt;/code&gt;（分支 &lt;code&gt;feature-stream-porider&lt;/code&gt;）；插件流式 provider 在这个提交里仍属 CHANGELOG 的 &lt;code&gt;[Unreleased]&lt;/code&gt;，最近发布为 0.3.24。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的</title>
+        <published>2026-10-15T09:00:00+08:00</published>
+        <updated>2026-10-15T09:00:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/</id>
+        
+        <summary type="html">&lt;p&gt;很多人第一次看到 rpi 的 Rust 插件，会把它理解成“编译出一个动态库，然后让 rpi 找到它”。这句话方向没错，但省略了最关键的部分：动态库如何证明自己是一个 rpi 插件？注册的工具如何跨过 Rust 边界？一次调用结束后，插件里的内存由谁释放？源码目录里的 crate 又是怎样变成项目里的 package 的？&lt;/p&gt;
+&lt;p&gt;这篇文章从 &lt;code&gt;examples/plugin-stub&lt;/code&gt; 这样的最小 demo 开始。我们可以先从这个简单例子入手，再沿着 &lt;code&gt;rpi-plugin-sdk&lt;/code&gt;、&lt;code&gt;rpi-extensions&lt;/code&gt; 和 &lt;code&gt;rpi-cli&lt;/code&gt; 的实现，解释这条链路：&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;mermaid&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;flowchart&lt;/span&gt;&lt;span class=&quot;z-l-9 z-d-6&quot;&gt; LR&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt;    A&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;插件源码\nRust crate&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt; --&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt; B&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;cdylib\n.dll / .so / .dylib&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt;    B &lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;--&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt; C&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;rpi 加载器\nlibloading&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt;    C &lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;--&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt; D&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;rpi_plugin_register&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt;    D &lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;--&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt; E&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;HostApi + ExtensionRegistry&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt;    E &lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;--&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt; F&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;RegistrySnapshot&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt;    F &lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;--&amp;gt;&lt;/span&gt;&lt;span class=&quot;z-l-3 z-d-10&quot;&gt; G&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;z-l-12 z-d-5&quot;&gt;Agent 会话中的工具\n事件与其他扩展能力&lt;/span&gt;&lt;span class=&quot;z-l-13 z-d-8&quot;&gt;]&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;这里的“插件”指 rpi 的 Rust 原生 ABI 扩展，不是 MCP Server，也不是一个通过 HTTP 或 stdio 运行的外部进程。我们可以先把它看成宿主进程里的一段本机可信代码：它和宿主运行在同一个进程里，因此能力强、开销低，但也意味着 ABI、内存所有权和生命周期必须非常明确。&lt;/p&gt;
+&lt;p&gt;本文讨论的是 rpi 的原生 ABI 插件机制。由于 ABI、loader 和 package 命令会随仓库版本变化，下面的文件名、符号名和命令都应与所读源码版本一起核对；代码块中明确标注为“示意”的部分，不等于可直接复制运行的最小插件。文章关注一条主线：插件如何从动态库进入注册表，再被会话驱动；不把它扩展成完整的 Rust FFI 教程。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>Jev 到底是什么？一个不聊天、只做判断的模型</title>
+        <published>2026-10-14T23:12:00+08:00</published>
+        <updated>2026-10-14T23:12:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie/</id>
+        
+        <summary type="html">&lt;p&gt;设想你开了一家店，门口装了闸机。你请来一位文笔极好的编剧，专门负责一件事：判断这个人能不能进店。&lt;/p&gt;
+&lt;p&gt;每次有人走近，他都认真地写下一段话：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;这位顾客穿着整洁，神情平静，手里提的东西大概率不是危险物品。综合判断，我认为可以进店。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;你读完，点点头，然后自己伸手按下了开门键。&lt;/p&gt;
+&lt;p&gt;问题不在于他判断得对不对，而在于——你原本只想要一个「开」或「不开」，他却交给你一段还要你再读一遍、再理解一次的叙述。&lt;/p&gt;
+&lt;p&gt;在软件里，大语言模型经常就站在这个位置。它很会写、很会解释，但程序真正需要的往往只是一个判断：这笔工单要不要升级？这条评论要不要拦？这个订单要不要转人工？让模型写一段自然语言，程序还得反过来解析、校验，再猜这句话到底是什么意思。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Jev 就是冲着这个问题来的。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;TypeSafe AI 把 Jev 称为第一款公开的 &lt;strong&gt;System One Model&lt;/strong&gt;：它不面向人聊天，而面向软件内部的决策。程序给它一段状态和一个结构化的问题，它返回程序可以直接接着处理的类型化结果、概率分布和置信度。&lt;/p&gt;
+&lt;p&gt;这也是 Jev 最容易被误解的地方：它不是「一个更小的 LLM」，也不是给普通 LLM 的回答套一层 JSON。它改变的是模型在软件系统里的位置。&lt;/p&gt;
+&lt;p&gt;本文依据 TypeSafe AI 的公开介绍和目前可见的接口资料，回答四个问题：Jev 的输入输出是什么？它和传统分类模型有什么区别？它和 LLM 的结构化输出、ReAct 又差在哪里？以及什么场景适合用它。&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;说明：Jev 的架构、权重和完整训练细节尚未公开。下面把厂商的公开定位、接口行为和工程推断分开写，不把宣传页上的性能数字当作独立评测结果。&lt;/p&gt;
+&lt;/blockquote&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent</title>
+        <published>2026-10-14T00:04:00+08:00</published>
+        <updated>2026-10-14T00:04:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/</id>
+        
+        <summary type="html">&lt;p&gt;在 &lt;code&gt;rpi-package&lt;/code&gt; 的 &lt;code&gt;rpi-acp&lt;/code&gt; 中，ACP 指的是 &lt;strong&gt;Agent Client Protocol&lt;/strong&gt;。这个 package 的实际用途很具体：让 Zed 这样的 ACP Client 通过标准输入输出启动 rpi，并把 rpi 当作一个可以发送 prompt、接收流式更新和处理权限请求的外部 Agent。&lt;/p&gt;
+&lt;p&gt;本文以 Zed 作为具体客户端，因为仓库提供了完整的 Zed 注册、配置和排错路径；但 &lt;code&gt;rpi-acp&lt;/code&gt; 并不是 Zed 专用实现。只要其他客户端支持 ACP v1、JSON-RPC 2.0 和 stdio，并能处理本文介绍的会话与更新方法，同样可以通过 &lt;code&gt;rpi-acp-bridge&lt;/code&gt; 启动 rpi。&lt;/p&gt;
+&lt;p&gt;本文对应 &lt;code&gt;rpi-packages&lt;/code&gt; 中的 &lt;code&gt;rpi-acp&lt;/code&gt; &lt;strong&gt;0.1.3&lt;/strong&gt;，主要源码如下：&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;packages/rpi-acp/&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/lib.rs       插件生命周期、ownsStdio、启动服务&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/main.rs      独立 rpi-acp-bridge 二进制&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/protocol.rs  ACP v1 JSON-RPC 服务与请求分发&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/session.rs   每个 ACP session 对应的 rpi RPC 子进程&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/history.rs   session 历史保存与回放&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;└── src/zed.rs       Zed settings.json 注册&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;源码仓库：&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-acp&quot;&gt;https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-acp&lt;/a&gt;&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用</title>
+        <published>2026-10-14T00:04:00+08:00</published>
+        <updated>2026-10-14T00:04:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/</id>
+        
+        <summary type="html">&lt;p&gt;很多 MCP 文章讲的是“Host、Client、Server”三个概念，但真正接入一个 MCP Server 时，代码要处理的事情远不止发一条 JSON-RPC：配置如何解析？本地进程如何启动？远程 HTTP 会话如何保存？超时后能不能安全退出？工具列表变化后是否重新发现？&lt;/p&gt;
+&lt;p&gt;这篇文章不再从 MCP 规范泛讲，而是直接阅读 &lt;code&gt;rpi-mcp-adapter&lt;/code&gt; 的代码，回答一个具体问题：&lt;strong&gt;rpi 是如何把外部 MCP Server 接进自己的工具循环的？&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;本文对应 &lt;code&gt;rpi-packages&lt;/code&gt; 中的 &lt;code&gt;rpi-mcp-adapter&lt;/code&gt; &lt;strong&gt;0.2.1&lt;/strong&gt;，源码范围主要是：&lt;/p&gt;
+&lt;pre class=&quot;giallo z-l-code z-d-code&quot; &gt;&lt;code data-lang=&quot;plain&quot;&gt;&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;packages/rpi-mcp-adapter/&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/lib.rs          插件入口和三个宿主工具&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/config.rs       mcpServers 配置解析&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/connection.rs   MCP 初始化与 tools 请求构造&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/runtime.rs      连接缓存、发现、调用和关闭&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;├── src/transport.rs    stdio 子进程传输&lt;/span&gt;&lt;/span&gt;
+&lt;span class=&quot;giallo-l&quot;&gt;&lt;span&gt;└── src/http.rs         Streamable HTTP 传输&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;源码仓库：&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-mcp-adapter&quot;&gt;https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-mcp-adapter&lt;/a&gt;&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>如果你想拥有自己的 Agent，为什么值得从 rpi 开始</title>
+        <published>2026-10-12T23:30:00+08:00</published>
+        <updated>2026-10-12T23:30:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261012-rpi-runtime/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261012-rpi-runtime/</id>
+        
+        <summary type="html">&lt;p&gt;如果你只是想找一个好用的 coding agent，直接安装一个现成产品通常是最省事的选择。&lt;/p&gt;
+&lt;p&gt;但如果你要把 Agent 放进自己的产品、服务或开发工具里，问题就变了：你需要的可能不是一个只能通过命令行使用的工具，而是一套&lt;strong&gt;自己能够拥有和控制的 Agent runtime&lt;/strong&gt;。&lt;/p&gt;
+&lt;p&gt;这正是 rpi 的定位。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里</title>
+        <published>2026-10-11T23:18:00+08:00</published>
+        <updated>2026-10-11T23:18:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/"/>
+        <id>https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/</id>
+        
+        <summary type="html">&lt;p&gt;Go 和 Rust 做同一个 HTTP 服务，谁能处理更多请求？这次实测的答案不是一句“Rust 更快”就能概括：在 5,000 个连接下，Rust 的固定文本吞吐高 78.2%，JSON 序列化高 85.8%；但把主要工作换成固定 CPU 计算后，两端只差约 1%。连接数继续增加，Go 的默认配置还会先遇到 OOM，而设置内存软上限后，问题又变成延迟超标。&lt;/p&gt;
+&lt;p&gt;这篇文章整理一次 Go 与 Rust HTTP 服务的公平复测，重点看四件事：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;在相同资源和负载下，吞吐与 P99 尾延迟差多少；&lt;/li&gt;
+&lt;li&gt;JSON 工作是否会放大两套实现的差异；&lt;/li&gt;
+&lt;li&gt;更多连接是在提高并发，还是只是在制造排队；&lt;/li&gt;
+&lt;li&gt;Go 的内存策略改变后，原本的 OOM 结论还是否成立。&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;先把结论说窄：在本次 1 个逻辑 CPU、512 MiB 内存的测试环境中，Rust 版本在轻量 HTTP 和 JSON 场景中明显领先；固定 CPU 计算场景则几乎打平。Go 在高连接数下的默认配置会 OOM，但设置 &lt;code&gt;GOMEMLIMIT=384MiB&lt;/code&gt; 后，15,000 连接可以稳定完成测试，20,000 连接仍然超过延迟目标。&lt;/p&gt;
+&lt;p&gt;这些结论只适用于本次实现、依赖、负载和运行环境，不能直接变成“Rust 在所有服务中都比 Go 快”的语言排名。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用</title>
+        <published>2026-10-11T18:26:29+08:00</published>
+        <updated>2026-10-11T18:26:29+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/</id>
+        
+        <summary type="html">&lt;p&gt;你把模型供应商从 OpenAI 换成 Anthropic，最初通常只改一个 &lt;code&gt;base_url&lt;/code&gt; 和一个 &lt;code&gt;model&lt;/code&gt;。真正接入工具调用、流式输出和多模态之后，问题就出现了：同样叫 &lt;code&gt;messages&lt;/code&gt; 的字段，为什么内容结构不一样？OpenAI 返回 &lt;code&gt;tool_calls&lt;/code&gt;，Anthropic 返回 &lt;code&gt;tool_use&lt;/code&gt;，它们能不能直接互换？&lt;/p&gt;
+&lt;p&gt;答案是：&lt;strong&gt;它们解决的是同一个问题，但不是同一个协议。&lt;/strong&gt; 本文真正比较的主线，是 OpenAI Responses API、OpenAI Chat Completions 和 Anthropic Messages API；这里的“OpenAI 协议”不是一套统一标准。Embeddings 只在后文作为向量接口边界说明，不参与工具调用闭环。&lt;/p&gt;
+&lt;p&gt;更准确地说，OpenAI 和 Anthropic 都提供了基于 HTTP、JSON 和流式事件的模型 API；社区常说的“OpenAI 协议”“Anthropic 协议”，通常是对各自 API 请求、响应和事件约定的简称，而不是一个由双方共同维护的网络标准。&lt;/p&gt;
+&lt;p&gt;本文用一条任务贯穿对比：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;用户问：“帮我查询北京今天的天气，如果需要调用天气工具就调用它，然后给我一句简短建议。”&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;文章不只比较 OpenAI &lt;strong&gt;Responses API&lt;/strong&gt; 和 Anthropic &lt;strong&gt;Messages API&lt;/strong&gt;。OpenAI 至少要分清三类接口：Responses、Chat Completions 和 Embeddings。本文按新项目优先使用 Responses 来组织示例；Chat Completions 主要用于维护已有代码、兼容现有网关，或明确依赖其 &lt;code&gt;messages&lt;/code&gt; / &lt;code&gt;choices&lt;/code&gt; 结构的场景。Embeddings 则负责把文本转换成向量，不能因为它们都使用 JSON 就把它们当成同一种“聊天协议”。&lt;/p&gt;
+&lt;p&gt;本文的主线仍然是一次工具调用，但会以 OpenAI Responses 与 Anthropic Messages 为主对照，再解释 Chat Completions 的兼容差异和 Embeddings 的独立边界。OpenAI Responses API 使用自己的 input、output item、response event 和工具模型，不能把 Chat Completions 的字段机械套过去。官方入口：&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;OpenAI Responses：&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://platform.openai.com/docs/api-reference/responses&quot;&gt;https://platform.openai.com/docs/api-reference/responses&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;OpenAI Chat Completions：&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://platform.openai.com/docs/api-reference/chat&quot;&gt;https://platform.openai.com/docs/api-reference/chat&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;OpenAI Embeddings：&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://platform.openai.com/docs/api-reference/embeddings&quot;&gt;https://platform.openai.com/docs/api-reference/embeddings&lt;/a&gt;&lt;/li&gt;
+&lt;li&gt;Anthropic Messages：&lt;a rel=&quot;noopener noreferrer external&quot; target=&quot;_blank&quot; href=&quot;https://docs.anthropic.com/en/api/messages&quot;&gt;https://docs.anthropic.com/en/api/messages&lt;/a&gt;&lt;/li&gt;
+&lt;/ul&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>rpi 这些扩展到底怎么选？一张工具地图看懂 16 个 Rust 插件</title>
+        <published>2026-10-11T09:03:00+08:00</published>
+        <updated>2026-10-11T09:03:00+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261011-0903-rpigong-ju-di-tu/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261011-0903-rpigong-ju-di-tu/</id>
+        
+        <summary type="html">&lt;p&gt;rpi 已经有一批常见的原生 Rust 插件。数量上还没有成熟生态那么多，但任务规划、代码分析、网络访问、运行观测、消息渠道和语音交互等日常场景，基本都已经有对应能力可以使用。&lt;/p&gt;
+&lt;p&gt;如果只看包名，&lt;code&gt;rpi-packages&lt;/code&gt; 很容易变成一张“功能名词表”：&lt;code&gt;todo&lt;/code&gt;、&lt;code&gt;goal&lt;/code&gt;、&lt;code&gt;lens&lt;/code&gt;、&lt;code&gt;MCP&lt;/code&gt;、&lt;code&gt;Langfuse&lt;/code&gt;、&lt;code&gt;voice&lt;/code&gt;……每个词都认识，真正要装哪个却不容易判断。&lt;/p&gt;
+&lt;p&gt;这篇文章先把目前已有的扩展整体展示出来，再按使用场景说明它们分别解决什么问题。你可以把它当成一张选型地图：先从任务找到需要的能力，再决定安装哪些包，而不是把整个扩展目录全部装上。后续如果你正在使用其他原生 Rust 插件，也欢迎补充。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体</title>
+        <published>2026-10-08T00:00:00+00:00</published>
+        <updated>2026-10-08T00:00:00+00:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/</id>
+        
+        <summary type="html">&lt;p&gt;很多人看到 Hermes Agent 的体验，第一反应是：&lt;/p&gt;
+&lt;blockquote&gt;
+&lt;p&gt;我也要把自己的 Agent 接进飞书。&lt;/p&gt;
+&lt;/blockquote&gt;
+&lt;p&gt;然后就开始设计 Webhook、消息签名、事件回调、会话表、流式输出和重试队列。还没让 Agent 回第一句话，网关已经先写了一半。&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;其实，最简单的方式不是再造一个飞书机器人服务，而是直接让 rpi 接管这条长连接。&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;rpi 的 &lt;code&gt;rpi-im-message&lt;/code&gt; 扩展已经把飞书接入层包起来：飞书消息通过官方 Rust SDK 的 WebSocket 长连接进入 rpi，rpi 负责调用 Agent，模型的最终回复再发回原来的会话。你需要配置飞书应用和模型，不需要从零实现一套消息网关。&lt;/p&gt;
+&lt;p&gt;这篇文章会分成两层：先用约 100 行代码把 Hermes 式 Agent 的核心循环讲清楚，再告诉你真正接入飞书时为什么不必自己写网关。&lt;strong&gt;代码用来理解原理，扩展用来减少接入成本。&lt;/strong&gt;&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>Rust 无栈协程如何暂停和恢复？从 Future 与 poll 走完一次 HTTP 请求</title>
+        <published>2026-10-07T22:15:22+08:00</published>
+        <updated>2026-10-07T22:15:22+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/"/>
+        <id>https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/</id>
+        
+        <summary type="html">&lt;p&gt;调用一个 async 函数，为什么 HTTP 请求还没发出去？函数等网络时，线程去了哪里？调用栈都退出了，变量又怎样留到下一次执行？&lt;/p&gt;
+&lt;p&gt;Rust 的无栈协程要解决的就是这组问题：开发者按顺序写代码，编译器把跨暂停的计算变成 Future 状态机；执行器或父 Future 调用 poll，让它获得执行机会。暂时不能继续时返回 Pending，之后按保存的状态推进。&lt;/p&gt;
+&lt;p&gt;“无栈”不代表不使用线程栈。每次执行 poll 仍有普通函数调用栈，只是不为每份等待中的计算保留一份专属协程栈。还要区分三件事：无栈 Future 描述状态如何保存；异步 I/O 决定等待时能否让出线程；执行器决定何时再次调用 poll。下面沿一次 HTTP 请求，把调用者、状态保存、通知与恢复分别讲清，不要求你先了解 Go 或 Tokio 源码。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>为什么 Rust 的无栈协程是异步 I/O 的技术最优解？</title>
+        <published>2026-10-07T15:48:15+08:00</published>
+        <updated>2026-10-07T15:48:15+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/"/>
+        <id>https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/</id>
+        
+        <summary type="html">&lt;p&gt;Go 可以在普通调用链深处挂起 goroutine，让线程去处理其他工作。Rust 为什么没有采用同样的方式，却要求开发者显式写出 &lt;code&gt;async/await&lt;/code&gt;，还要面对 Future、Pin 和执行器？&lt;/p&gt;
+&lt;p&gt;本文要论证的是：&lt;strong&gt;在大量任务都等待网络的异步 I/O 场景中，Rust 的无栈协程可以称为技术最优解。&lt;/strong&gt; 这里的“最优”不是跑分意义上的全面胜出，而是指它同时解决了三个核心问题：等待中的任务不必各自占用一份可挂起的协程栈，异步操作可以组合，执行路径又能由编译器直接生成状态机。&lt;/p&gt;
+&lt;p&gt;这里的“技术最优解”有明确范围：比较的是等待任务的内存占用、可组合性、执行效率、运行时耦合和资源边界。无栈协程省掉的是每个等待任务的专属协程栈，不是 Future 状态、连接和缓冲区本身；它也不是宣称所有负载下都最快。CPU 密集计算、长时间阻塞调用和需要透明暂停的场景，仍然可能适合线程或有栈协程。后文会先解释这些方案分别保存什么，再说明为什么这组取舍在异步 I/O 中占优。&lt;/p&gt;</summary>
+        
+    </entry>
+    <entry xml:lang="zh">
+        <title>【RPI源码拆解】Agent 源码看不懂？先跟着一条消息走一遍</title>
+        <published>2026-10-06T21:47:09+08:00</published>
+        <updated>2026-10-06T21:47:09+08:00</updated>
+        
+        <author>
+          <name>bigfish</name>
+        </author>
+        
+        <link rel="alternate" type="text/html" href="https://blog.bigfisharc.cn/blog/20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian/"/>
+        <id>https://blog.bigfisharc.cn/blog/20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian/</id>
+        
+        <summary type="html">&lt;p&gt;你在编码 Agent 里输入“读一下配置文件，告诉我超时时间是多少”，按下 Enter。过了一会儿，它打开文件，把结果告诉你。&lt;/p&gt;
+&lt;p&gt;看起来只是一次问答。但谁把文字交给模型？文件是谁读的？工具读完以后，模型又怎么知道文件内容？&lt;/p&gt;
+&lt;p&gt;读 Agent 源码最容易卡在这里：函数一个个都认识，连起来却不知道消息走到了哪一步。有些函数叫 &lt;code&gt;prompt_text&lt;/code&gt;，有些叫 &lt;code&gt;run_core&lt;/code&gt;，还有一个叫 &lt;code&gt;run_agent_loop&lt;/code&gt;。到底哪一个真的请求了模型？&lt;/p&gt;
+&lt;p&gt;先不背名字。我们就拿上面这条消息做例子，跟着它从输入框走到模型，再从工具返回到界面。这个例子用于解释流程，不是一次实测记录。&lt;/p&gt;</summary>
+        
+    </entry>
+</feed>

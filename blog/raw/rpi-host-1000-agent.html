@@ -1,0 +1,500 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>1000 个 Agent 并发，rpi 只用了410.43 MiB 内存 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="1000 个 Agent 并发，rpi 只用了410.43 MiB 内存" property=og:title><meta content="在同一台配有 16 GiB 内存的设备上，让 1000 个 Mini Agent 同时等模型回复。独立进程占 3.89 GiB，4 个共享 Host 加批量客户端占 410.43 MiB，少用 3.49 GiB（89.7%）。" name=description><meta content="在同一台配有 16 GiB 内存的设备上，让 1000 个 Mini Agent 同时等模型回复。独立进程占 3.89 GiB，4 个共享 Host 加批量客户端占 410.43 MiB，少用 3.49 GiB（89.7%）。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/ property=og:url><link href=https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/ rel=canonical><meta content=article property=og:type><meta content=2026-11-28T16:21:08+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=Rust property=article:tag><meta content=Agent property=article:tag><meta content=性能 property=article:tag><meta content=基准测试 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=f166037ad671ba6bfd13" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=7dd5ab449fa840fc01e2" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=f7a5ead8b9017f28f0c3" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="1000 个 Agent 并发，rpi 只用了410.43 MiB 内存" name=twitter:title><meta content="在同一台配有 16 GiB 内存的设备上，让 1000 个 Mini Agent 同时等模型回复。独立进程占 3.89 GiB，4 个共享 Host 加批量客户端占 410.43 MiB，少用 3.49 GiB（89.7%）。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "1000 个 Agent 并发，rpi 只用了410.43 MiB 内存",
+  "description": "在同一台配有 16 GiB 内存的设备上，让 1000 个 Mini Agent 同时等模型回复。独立进程占 3.89 GiB，4 个共享 Host 加批量客户端占 410.43 MiB，少用 3.49 GiB（89.7%）。",
+  "url": "https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-11-28T16:21:08+08:00",
+  "dateModified": "2026-11-28T16:21:08+08:00",
+  "keywords": "rpi, Rust, Agent, 性能, 基准测试",
+  "wordCount": 2542,
+  "timeRequired": "PT6M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "1000 个 Agent 并发，rpi 只用了410.43 MiB 内存", "item": "https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">1000 个 Agent 并发，rpi 只用了410.43 MiB 内存</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-11-28T16:21:08+08:00>2026年11月28日</time><span class=middot></span><time datetime=PT0H6M0S>6 分钟</time><span class=middot></span><span>2,542 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xing-neng/>#性能</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ji-zhun-ce-shi/>#基准测试</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/rpi-host-1000-agent/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-tiao-ren-wu-zai-liang-ge-mo-shi-li-zen-me-zou>一条任务在两个模式里怎么走</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-nei-cun-zhan-yong-zhe-me-xiao>为什么内存占用这么小？</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-yong-liao-4-ge-host>为什么用了 4 个 Host</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zen-me-que-ren-1000-ge-qing-qiu-tong-shi-zai-deng>怎么确认 1000 个请求同时在等</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xiang-mu-ru-kou>项目入口</a></ul></details></nav><section><p>1000 个 Mini Agent 各发一条短提示词。它们同时等待模型回复时，独立进程组占了 <strong>3.89 GiB</strong>，共享 Host 组占 <strong>410.43 MiB</strong>，少了 <strong>3.49 GiB（89.7%）</strong>。<p>共享组的内存包括 4 个 Host 和 1 个负责批量提交的 Python 进程。两组都用 <code>rpi 0.31.0</code>，跑在同一台配有 16 GiB 内存的设备上。</p><span id=continue-reading></span><h2 id=yi-tiao-ren-wu-zai-liang-ge-mo-shi-li-zen-me-zou><a aria-label="Anchor link for: yi-tiao-ren-wu-zai-liang-ge-mo-shi-li-zen-me-zou" class=zola-anchor href=#yi-tiao-ren-wu-zai-liang-ge-mo-shi-li-zen-me-zou>一条任务在两个模式里怎么走</a></h2><p>pi-rust 是用 Rust 实现的 Pi 编码助手，命令是 <code>rpi</code>。测试里的第 0 个任务会发出一条带 <code>probe-agent:0</code> 标记的提示词，收到 <code>completed 0</code>。拿这条任务看两种跑法。<p><strong>独立进程。</strong> 脚本启动一个 <code>rpi --mini</code> 进程。CLI 建立内存会话，再通过负责执行任务的 Harness 请求模型。收到回复后，CLI 把结果写到标准输出，进程和会话一同结束。1000 个任务各走一遍这条路。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/app.rs#L707-L719 target=_blank>CLI 入口</a> · <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/modes.rs#L78-L193 target=_blank>运行和输出</a><p><strong>共享 Host。</strong> Python 客户端通过 Unix socket（本机进程之间的连接）把工作目录和提示词发给 Host。每个区域只有一个 Host 进程接收任务。它启动时先取得 <code>owner.lock</code>，再监听这个区域的 socket。每来一条 Mini 请求，Host 就为它单独创建 Harness 和内存会话。任务完成后，Host 沿原连接把文本和退出码送回客户端。客户端读完结果后关闭连接。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/local_host.rs#L413-L456 target=_blank>区域监听入口</a> · <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/local_host.rs#L545-L583 target=_blank>单条任务的执行与返回</a><p><img alt="独立模式启动 1000 个 rpi 进程，共享模式由一个 Python 客户端向四个 Host 提交任务" decoding=async loading=lazy src=https://assets.bigfisharc.cn/images/rpi-host-1000-agent/process-layout.png><p><em>进程布局示意。一个 Python 进程管理 1000 条客户端连接，每个 Host 接收 250 个任务。</em><h2 id=wei-shen-me-nei-cun-zhan-yong-zhe-me-xiao><a aria-label="Anchor link for: wei-shen-me-nei-cun-zhan-yong-zhe-me-xiao" class=zola-anchor href=#wei-shen-me-nei-cun-zhan-yong-zhe-me-xiao>为什么内存占用这么小？</a></h2><p>每个 <code>rpi</code> 进程启动时都会建一套 Tokio 运行时，负责调度异步任务和处理 I/O。独立组启动 1000 个进程，就建了 1000 套运行时。共享组的 4 个 Host 各建一套。收到连接后，Host 用 <code>tokio::spawn</code> 启动一个异步任务。这个任务在等模型回复时，运行时可以调度同一区域内其他已经就绪的任务。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/bin/rpi.rs#L44-L71 target=_blank>运行时初始化</a> · <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/local_host.rs#L449-L488 target=_blank>Host 接收连接并调度</a><p>等待期间，4 个 Host 合计约 380 MiB，管理全部连接的 Python 进程约 30 MiB。如果每个任务都调用一次 <code>rpi --host … --mini</code>，就仍要为每条任务启动一个 CLI 客户端。这次的做法是让一个 Python 进程直接向 Host 批量提交。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/local_host.rs#L783-L823 target=_blank>Host CLI 客户端</a><p>每条 Mini 请求依然有自己的会话和模型连接。客户端也为每条任务单独连一次 Host。一次 Unix socket 连接就要占用两个文件描述符，两端各一个。进程合并后，这些连接还在，共享组采样时共开着 5,051 个文件描述符。运行时、会话和网络缓冲各占多少内存，得另外测。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/mini.rs#L63-L108 target=_blank>单个 Mini 任务的执行入口</a><h3 id=wei-shen-me-yong-liao-4-ge-host><a aria-label="Anchor link for: wei-shen-me-yong-liao-4-ge-host" class=zola-anchor href=#wei-shen-me-yong-liao-4-ge-host>为什么用了 4 个 Host</a></h3><p><code>rpi 0.31.0</code> 的本地 Host 每区最多配置 256 个并发槽位。三个区域加起来也只有 768 个槽位。测试用四个区域，每区接 250 个任务。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/README.zh-CN.md#L412-L414 target=_blank>区域容量</a><p>每条连接处理完才归还槽位。容量满时，Host 可以拒绝新连接，客户端可以等有空位再发下一条。客户端提前断开时，Host 向任务发出取消信号，等执行返回后再归还槽位。 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/local_host.rs#L449-L501 target=_blank>槽位与过载处理</a> · <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/8b4e1aee3c8e05efa406c88054c7ddd5a21d6444/crates/rpi-cli/src/local_host.rs#L545-L569 target=_blank>断连取消</a><h2 id=zen-me-que-ren-1000-ge-qing-qiu-tong-shi-zai-deng><a aria-label="Anchor link for: zen-me-que-ren-1000-ge-qing-qiu-tong-shi-zai-deng" class=zola-anchor href=#zen-me-que-ren-1000-ge-qing-qiu-tong-shi-zai-deng>怎么确认 1000 个请求同时在等</a></h2><p>只看进程数，分不出哪些任务已经发出了模型请求。测试用一个本机 HTTP 程序模拟模型服务。它读完请求先扣住回复。等 1000 份请求到齐，脚本采样 3 次，再放行。<p>两组各跑 3 轮，轮流先跑。六次运行都完成了 1000 个任务，模型桩没有报错。脚本还对比了规范化后的请求体摘要，两组一致。<p><img alt="等待期间的内存中位数，独立进程约 3985 MiB，共享 Host 约 410 MiB" decoding=async loading=lazy src=https://assets.bigfisharc.cn/images/rpi-host-1000-agent/memory-comparison-device.png><p><em>对等待期间的指标，先取每轮 3 次采样的中位数，再取同组 3 轮的中位数。</em><table><thead><tr><th>指标<th style=text-align:right>1000 个独立进程<th style=text-align:right>4 个 Host + 1 个批量客户端<tbody><tr><td>等待期间内存<td style=text-align:right>3,985.23 MiB<td style=text-align:right>410.43 MiB<tr><td>整轮累计 CPU 时间<td style=text-align:right>8.97 秒<td style=text-align:right>1.67 秒<tr><td>进程数<td style=text-align:right>1,000<td style=text-align:right>5<tr><td>线程数<td style=text-align:right>3,000<td style=text-align:right>1,009<tr><td>打开的文件描述符<td style=text-align:right>12,000<td style=text-align:right>5,051</table><p>内存是各受测进程的 <code>phys_footprint</code> 之和。CPU 用的是每轮从启动到退出的累计用户态与内核态时间，再取 3 轮的中位数。两项都只计入上表对应的进程，模型桩和采样脚本单独运行。<p>测试里，每个 Agent 只发送一条 1 KiB 的用户消息。会话留在内存里，工具与扩展都关闭。两组都把每个 <code>rpi</code> 进程的 Tokio 调度线程数设为 1。<p>原始数据 <a rel="noopener noreferrer external" href=https://assets.bigfisharc.cn/benchmarks/rpi-host-1000-agent/results.json target=_blank>https://assets.bigfisharc.cn/benchmarks/rpi-host-1000-agent/results.json</a><h2 id=xiang-mu-ru-kou><a aria-label="Anchor link for: xiang-mu-ru-kou" class=zola-anchor href=#xiang-mu-ru-kou>项目入口</a></h2><ul><li>官网 <a rel="noopener noreferrer external" href=https://rpi.bigfisharc.cn/ target=_blank>https://rpi.bigfisharc.cn/</a><li>文档 <a rel="noopener noreferrer external" href=https://rpi.bigfisharc.cn/docs.html target=_blank>https://rpi.bigfisharc.cn/docs.html</a><li>仓库 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>https://github.com/bigfish1913/pi-rust</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xing-neng/>性能</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ji-zhun-ce-shi/>基准测试</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/><span>rpi 能做什么？从帮你改一张 Excel 开始</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=b9ce0e8ce93f0c18c498" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

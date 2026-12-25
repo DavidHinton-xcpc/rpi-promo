@@ -1,0 +1,594 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Session 已经持久化了，为什么还需要 Durable Execution？ | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Session 已经持久化了，为什么还需要 Durable Execution？" property=og:title><meta content="从一次追加文件的工具调用出发，展开正常循环、磁盘记录与重启后的恢复动作，再对照 rpi 的实现，说明已有结果怎样复用、未知结果为什么不能盲目重跑。" name=description><meta content="从一次追加文件的工具调用出发，展开正常循环、磁盘记录与重启后的恢复动作，再对照 rpi 的实现，说明已有结果怎样复用、未知结果为什么不能盲目重跑。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/ rel=canonical><meta content=article property=og:type><meta content=2026-10-31T10:00:00+08:00 property=article:published_time><meta content=Agent property=article:tag><meta content=rpi property=article:tag><meta content=持久化 property=article:tag><meta content=架构 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=f166037ad671ba6bfd13" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=7dd5ab449fa840fc01e2" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=f7a5ead8b9017f28f0c3" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Session 已经持久化了，为什么还需要 Durable Execution？" name=twitter:title><meta content="从一次追加文件的工具调用出发，展开正常循环、磁盘记录与重启后的恢复动作，再对照 rpi 的实现，说明已有结果怎样复用、未知结果为什么不能盲目重跑。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Session 已经持久化了，为什么还需要 Durable Execution？",
+  "description": "从一次追加文件的工具调用出发，展开正常循环、磁盘记录与重启后的恢复动作，再对照 rpi 的实现，说明已有结果怎样复用、未知结果为什么不能盲目重跑。",
+  "url": "https://blog.bigfisharc.cn/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-31T10:00:00+08:00",
+  "dateModified": "2026-10-31T10:00:00+08:00",
+  "keywords": "Agent, rpi, 持久化, 架构",
+  "wordCount": 6385,
+  "timeRequired": "PT15M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Session 已经持久化了，为什么还需要 Durable Execution？", "item": "https://blog.bigfisharc.cn/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Session 已经持久化了，为什么还需要 Durable Execution？</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-31T10:00:00+08:00>2026年10月31日</time><span class=middot></span><time datetime=PT0H15M0S>15 分钟</time><span class=middot></span><span>6,385 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/chi-jiu-hua/>#持久化</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>#架构</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-kan-mei-you-zhong-duan-shi-agent-zen-yang-wan-cheng-ren-wu>先看没有中断时，Agent 怎样完成任务</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jin-cheng-tui-chu-yi-hou-jiu-jing-liu-xia-liao-shen-me>进程退出以后，究竟留下了什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rang-xin-jin-cheng-jie-shou-xu-yao-ba-ji-lu-bian-cheng-dong-zuo>让新进程接手，需要把记录变成动作</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xia-yi-ci-mo-xing-qing-qiu-li-ju-ti-fang-shen-me>下一次模型请求里，具体放什么</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#ru-guo-lian-gong-ju-jie-guo-du-mei-you-liu-xia-ying-gai-zen-me-jie>如果连工具结果都没有留下，应该怎么接</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-bao-cun-tool-started-huan-bu-gou>为什么保存 tool_started 还不够</a><li class=ps-0.5><a class="no-underline hover:underline" href=#bu-ke-an-quan-zhong-pao-xian-ba-wei-zhi-gao-su-xia-yi-lun>不可安全重跑：先把未知告诉下一轮</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ke-yi-an-quan-zhong-pao-zhong-xin-zhi-xing-bing-bao-cun-xin-jie-guo>可以安全重跑：重新执行并保存新结果</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#dui-zhao-rpi-zhe-xie-bu-zou-shi-ji-luo-zai-na-li>对照 rpi：这些步骤实际落在哪里</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#yun-xing-guo-cheng-zhong-xian-bao-cun-na-xie-hui-fu-yi-ju>运行过程中，先保存哪些恢复依据</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhong-qi-shi-shui-fa-qi-xia-yi-ci-mo-xing-qing-qiu>重启时，谁发起下一次模型请求</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jie-guo-que-shi-shi-an-shen-me-gui-ze-chu-li>结果缺失时，按什么规则处理</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#chu-liao-dang-qian-gong-ju-huan-you-na-xie-gong-zuo-bu-neng-zhi-liu-zai-nei-cun-li>除了当前工具，还有哪些工作不能只留在内存里</a><li class=ps-0.5><a class="no-underline hover:underline" href=#pan-duan-zi-ji-de-shi-xian-que-de-shi-na-yi-bu>判断自己的实现，缺的是哪一步</a></ul></details></nav><section><p>本文涉及的 pi-rust 项目地址：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>https://github.com/bigfish1913/pi-rust</a>。<p>假设你让 Agent 往 <code>CHANGELOG.md</code> 追加一条记录。模型发出工具调用，工具改好了文件，进程却在保存工具结果之前退出了。<p>重启以后，聊天历史还在，模型提出的工具调用也在，只是没有对应的结果。现在应该再执行一次吗？<p>再执行，文件里可能多出一条重复记录。不执行，又不能直接告诉模型“已经成功”，因为会话记录没有这个证据。<p><strong>Session 已经持久化，不代表这次执行已经具备可靠的恢复办法。</strong> Durable Execution 要补上的，正是从“记录还在”到“知道怎样继续”这一段。</p><span id=continue-reading></span><h2 id=xian-kan-mei-you-zhong-duan-shi-agent-zen-yang-wan-cheng-ren-wu><a aria-label="Anchor link for: xian-kan-mei-you-zhong-duan-shi-agent-zen-yang-wan-cheng-ren-wu" class=zola-anchor href=#xian-kan-mei-you-zhong-duan-shi-agent-zen-yang-wan-cheng-ren-wu>先看没有中断时，Agent 怎样完成任务</a></h2><p>我们把任务稍微展开一点，先看它在没有中断时怎样完成：<blockquote><p>给 <code>CHANGELOG.md</code> 追加一行“修复登录超时”，然后运行 <code>pytest -q</code>，最后汇报结果。</blockquote><p>下面用这个假设任务贯穿全文。为了容易看懂，先假设只有一个工具调用在执行，没有并行、重试和上下文压缩。<code>append_note</code> 是教学例子里的工具名，不是 rpi 的内置工具；rpi 可以通过 <code>bash</code> 完成相同的文件追加动作。<p>这里有四个角色：<ul><li>模型根据输入生成回复，也可以提出工具调用。它不会因为生成了一段调用参数，就亲自修改磁盘文件。<li>执行器是调用模型、分发工具、接收结果的程序。通常所说的 Agent Loop，主要由它驱动。<li>工具执行实际操作，例如修改文件、运行测试，再把结果返回给执行器。<li>Session 保存会话历史，让执行器以后能重新取出这些消息。</ul><p>一次正常执行可以分成几步。执行器先保存用户任务，把任务和已有历史发给模型。假设模型先要求追加记录，执行器保存这条工具调用，再调用 <code>append_note</code>。<p>工具修改文件后返回“追加成功”。执行器把这个结果保存为一条工具消息，然后再次请求模型。这一次，模型能同时看到原任务、自己先前提出的调用，以及调用结果。它才有依据继续提出“运行测试”。<p>测试结果返回后，执行器再把它交给模型。模型生成最终汇报，执行器保存回复并结束本次运行。<p>简化成教学伪代码，就是：<pre class="giallo z-l-code z-d-code"><code data-lang=python><span class=giallo-l><span>messages</span><span class=z-d-8> =</span><span> session</span><span>.</span><span>load_messages</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span>messages</span><span>.</span><span>append</span><span>(</span><span>user_task</span><span>)</span></span>
+<span class=giallo-l><span>session</span><span>.</span><span>save</span><span>(</span><span>user_task</span><span>)</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span class="z-l-2 z-d-2"> True</span><span>:</span></span>
+<span class=giallo-l><span>    reply</span><span class=z-d-8> =</span><span> model</span><span>.</span><span>generate</span><span>(</span><span>messages</span><span>)</span></span>
+<span class=giallo-l><span>    session</span><span>.</span><span>save</span><span>(</span><span>reply</span><span>)</span></span>
+<span class=giallo-l><span>    messages</span><span>.</span><span>append</span><span>(</span><span>reply</span><span>)</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class="z-l-2 z-d-8"> not</span><span> reply</span><span>.</span><span>tool_calls</span><span>:</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        break</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> call</span><span class="z-l-13 z-d-8"> in</span><span> reply</span><span>.</span><span>tool_calls</span><span>:</span></span>
+<span class=giallo-l><span>        result</span><span class=z-d-8> =</span><span> tools</span><span>.</span><span>execute</span><span>(</span><span>call</span><span>)</span></span>
+<span class=giallo-l><span>        message</span><span class=z-d-8> =</span><span> tool_result</span><span>(</span><span>call</span><span>.</span><span>id</span><span>,</span><span> result</span><span>)</span></span>
+<span class=giallo-l><span>        session</span><span>.</span><span>save</span><span>(</span><span>message</span><span>)</span></span>
+<span class=giallo-l><span>        messages</span><span>.</span><span>append</span><span>(</span><span>message</span><span>)</span></span></code></pre><p>这段程序已经保存了用户消息、模型回复、工具调用和工具结果。本文所说的“仅消息持久化”，指的就是这种能力范围，不是一个只存最后答案的简陋聊天记录器。<p>刚才从接收任务到生成汇报的这一轮驱动，称为一次 run，其中可以多次请求模型、调用工具。Session 则保留会话，还可以接收后续的新任务。重启后能打开这段历史，不代表刚才那轮执行也会自动继续。<h2 id=jin-cheng-tui-chu-yi-hou-jiu-jing-liu-xia-liao-shen-me><a aria-label="Anchor link for: jin-cheng-tui-chu-yi-hou-jiu-jing-liu-xia-liao-shen-me" class=zola-anchor href=#jin-cheng-tui-chu-yi-hou-jiu-jing-liu-xia-liao-shen-me>进程退出以后，究竟留下了什么</a></h2><p>工具结果保存后，执行器还要把更新后的消息放进下一次模型请求。模型不会从上一次请求的“思考位置”自动继续。<p>我们先看结果已经保存的情况，暂时把“结果丢失”的难题放一放。假设追加已经成功，工具结果也已保存，进程却在下一次请求发出前退出了。<p>此时会话里有三条业务消息。下面用便于阅读的格式展示，不对应任何供应商的 API 协议：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>消息 1：用户任务</span></span>
+<span class=giallo-l><span>  追加“修复登录超时”到 CHANGELOG.md，</span></span>
+<span class=giallo-l><span>  然后运行 pytest -q，最后汇报结果。</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>消息 2：模型提出工具调用</span></span>
+<span class=giallo-l><span>  call_id: call-9</span></span>
+<span class=giallo-l><span>  tool: append_note</span></span>
+<span class=giallo-l><span>  args:</span></span>
+<span class=giallo-l><span>    path: CHANGELOG.md</span></span>
+<span class=giallo-l><span>    line: 修复登录超时</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>消息 3：工具结果</span></span>
+<span class=giallo-l><span>  call_id: call-9</span></span>
+<span class=giallo-l><span>  result: 已追加一行</span></span></code></pre><p>磁盘上的 <code>CHANGELOG.md</code> 也已经多了一行。它和上面的会话消息是两份不同的数据：一份是操作产生的外部效果，一份是执行器保存的结果记录。<p>消失的是进程内存：<code>while</code> 循环执行到哪里、当前的 <code>messages</code> 变量、等待下一次模型请求的异步任务，都随进程退出而消失。新进程不会自动回到旧循环的下一行。<p>如果新程序启动后只做这件事：<pre class="giallo z-l-code z-d-code"><code data-lang=python><span class=giallo-l><span>messages</span><span class=z-d-8> =</span><span> session</span><span>.</span><span>load_messages</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span>show_history</span><span>(</span><span>messages</span><span>)</span></span>
+<span class=giallo-l><span>wait_for_user_input</span><span>(</span><span>)</span></span></code></pre><p>那么消息确实恢复了，任务却停在那里。没有程序去发起下一次模型请求，测试当然也不会自己开始。<p>这不是说所有 Session 产品都只能等用户输入，而是这段实现没有包含恢复调度。把数据库换掉，或者让历史保存得更完整，都不会自动补上缺少的那次调用。<p>现在也可以回答一个很直接的问题：既然最后一条是工具结果，启动时一律继续请求模型，不就行了吗？<p>对这个简单例子，这可以是一条恢复规则。但应用一旦采用了它，就已经开始实现执行恢复。还要处理工具要求结束运行、用户明确取消、任务暂停等情况，不能把所有以工具结果结尾的历史都当作待办任务。<p>消息当然可以承载这些状态。关键不是必须额外建一张 <code>runs</code> 表，而是程序要有明确依据，区分“可以查看的过去”和“还欠一次执行的工作”。<h2 id=rang-xin-jin-cheng-jie-shou-xu-yao-ba-ji-lu-bian-cheng-dong-zuo><a aria-label="Anchor link for: rang-xin-jin-cheng-jie-shou-xu-yao-ba-ji-lu-bian-cheng-dong-zuo" class=zola-anchor href=#rang-xin-jin-cheng-jie-shou-xu-yao-ba-ji-lu-bian-cheng-dong-zuo>让新进程接手，需要把记录变成动作</a></h2><p>接下来，我们给刚才的程序补上一组运行记录，看看新进程能据此做出什么判断。字段仍是教学示意，暂时不用对照 rpi 的真实存储格式：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>run_started</span></span>
+<span class=giallo-l><span>  run_id: run-17</span></span>
+<span class=giallo-l><span>  task: 消息 1</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>工具调用消息：消息 2，call-9</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>tool_started</span></span>
+<span class=giallo-l><span>  run_id: run-17</span></span>
+<span class=giallo-l><span>  call_id: call-9</span></span>
+<span class=giallo-l><span>  effective_args: 消息 2 中实际执行的参数</span></span>
+<span class=giallo-l><span>  replay_policy: never</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>工具结果消息：消息 3，call-9，已追加一行</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span># 进程在这里退出，没有 run_finished(run-17)</span></span></code></pre><p><code>run_started</code> 表示系统开始处理这次任务，正常结束时会有对应的 <code>run_finished</code>。本例留下了 <code>run_started(run-17)</code>，却没有对应的结束记录，因此新进程需要检查这次未收尾的运行。是否继续，还要核对工具结果以及取消、终止等状态。<p><code>call_id</code> 则把调用和结果对应起来。恢复时需要确认“<code>call-9</code> 有结果”，而不只是“历史里出现过某条成功消息”。同一个会话可能修改过很多次文件，它们不能混用结果。<p><code>tool_started</code> 保存执行时的参数和重跑策略。这里的 <code>never</code> 表示不能因为结果缺失就自动重跑旧调用。追加不是可以随便重复的动作：同样的调用执行两次，会追加两行。这也叫非幂等操作。<p>在结果已经保存的这个窗口，恢复步骤并不复杂：<ol><li>宿主启动，打开已有 Session，调用恢复程序。<li>恢复程序找到没有结束记录的 <code>run-17</code>。<li>它按调用 ID 核对消息，发现 <code>call-9</code> 已有结果，不再执行这次追加。<li>它确认当前消息允许继续请求模型，把这次运行登记为待续接工作。<li>宿主驱动待续接工作，执行器加载消息，发起新的模型请求。</ol><p>这些步骤都是应用里的程序行为。“恢复器”就是负责检查记录、处理遗留状态并安排后续工作的那部分代码，不是另一个负责猜测进度的模型。<p>只画这个成功续接分支，时序如下。重点看进程退出后的第一条箭头：新进程先读记录，随后才决定发起什么请求。<p><img alt=追加结果已经保存后进程退出，新执行器读取消息和未结束的运行记录，复用原结果并向模型发起下一次请求 decoding=async loading=lazy src=https://assets.bigfisharc.cn/images/durable-vs-session-persistence/run-resume-v2.png><p><em>图：教学概念时序，不是 rpi 的实测轨迹。上半段与下半段的执行器分别属于旧进程和新进程；记录写入均假设成功。图只画“结果已保存”的分支，尚未保存的情况在下一节展开。点击图片可放大，也可<a rel="noopener noreferrer external" href=https://assets.bigfisharc.cn/images/durable-vs-session-persistence/run-resume-v2.png target=_blank>打开原图</a>或<a rel="noopener noreferrer external" href=https://assets.bigfisharc.cn/diagrams/durable-vs-session-persistence/run-resume-v2.html target=_blank>交互查看</a>。</em><h3 id=xia-yi-ci-mo-xing-qing-qiu-li-ju-ti-fang-shen-me><a aria-label="Anchor link for: xia-yi-ci-mo-xing-qing-qiu-li-ju-ti-fang-shen-me" class=zola-anchor href=#xia-yi-ci-mo-xing-qing-qiu-li-ju-ti-fang-shen-me>下一次模型请求里，具体放什么</a></h3><p>恢复程序已经决定继续，接下来要把什么发给模型？我们把这次请求的输入展开来看。请求要保留原来的消息关系，不能只有一句孤立的“继续”，也不能把原始用户任务当成新任务从头发一遍：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>system:</span></span>
+<span class=giallo-l><span>  当前系统指令</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>user:</span></span>
+<span class=giallo-l><span>  追加“修复登录超时”到 CHANGELOG.md，</span></span>
+<span class=giallo-l><span>  然后运行 pytest -q，最后汇报结果。</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>assistant / tool_call:</span></span>
+<span class=giallo-l><span>  id: call-9</span></span>
+<span class=giallo-l><span>  name: append_note</span></span>
+<span class=giallo-l><span>  args:</span></span>
+<span class=giallo-l><span>    path: CHANGELOG.md</span></span>
+<span class=giallo-l><span>    line: 修复登录超时</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>tool / tool_result:</span></span>
+<span class=giallo-l><span>  call_id: call-9</span></span>
+<span class=giallo-l><span>  content: 已追加一行</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span># 请求还携带当前可用工具的定义，例如运行命令的工具。</span></span></code></pre><p>这里列的是本例完整的业务消息顺序，省略了真实协议里的时间戳、用量等字段。实际应用还可能有更早的历史、压缩摘要和恢复提示。<p>这次请求已经包含“追加成功”，因此执行器无须通过再次调用 <code>append_note</code> 来获得结果。这就是复用已有结果：读出先前保存的工具消息，把它放进模型输入。<p>假设模型接下来返回：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>调用 call-10：运行 pytest -q</span></span></code></pre><p>执行器便回到正常循环：保存 <code>call-10</code>，执行测试，保存测试结果，再请求最终汇报。这个分支正常完成后，记录会继续增长为：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>assistant：提出 call-10，运行 pytest -q</span></span>
+<span class=giallo-l><span>tool：call-10 的实际测试结果</span></span>
+<span class=giallo-l><span>assistant：依据实际结果生成的最终汇报</span></span>
+<span class=giallo-l><span>run_finished：run-17，completed</span></span></code></pre><p>这里没有预先填入“测试通过”。执行器要等工具真正返回，模型才能据此汇报。后续响应也只是教学假设，不保证模型必然选择测试；它仍可能需要澄清，或提出不同的调用。<p>把以上动作放进代码，控制流大致如下：<pre class="giallo z-l-code z-d-code"><code data-lang=python><span class=giallo-l><span class="z-l-5 z-d-4">#</span><span class="z-l-5 z-d-4"> 教学伪代码：单运行、顺序工具；保存成功才进入后续步骤。</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">#</span><span class="z-l-5 z-d-4"> 省略并发接管、分支、取消、预算和存储错误处理。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">def</span><span class="z-l-9 z-d-6"> recover_on_startup</span><span>(</span><span class=z-l-3>session</span><span>)</span><span>:</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> run</span><span class="z-l-13 z-d-8"> in</span><span> session</span><span>.</span><span>find_unfinished_runs</span><span>(</span><span>)</span><span>:</span></span>
+<span class=giallo-l><span>        messages</span><span class=z-d-8> =</span><span> session</span><span>.</span><span>load_messages_for</span><span>(</span><span>run</span><span>)</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        for</span><span> call</span><span class="z-l-13 z-d-8"> in</span><span> find_calls_without_results</span><span>(</span><span>messages</span><span>)</span><span>:</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            #</span><span class="z-l-5 z-d-4"> 这里才处理结果缺失：重跑，或者补“结果未知”。</span></span>
+<span class=giallo-l><span>            resolve_missing_result</span><span>(</span><span>session</span><span>,</span><span> run</span><span>,</span><span> call</span><span>)</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>        messages</span><span class=z-d-8> =</span><span> session</span><span>.</span><span>load_messages_for</span><span>(</span><span>run</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class="z-l-2 z-d-8">not</span><span> run</span><span>.</span><span>cancelled</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                and</span><span> all_calls_have_results</span><span>(</span><span>messages</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                and</span><span> last_message_is_tool_result</span><span>(</span><span>messages</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                and</span><span class="z-l-2 z-d-8"> not</span><span> tool_requests_stop</span><span>(</span><span>messages</span><span>)</span><span>)</span><span>:</span></span>
+<span class=giallo-l><span>            scheduler</span><span>.</span><span>enqueue_continuation</span><span>(</span><span>run</span><span>.</span><span>id</span><span>)</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">def</span><span class="z-l-9 z-d-6"> drive_continuation</span><span>(</span><span class=z-l-3>run_id</span><span>)</span><span>:</span></span>
+<span class=giallo-l><span>    messages</span><span class=z-d-8> =</span><span> session</span><span>.</span><span>load_messages_for</span><span>(</span><span>run_id</span><span>)</span></span>
+<span class=giallo-l><span>    reply</span><span class=z-d-8> =</span><span> model</span><span>.</span><span>generate</span><span>(</span><span>messages</span><span>,</span><span class="z-l-3 z-d-10"> tools</span><span class=z-d-8>=</span><span>current_tools</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    #</span><span class="z-l-5 z-d-4"> 保存新回复，执行它提出的新调用，再进入正常循环。</span></span>
+<span class=giallo-l><span>    agent_loop</span><span>.</span><span>accept_reply</span><span>(</span><span>run_id</span><span>,</span><span> reply</span><span>)</span></span></code></pre><p>在刚才的快照里，<code>find_calls_without_results</code> 返回空集合。恢复程序确认 <code>call-9</code> 已有结果后，只安排下一次模型请求，不执行旧工具。伪代码只覆盖本文的工具结果续接分支，不是任意 Agent 状态的通用恢复算法。<p>这样的记录和驱动逻辑合在一起，才构成 Durable Execution（持久化执行）：既保存恢复所需的进度与意图，也在新进程里按规则推进未完成工作。<h2 id=ru-guo-lian-gong-ju-jie-guo-du-mei-you-liu-xia-ying-gai-zen-me-jie><a aria-label="Anchor link for: ru-guo-lian-gong-ju-jie-guo-du-mei-you-liu-xia-ying-gai-zen-me-jie" class=zola-anchor href=#ru-guo-lian-gong-ju-jie-guo-du-mei-you-liu-xia-ying-gai-zen-me-jie>如果连工具结果都没有留下，应该怎么接</a></h2><p>现在我们回到开头那个更难的窗口，把中断位置往前挪一步：<code>CHANGELOG.md</code> 已经修改，<code>call-9</code> 的结果却没来得及保存。<p>此时消息只有用户任务和工具调用。恢复程序能识别出 <code>call-9</code> 缺结果，却不能仅凭这个缺口判断文件有没有改过。<p>把相邻的几个中断位置放在一起，就能看出区别：<table><thead><tr><th>中断位置<th>已保存的依据<th>新进程能做出的判断<tbody><tr><td><code>tool_started</code> 已保存，尚未调用工具<td>调用、参数、策略，没有结果<td>不能只靠这些记录确认外部效果<tr><td>文件已改，结果尚未保存<td>调用、参数、策略，没有结果<td>与上一行可能看到相同记录，效果仍未知<tr><td>结果已保存，尚未再次请求模型<td>调用与对应结果，运行尚未结束<td>可以复用结果，安排下一次模型请求</table><p>前两行在真实世界里不同，在恢复程序眼里却可能相同。新进程没有看到旧进程的最后一条机器指令，只有已经提交的记录。<h3 id=wei-shen-me-bao-cun-tool-started-huan-bu-gou><a aria-label="Anchor link for: wei-shen-me-bao-cun-tool-started-huan-bu-gou" class=zola-anchor href=#wei-shen-me-bao-cun-tool-started-huan-bu-gou>为什么保存 <code>tool_started</code> 还不够</a></h3><p>我们把“保存执行记录”和“修改文件”排一下顺序，看看为什么多写一条记录仍然不够：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>先写 tool_started → 再追加文件</span></span></code></pre><p>如果进程刚写完记录就退出，文件还没改。如果追加完文件才退出，文件已经改了。两种情况都可能只留下 <code>tool_started</code>。<p>反过来先改文件、再写记录也不行。进程可能在两步之间退出，留下一个没有记录的文件修改。<p>问题在于：会话记录的提交与 <code>CHANGELOG.md</code> 的修改，不在同一笔原子事务里。所谓原子，是指几件事要么一起发生，要么都不发生。这里两边各自写入，中间就可能中断。仅在 Session 数据库内部使用事务，也不能自动把外部文件修改包进去。<p>所以，<strong>缺少结果只说明结果没有成功记录，不能证明工具没有生效。</strong> 持久化执行必须正面处理这个未知，不能把它当作普通失败再试一次。<h3 id=bu-ke-an-quan-zhong-pao-xian-ba-wei-zhi-gao-su-xia-yi-lun><a aria-label="Anchor link for: bu-ke-an-quan-zhong-pao-xian-ba-wei-zhi-gao-su-xia-yi-lun" class=zola-anchor href=#bu-ke-an-quan-zhong-pao-xian-ba-wei-zhi-gao-su-xia-yi-lun>不可安全重跑：先把未知告诉下一轮</a></h3><p>对于文件追加，恢复程序可以给 <code>call-9</code> 补一条明确的结果：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>tool / tool_result:</span></span>
+<span class=giallo-l><span>  call_id: call-9</span></span>
+<span class=giallo-l><span>  is_error: true</span></span>
+<span class=giallo-l><span>  content:</span></span>
+<span class=giallo-l><span>    上次执行在结果保存前中断。</span></span>
+<span class=giallo-l><span>    外部效果未知，可能已追加，也可能没有。</span></span>
+<span class=giallo-l><span>    恢复程序没有自动重跑该调用。</span></span></code></pre><p>这不是伪造“追加失败”。<code>is_error</code> 表示这次调用没有正常留下可确认的结果，文字内容仍明确区分了失败与未知。<p>补齐结果有两个作用。它让下一次请求里的工具调用有对应答复，也让模型看见这一步的不确定性，而不是把缺口悄悄当作成功。<p>后续可以由应用要求模型先读取 <code>CHANGELOG.md</code>，检查目标记录，再决定要不要补做。如果文件可能被其他人修改，或者相同文字可能原本就存在，简单搜到一行也未必足够证明原调用成功。核对规则要由任务本身决定，无法确认时可以转给用户。<p>拒绝自动重跑旧调用，也不能阻止模型在下一轮重新提出相同写操作。应用仍需约束后续新调用；不能只加一条未知消息，就宣称整个系统不会重复修改。<h3 id=ke-yi-an-quan-zhong-pao-zhong-xin-zhi-xing-bing-bao-cun-xin-jie-guo><a aria-label="Anchor link for: ke-yi-an-quan-zhong-pao-zhong-xin-zhi-xing-bing-bao-cun-xin-jie-guo" class=zola-anchor href=#ke-yi-an-quan-zhong-pao-zhong-xin-zhi-xing-bing-bao-cun-xin-jie-guo>可以安全重跑：重新执行并保存新结果</a></h3><p>如果缺结果的是读取文件，且工具声明允许安全重跑，恢复器可以重新执行读取，把返回内容保存为原调用的结果，然后继续请求模型。<p>这里确实执行了工具，与“使用已保存结果”不同。而且重新读取的是当前文件，未必等于中断前读到的内容。安全的含义是允许重复这个动作，不是保证返回过去的同一个值。<p>对发消息、创建订单等外部操作，还可能需要下游提供幂等键，让重复提交被识别为同一次业务操作；或者通过查询接口核对原请求的结果。执行器不能凭自己的一条日志，替另一个系统保证恰好执行一次。<h2 id=dui-zhao-rpi-zhe-xie-bu-zou-shi-ji-luo-zai-na-li><a aria-label="Anchor link for: dui-zhao-rpi-zhe-xie-bu-zou-shi-ji-luo-zai-na-li" class=zola-anchor href=#dui-zhao-rpi-zhe-xie-bu-zou-shi-ji-luo-zai-na-li>对照 rpi：这些步骤实际落在哪里</a></h2><p>前面的记录和伪代码是为了说明机制。带着“结果已保存”和“结果未知”这两条路径，我们再对照 rpi 这个 Rust Agent 项目的实际实现。核查版本为 <code>0.15.0</code>、提交 <code>fd47e29</code>，下面会分别说明教学字段与 rpi 真实记录的对应关系。<h3 id=yun-xing-guo-cheng-zhong-xian-bao-cun-na-xie-hui-fu-yi-ju><a aria-label="Anchor link for: yun-xing-guo-cheng-zhong-xian-bao-cun-na-xie-hui-fu-yi-ju" class=zola-anchor href=#yun-xing-guo-cheng-zhong-xian-bao-cun-na-xie-hui-fu-yi-ju>运行过程中，先保存哪些恢复依据</a></h3><p>rpi 使用 <code>operation_started</code>、<code>operation_finished</code> 表示一次操作的开始与收尾。正常提示路径会把首条用户输入与运行开始记录一起提交，恢复时就有依据查找未结束的操作。<p>模型提出工具调用后，执行器会尝试提前提交携带调用的 assistant 消息，不等整轮任务结束。准备执行工具时，再尝试保存 <code>tool_started</code>，包含所属运行、调用 ID、调用开始事件携带的参数、预留的结果条目 ID，以及当时的重放策略。<p>这里的参数还不能当作最终执行参数。<code>ToolExecutionStart</code> 在参数准备、校验和执行前钩子之前发出；<code>start_tool</code> 保存的是事件中的参数，后续处理仍可能改写它。<p>工具返回时，执行器会尝试把结果提交到预留条目。这样，若追加结果已经保存、进程却在后续模型请求之前退出，新进程能够读到完整的调用与结果，而不用再追加一次文件。<p>这些提交边界可以在 <code>settle.rs</code> 的 <code>settle_assistant</code>、<code>start_tool</code>、<code>settle_tool_result</code> 中核对。但“尝试保存”不能读成“无论存储怎样失败，状态都不会丢”。部分写入失败路径只记录告警，并不会一律阻止工具执行。本文的恢复判断以相应记录成功提交为前提，未验证磁盘断电和损坏时的保证。<h3 id=zhong-qi-shi-shui-fa-qi-xia-yi-ci-mo-xing-qing-qiu><a aria-label="Anchor link for: zhong-qi-shi-shui-fa-qi-xia-yi-ci-mo-xing-qing-qiu" class=zola-anchor href=#zhong-qi-shi-shui-fa-qi-xia-yi-ci-mo-xing-qing-qiu>重启时，谁发起下一次模型请求</a></h3><p>宿主在允许恢复已有会话的模式下构造 <code>AgentHarness</code>。<code>create</code> 会查找未结束的操作，修复上次中断留下的状态，再判断当前消息是否适合续接。<p>对本例“结果已保存”的位置，关键依据是：之前有未结束的运行，当前分支已经到工具结果，而且这个结果没有要求终止运行。符合条件时，Harness 先在内存中记下“等待宿主续接”，这个标记叫 <code>PendingResume</code>。它不是已经保存到 Session 的调度待办。<p>登记本身还没有请求模型。宿主调用 <code>resume_pending</code> 后，Harness 才实际进入续接路径。rpi 的交互启动代码与其他运行模式中都有这个调用入口，不需要用户重新输入原任务。<p>续接也有保护条件：次数预算用尽，或消息处在不允许继续的位置时，不会直接启动。已经正常结束或明确取消的运行，没有那条未结束操作，也不该因为打开历史而重新执行。<p>rpi 还有一个容易被“恢复原任务”掩盖的实现细节：它会先把旧 operation 以 <code>Aborted / interrupted</code> 收尾，再为续接建立新的 operation。新记录通过 <code>resumedFrom</code>、<code>resumeAttempt</code> 保留关联及续接次数。<p>从用户角度看，任务接着做了；从运行记录看，这是新的执行过程接手旧上下文。原进程的 Rust 调用栈、旧 HTTP 连接和内存变量都没有被复活。<h3 id=jie-guo-que-shi-shi-an-shen-me-gui-ze-chu-li><a aria-label="Anchor link for: jie-guo-que-shi-shi-an-shen-me-gui-ze-chu-li" class=zola-anchor href=#jie-guo-que-shi-shi-an-shen-me-gui-ze-chu-li>结果缺失时，按什么规则处理</a></h3><p>rpi 的 <code>resolve_tool_call</code> 负责处理缺少结果的调用。对普通本地工具调用，它要求两项条件同时成立，才会自动重跑：调用当时保存的策略是 <code>Safe</code>，当前注册的工具仍声明为 <code>Safe</code>。<p>历史策略说明当时是否允许重跑，当前声明说明现在是否仍允许；缺少其中一项，就不能仅凭工具名字猜测。<p>CLI 默认工具中，<code>read</code>、<code>docs</code> 显式声明为 <code>Safe</code>。<code>bash</code>、<code>write</code>、<code>edit</code> 默认是 <code>Never</code>。因此，即使某一次 <code>bash</code> 看起来只是读文件，它也不会自动获得安全重跑资格；执行器按注册策略处理，不靠分析 shell 字符串来证明安全。<p>用 <code>bash</code> 追加记录后中断，若结果缺失，恢复器不会再次执行那条旧命令。它会补上说明外部效果未知的工具结果，让后续模型请求有明确的事实边界。即便调用消息已经保存、进程还没来得及写 <code>tool_started</code> 就退出，也不能据此自动断言“工具一定没有执行”。<p>Safe 声明由工具注册者承担。它是一项安全承诺，不是 Harness 自动证明了工具实现没有副作用。<h2 id=chu-liao-dang-qian-gong-ju-huan-you-na-xie-gong-zuo-bu-neng-zhi-liu-zai-nei-cun-li><a aria-label="Anchor link for: chu-liao-dang-qian-gong-ju-huan-you-na-xie-gong-zuo-bu-neng-zhi-liu-zai-nei-cun-li" class=zola-anchor href=#chu-liao-dang-qian-gong-ju-huan-you-na-xie-gong-zuo-bu-neng-zhi-liu-zai-nei-cun-li>除了当前工具，还有哪些工作不能只留在内存里</a></h2><p>Agent 正在执行追加和测试任务时，用户又发来一句“测试结束后也检查格式”。如果应用已经确认接收，却只把指令放在内存队列里，进程退出后这项工作就消失了。聊天界面上能看见这句话，也不等于执行器记住了它尚未处理。<p>rpi 在把输入发布到内存队列之前，先保存入队记录。恢复时据此重建仍待处理的输入，而不是把会话里每句用户消息重新执行一遍。<p>请求模型失败后，执行器也可能给自己留下一项待办：等一段时间再试。rpi 会在进入等待前尝试保存 <code>retry_pending</code>，而不是只把这项安排留在内存计时器里。<p>恢复时还会核对对应结果是否已保存、后续生成是否已经开始。历史中有这条记录，不等于现在仍欠一次重试。重试意图写入失败只记录告警，因此这项判断仍以记录成功保存为前提。<p>这些记录首先是给执行器安排工作用的，不必全部变成模型聊天内容。保存对话和保存待办可以共用 Session 存储，但由不同代码读取，并产生不同动作。<h2 id=pan-duan-zi-ji-de-shi-xian-que-de-shi-na-yi-bu><a aria-label="Anchor link for: pan-duan-zi-ji-de-shi-xian-que-de-shi-na-yi-bu" class=zola-anchor href=#pan-duan-zi-ji-de-shi-xian-que-de-shi-na-yi-bu>判断自己的实现，缺的是哪一步</a></h2><p>如果只需要打开历史、由用户决定何时继续，消息持久化可以满足这个产品目标。如果系统承诺重启后接手已接受的任务，我们可以沿着一次工具调用，在下面三个位置检查自己的实现：<ul><li>结果已保存、下一次模型请求未发出时退出：谁识别未结束运行，谁实际发起新请求？<li>外部操作可能完成、结果尚未保存时退出：依据什么允许重跑，不能重跑时怎样暴露未知？<li>运行已正常结束或用户已取消后重启：依据什么阻止它被再次当成待办？</ul><p>这三个问题不要求买一个名字叫 Durable 的产品，也不要求把所有状态搬出 Session。它们要求应用写出明确的记录与恢复规则。<p>回到追加记录这件事：如果结果已经保存，就把它交给下一次模型请求；如果结果没有保存，就先处理这一步的不确定性。能在新进程里完成这些动作，才从“历史还在”走到了“工作有人接手”。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/chi-jiu-hua/>持久化</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>架构</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261031-1817-durableexecutionzen-yang-she-ji-cong-yun-xing-ji-lu-dao-zhong-duan-hui-fu/><span class=mr-1.5>‹</span><span>Durable Execution 怎样设计：从运行记录到中断恢复</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/><span>从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=b9ce0e8ce93f0c18c498" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

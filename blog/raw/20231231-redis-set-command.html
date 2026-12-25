@@ -1,0 +1,925 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>从Redis原理的角度认知Set命令的执行过程 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content=从Redis原理的角度认知Set命令的执行过程 property=og:title><meta content="说明： 此次案例采用的redis是cluster模式。 网络模型采用 epoll 模式 本篇文章主要讲解 ，从redis原理的角度了解一个 set 命令从redis client发出到 redis s" name=description><meta content="说明： 此次案例采用的redis是cluster模式。 网络模型采用 epoll 模式 本篇文章主要讲解 ，从redis原理的角度了解一个 set 命令从redis client发出到 redis s" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20231231-redis-set-command/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20231231-redis-set-command/ rel=canonical><meta content=article property=og:type><meta content=2023-12-31T11:20:07+08:00 property=article:published_time><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content=从Redis原理的角度认知Set命令的执行过程 name=twitter:title><meta content="说明： 此次案例采用的redis是cluster模式。 网络模型采用 epoll 模式 本篇文章主要讲解 ，从redis原理的角度了解一个 set 命令从redis client发出到 redis s" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "从Redis原理的角度认知Set命令的执行过程",
+  "description": "说明： 此次案例采用的redis是cluster模式。 网络模型采用 epoll 模式 本篇文章主要讲解 ，从redis原理的角度了解一个 set 命令从redis client发出到 redis s",
+  "url": "https://blog.bigfisharc.cn/blog/20231231-redis-set-command/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20231231-redis-set-command/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2023-12-31T11:20:07+08:00",
+  "dateModified": "2023-12-31T11:20:07+08:00",
+  "wordCount": 2295,
+  "timeRequired": "PT6M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "从Redis原理的角度认知Set命令的执行过程", "item": "https://blog.bigfisharc.cn/blog/20231231-redis-set-command/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">从Redis原理的角度认知Set命令的执行过程</h1><div class="text-sm antialiased opacity-80"><time datetime=2023-12-31T11:20:07+08:00>2023年12月31日</time><span class=middot></span><time datetime=PT0H6M0S>6 分钟</time><span class=middot></span><span>2,295 字</span><span class=middot></span><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20231231-redis-set-command/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#epollwang-luo-mo-xing>Epoll网络模型</a><li class=ps-0.5><a class="no-underline hover:underline" href=#redis-serverduan-qi-dong>Redis server端启动</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ming-ling-fa-song-he-zhi-xing>命令发送和执行</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#redis-cluser-ji-qun-mo-shi>Redis Cluser 集群模式</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ke-hu-duan-lian-jie>客户端连接</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ming-ling-zhi-xing>命令执行</a><li class=ps-0.5><a class="no-underline hover:underline" href=#sheng-cheng-xiang-ying>生成响应</a><li class=ps-0.5><a class="no-underline hover:underline" href=#fa-song-xiang-ying>发送响应</a></ul></ul></details></nav><section><p>说明：<ol><li>此次案例采用的redis是cluster模式。<li>网络模型采用 epoll 模式</ol><p>本篇文章主要讲解 ，<strong>从redis原理的角度了解一个 set 命令从redis client发出到 redis server端接收到客户端请求的时候，到底经历了哪些过程？</strong><p>同样会附带了解下面几个问题<ol><li>redis的执行原理<li>Redis cluster集群模式的运行原理<li>同样解释了为什么redis的速度<li>epoll网络模型</ol><p>为了了解redis请求流程，首先先了解下redis的网络模型。redis 支持 4中网络模式， select、poll、epoll、kqueue ，其中epoll 模型我个人认为是应用最广泛的模型，所以本篇文章以epoll 模型为 demo 进行讲解。<h3 id=epollwang-luo-mo-xing><a aria-label="Anchor link for: epollwang-luo-mo-xing" class=zola-anchor href=#epollwang-luo-mo-xing>Epoll网络模型</a></h3><p>Select 和 poll 模型的缺点：<ol><li>每次调用 Select 都需要将进程加入到所有监视 Socket 的等待队列，每次唤醒都需要从每个队列中移除，这里涉及了两次遍历，而且每次都要将整个 FDS 列表传递给内核，牵涉到用户态到内核态的转移，有一定的开销。<li>select /poll 返回的值是 int 类型，使得我们不知道是那个 socket 准备就绪了，我们还需要新一轮的系统调用去检查哪一个准备就绪了。</ol><p>Epoll 模型为了解决 Select ，Poll的两次轮训和每次都需要传入文件描述符的问题，对整体的结构做了一个新的优化，具体架构如下：<p><img alt decoding=async loading=lazy src=/img/juejin/redis-set-command/01.webp><p><strong>Epoll 启动具体流程如下：</strong><ol><li>在内核中开辟一个新的存储空间，存储文件描述符（红黑树结构）,构建方法是 epoll_create()<li>使用 epoll_ctl 函数，对文件描述符进行CRUD的管理<li>使用 epoll_wait 函数阻塞线程调用，同样把调用线程放到等待队列中</ol><p><strong>Epoll 收到消息后处理流程：</strong><p>不同于 select/poll 的中断和异常处理，Epoll 采用的是内核通过调度机制，将等待事件的线程从挂起状态移动到可运行状态。<p>在 epoll 的等待过程中，内核会监视所有被注册的文件描述符，一旦有文件描述符上发生了注册的事件，内核会将这个事件通知到 epoll 实例。具体流程如下：<ol><li>调用 epoll_wait 的线程在 epoll 实例上等待事件的发生。这时线程被挂起，进入休眠状态。<li>当有文件描述符上发生了注册的事件，内核会将这个事件信息标记到 epoll 实例中。<li>一旦事件发生，内核会唤醒等待的线程。这是通过调度机制完成的，内核会将等待的线程移动到可运行状态。<li>等待的线程被唤醒后，epoll_wait 返回，并将事件的信息填充到用户提供的数组中，使用户程序得以处理发生的事件。</ol><p>过程伪代码如下：<pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> 用户空间代码</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> epoll_wait</span><span>(</span><span class="z-l-2 z-d-8">int</span><span class="z-l-3 z-d-10"> epfd</span><span>,</span><span class="z-l-2 z-d-8"> struct</span><span> epoll_event </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">events</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> maxevents</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> timeout</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 在内核中等待事件发生</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    wait_for_events</span><span>(</span><span>epfd</span><span>,</span><span> events</span><span>,</span><span> maxevents</span><span>,</span><span> timeout</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 返回事件信息</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span> num_events</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> 内核空间代码</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> wait_for_events</span><span>(</span><span class="z-l-2 z-d-8">int</span><span class="z-l-3 z-d-10"> epfd</span><span>,</span><span class="z-l-2 z-d-8"> struct</span><span> epoll_event </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">events</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> maxevents</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> timeout</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 如果没有事件发生，将当前线程挂起</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    add_thread_to_wait_queue</span><span>(</span><span>current_thread</span><span>,</span><span class=z-l-3> epfd</span><span>-></span><span class=z-l-3>wait_queue</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 进入调度器，切换到其他线程执行</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    schedule</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 返回时，说明事件发生，处理事件</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    process_events</span><span>(</span><span>epfd</span><span>,</span><span> events</span><span>,</span><span> maxevents</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> 文件描述符事件发生时的处理</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> handle_events</span><span>(</span><span class="z-l-2 z-d-8">struct</span><span> epoll_event </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">events</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> num_events</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 遍历等待队列，唤醒等待的线程</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    wake_up_threads</span><span>(</span><span class=z-l-3>epfd</span><span>-></span><span class=z-l-3>wait_queue</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><img alt decoding=async loading=lazy src=/img/juejin/redis-set-command/02.webp><h3 id=redis-serverduan-qi-dong><a aria-label="Anchor link for: redis-serverduan-qi-dong" class=zola-anchor href=#redis-serverduan-qi-dong>Redis server端启动</a></h3><p>在了解完 epoll 模型的时候，那我们需要思考，在redis中是如何利用Epoll模型通信的。我们看下redis 核心启动的源码：<pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span class="z-l-2 z-d-8">int</span><span class="z-l-3 z-d-10"> argc</span><span>,</span><span class="z-l-2 z-d-8"> char</span><span class=z-d-8> *</span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">argv</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    initServer</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    aeMain</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>el</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>redis在启动时，有两个主要的方法，initServer 和 aeMain，其中 initServer 会有以下和epoll相关的核心流程：<ol><li>aeCreateEventLoop 创建 epoll的文件监控文件描述符列表<li>listenToPort 监听指定端口<li>createSocketAcceptHandler 注册对应接收事件的handler<li>aeSetBeaforeSleepProc 前置处理器</ol><p>aeMain 函数循环调用 aeApiPoll （相当于 epoll_wait）等待 FD 就绪。总体流程如下：<p><img alt decoding=async loading=lazy src=/img/juejin/redis-set-command/03.webp><h3 id=ming-ling-fa-song-he-zhi-xing><a aria-label="Anchor link for: ming-ling-fa-song-he-zhi-xing" class=zola-anchor href=#ming-ling-fa-song-he-zhi-xing>命令发送和执行</a></h3><h4 id=redis-cluser-ji-qun-mo-shi><a aria-label="Anchor link for: redis-cluser-ji-qun-mo-shi" class=zola-anchor href=#redis-cluser-ji-qun-mo-shi>Redis Cluser 集群模式</a></h4><p>Redis 集群模式是常用的架构模式，其结构图如下：<p><img alt decoding=async loading=lazy src=/img/juejin/redis-set-command/04.webp><p>在集群中 master 节点同步采用的 Gossip协议进行通信，保证集群内消息通信。<p>在 master 和 slave 同步采用定时发送数据完成。<p>经过上面的讨论，把Redis 相关的背景知识进行了梳理，下面开始看命令的流转。<h4 id=ke-hu-duan-lian-jie><a aria-label="Anchor link for: ke-hu-duan-lian-jie" class=zola-anchor href=#ke-hu-duan-lian-jie>客户端连接</a></h4><p>当redis启动时候，Redis 已经注册了链接应答管理器（tcpAccepthandler），这个作用主要是把就绪的 fd 绑定到对应的处理器上面（readQueryFromClient），这样当FD有数据就是的时候，可以调用对应的处理器方法。<pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> initServer</span><span>(</span><span class="z-l-2 z-d-8">void</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    createSocketAcceptHandler</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>ipfd</span><span>,</span><span> acceptTcpHandler</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> acceptTcpHandler</span><span>(</span><span>aeEventLoop </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">el</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> fd</span><span>,</span><span class="z-l-2 z-d-8"> void</span><span class=z-d-8> *</span><span class="z-l-3 z-d-10">privdata</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> mask</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    while</span><span>(</span><span>max</span><span class=z-d-8>--</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>        cfd </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> anetTcpAccept</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>neterr</span><span>,</span><span> fd</span><span>,</span><span> cip</span><span>,</span><span class="z-l-2 z-d-8"> sizeof</span><span>(</span><span>cip</span><span>)</span><span>,</span><span class=z-d-8> &</span><span>cport</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span>cfd </span><span class=z-d-8>==</span><span> ANET_ERR</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span>errno </span><span class=z-d-8>!=</span><span> EWOULDBLOCK</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">            serverLog</span><span>(</span><span>LL_WARNING</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">            "</span><span class="z-l-12 z-d-5">Accepting client connection: </span><span class="z-l-3 z-d-8">%s</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class=z-l-3> server</span><span>.</span><span class=z-l-3>neterr</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            return</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    anetCloexec</span><span>(</span><span>cfd</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    serverLog</span><span>(</span><span>LL_VERBOSE</span><span>,</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Accepted </span><span class="z-l-3 z-d-8">%s</span><span class="z-l-12 z-d-5">:</span><span class="z-l-3 z-d-8">%d</span><span class="z-l-12 z-d-5">"</span><span>,</span><span> cip</span><span>,</span><span> cport</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    acceptCommonHandler</span><span>(</span><span class="z-l-9 z-d-6">connCreateAcceptedSocket</span><span>(</span><span>cfd</span><span>)</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span>cip</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">static</span><span class="z-l-2 z-d-8"> void</span><span class="z-l-9 z-d-6"> acceptCommonHandler</span><span>(</span><span>connection </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">conn</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> flags</span><span>,</span><span class="z-l-2 z-d-8"> char</span><span class=z-d-8> *</span><span class="z-l-3 z-d-10">ip</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Create connection and client </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>(</span><span>c </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> createClient</span><span>(</span><span>conn</span><span>)</span><span>)</span><span class=z-d-8> ==</span><span class="z-l-2 z-d-2"> NULL</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        serverLog</span><span>(</span><span>LL_WARNING</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">Error registering fd event for the new client: </span><span class="z-l-3 z-d-8">%s</span><span class="z-l-12 z-d-5"> (conn: </span><span class="z-l-3 z-d-8">%s</span><span class="z-l-12 z-d-5">)</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        connGetLastError</span><span>(</span><span>conn</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        connGetInfo</span><span>(</span><span>conn</span><span>,</span><span> conninfo</span><span>,</span><span class="z-l-2 z-d-8"> sizeof</span><span>(</span><span>conninfo</span><span>)</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        connClose</span><span>(</span><span>conn</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> /*</span><span class="z-l-5 z-d-4"> May be already closed, just ignore errors </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span>client </span><span class=z-d-8>*</span><span class="z-l-9 z-d-6">createClient</span><span>(</span><span>connection </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">conn</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    client </span><span class=z-d-8>*</span><span>c </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> zmalloc</span><span>(</span><span class="z-l-2 z-d-8">sizeof</span><span>(</span><span>client</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> passing NULL as conn it is possible to create a non connected client.</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * This is useful since all the commands needs to be executed</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * in the context of a client. When commands are executed in other</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * contexts (for instance a Lua script) we need a non connected client. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>conn</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4">调用 readQueryFromClient</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        connSetReadHandler</span><span>(</span><span>conn</span><span>,</span><span> readQueryFromClient</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        connSetPrivateData</span><span>(</span><span>conn</span><span>,</span><span> c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>当注册完成后，在aeMain方法中会调用 epoll_wait() 方法，具体代码流程如下：<pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> aeMain</span><span>(</span><span>aeEventLoop </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">eventLoop</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    eventLoop</span><span>-></span><span class=z-l-3>stop</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    while</span><span> (</span><span class=z-d-8>!</span><span class=z-l-3>eventLoop</span><span>-></span><span class=z-l-3>stop</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        aeProcessEvents</span><span>(</span><span>eventLoop</span><span>,</span><span> AE_ALL_EVENTS</span><span class=z-d-8>|</span></span>
+<span class=giallo-l><span>        AE_CALL_BEFORE_SLEEP</span><span class=z-d-8>|</span></span>
+<span class=giallo-l><span>        AE_CALL_AFTER_SLEEP</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> aeProcessEvents</span><span>(</span><span>aeEventLoop </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">eventLoop</span><span>,</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-3 z-d-10"> flags</span><span>)</span><span>{</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-l-3>eventLoop</span><span>-></span><span class=z-l-3>beforesleep</span><span class=z-d-8> !=</span><span class="z-l-2 z-d-2"> NULL</span><span class=z-d-8> &&</span><span> flags </span><span class=z-d-8>&</span><span> AE_CALL_BEFORE_SLEEP</span><span>)</span></span>
+<span class=giallo-l><span class=z-l-3>    eventLoop</span><span>-></span><span class="z-l-9 z-d-6">beforesleep</span><span>(</span><span>eventLoop</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Call the multiplexing API, will return only on timeout or when</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * some event fires. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span>    numevents </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> aeApiPoll</span><span>(</span><span>eventLoop</span><span>,</span><span> tvp</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> After sleep callback. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-l-3>eventLoop</span><span>-></span><span class=z-l-3>aftersleep</span><span class=z-d-8> !=</span><span class="z-l-2 z-d-2"> NULL</span><span class=z-d-8> &&</span><span> flags </span><span class=z-d-8>&</span><span> AE_CALL_AFTER_SLEEP</span><span>)</span></span>
+<span class=giallo-l><span class=z-l-3>    eventLoop</span><span>-></span><span class="z-l-9 z-d-6">aftersleep</span><span>(</span><span>eventLoop</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> ae_epoll.c</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">static</span><span class="z-l-2 z-d-8"> int</span><span class="z-l-9 z-d-6"> aeApiPoll</span><span>(</span><span>aeEventLoop </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">eventLoop</span><span>,</span><span class="z-l-2 z-d-8"> struct</span><span> timeval </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">tvp</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    aeApiState </span><span class=z-d-8>*</span><span>state </span><span class=z-d-8>=</span><span class=z-l-3> eventLoop</span><span>-></span><span class=z-l-3>apidata</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> retval</span><span>,</span><span> numevents </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    retval </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> epoll_wait</span><span>(</span><span class=z-l-3>state</span><span>-></span><span class=z-l-3>epfd</span><span>,</span><span class=z-l-3>state</span><span>-></span><span class=z-l-3>events</span><span>,</span><span class=z-l-3>eventLoop</span><span>-></span><span class=z-l-3>setsize</span><span>,</span></span>
+<span class=giallo-l><span>    tvp </span><span class=z-d-8>?</span><span> (</span><span class=z-l-3>tvp</span><span>-></span><span class=z-l-3>tv_sec</span><span class=z-d-8>*</span><span class="z-l-7 z-d-2">1000</span><span class=z-d-8> +</span><span> (</span><span class=z-l-3>tvp</span><span>-></span><span class=z-l-3>tv_usec</span><span class=z-d-8> +</span><span class="z-l-7 z-d-2"> 999</span><span>)</span><span class=z-d-8>/</span><span class="z-l-7 z-d-2">1000</span><span>)</span><span class=z-d-8> :</span><span class=z-d-8> -</span><span class="z-l-7 z-d-2">1</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>retval </span><span class=z-d-8>></span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        int</span><span> j</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>        numevents </span><span class=z-d-8>=</span><span> retval</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        for</span><span> (</span><span>j </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> j </span><span class=z-d-8>&lt;</span><span> numevents</span><span>;</span><span> j</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            int</span><span> mask </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            struct</span><span> epoll_event </span><span class=z-d-8>*</span><span>e </span><span class=z-d-8>=</span><span class=z-l-3> state</span><span>-></span><span class=z-l-3>events</span><span class=z-d-8>+</span><span>j</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span class=z-l-3>e</span><span>-></span><span class=z-l-3>events</span><span class=z-d-8> &</span><span> EPOLLIN</span><span>)</span><span> mask </span><span class=z-d-8>|=</span><span> AE_READABLE</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span class=z-l-3>e</span><span>-></span><span class=z-l-3>events</span><span class=z-d-8> &</span><span> EPOLLOUT</span><span>)</span><span> mask </span><span class=z-d-8>|=</span><span> AE_WRITABLE</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span class=z-l-3>e</span><span>-></span><span class=z-l-3>events</span><span class=z-d-8> &</span><span> EPOLLERR</span><span>)</span><span> mask </span><span class=z-d-8>|=</span><span> AE_WRITABLE</span><span class=z-d-8>|</span><span>AE_READABLE</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span class=z-l-3>e</span><span>-></span><span class=z-l-3>events</span><span class=z-d-8> &</span><span> EPOLLHUP</span><span>)</span><span> mask </span><span class=z-d-8>|=</span><span> AE_WRITABLE</span><span class=z-d-8>|</span><span>AE_READABLE</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>            eventLoop</span><span>-></span><span class=z-l-3>fired</span><span>[</span><span>j</span><span>]</span><span>.</span><span class=z-l-3>fd</span><span class=z-d-8> =</span><span class=z-l-3> e</span><span>-></span><span class=z-l-3>data</span><span>.</span><span class=z-l-3>fd</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>            eventLoop</span><span>-></span><span class=z-l-3>fired</span><span>[</span><span>j</span><span>]</span><span>.</span><span class=z-l-3>mask</span><span class=z-d-8> =</span><span> mask</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">return</span><span> numevents</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h4 id=ming-ling-zhi-xing><a aria-label="Anchor link for: ming-ling-zhi-xing" class=zola-anchor href=#ming-ling-zhi-xing>命令执行</a></h4><p>当在redis 客户端输入 set xxx aaa 这个命令后，会经历下面几个过程：<ol><li>当 set 命令从客户端发出的时候，通过提前建立好的TCP链接，把数据发送到某一台服务器上<li>当前redis节点检测当前的这个key是否在自己服务的Hash槽中，如果不在则直接返回一个moved命令，客户端接收到moved命令，转移到指定正确的服务器中。<li>客户端把输入的命令解析和转化成 RESP协议 +SET xxx aaa\r\n<li>客户端把报文发送到 Redis 服务端，当 socket 变成可读的时候，epoll_wait 返回了就绪的fd个数</ol><pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span>retval </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> epoll_wait</span><span>(</span><span>state</span><span class=z-d-8>-</span><span class=z-d-8>></span><span class="z-l-3 z-d-10">epfd</span><span>,</span><span>state</span><span class=z-d-8>-</span><span class=z-d-8>></span><span class="z-l-3 z-d-10">events</span><span>,</span><span>eventLoop</span><span class=z-d-8>-</span><span class=z-d-8>></span><span class="z-l-3 z-d-10">setsize</span><span>,</span></span>
+<span class=giallo-l><span>tvp </span><span class=z-d-8>?</span><span> (</span><span class=z-l-3>tvp</span><span>-></span><span class=z-l-3>tv_sec</span><span class=z-d-8>*</span><span class="z-l-7 z-d-2">1000</span><span class=z-d-8> +</span><span> (</span><span class=z-l-3>tvp</span><span>-></span><span class=z-l-3>tv_usec</span><span class=z-d-8> +</span><span class="z-l-7 z-d-2"> 999</span><span>)</span><span class=z-d-8>/</span><span class="z-l-7 z-d-2">1000</span><span>)</span><span class=z-d-8> :</span><span class=z-d-8> -</span><span class="z-l-7 z-d-2">1</span><span>)</span><span>;</span></span></code></pre><ol><li>循环遍历 fd 的个数，判断类型。此处这里是 EPOLLIN 事件，代表缓冲区已经可读，调用对应的函数(readQueryFromClient)，具体代码如下：</ol><pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> readQueryFromClient</span><span>(</span><span>connection </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">conn</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> There is more data in the client input buffer, continue parsing it</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * in case to check if there is a full command to execute. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    processInputBuffer</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> processInputBuffer</span><span>(</span><span>client </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">c</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Keep processing while there is something in the input buffer </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    while</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>qb_pos</span><span class=z-d-8> &lt;</span><span class="z-l-9 z-d-6"> sdslen</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>querybuf</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> Multibulk processing could see a &lt;= 0 length. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>argc</span><span class=z-d-8> ==</span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">            resetClient</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        }</span><span class="z-l-13 z-d-8"> else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> If we are in the context of an I/O thread, we can't really</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * execute the command here. All we can do is to flag the client</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * as one that needs to process the command. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &</span><span> CLIENT_PENDING_READ</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>            c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> |=</span><span> CLIENT_PENDING_COMMAND</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            break</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> We are finally ready to execute the command. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">processCommandAndResetClient</span><span>(</span><span>c</span><span>)</span><span class=z-d-8> ==</span><span> C_ERR</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> If the client is no longer valid, we avoid exiting this</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * loop and trimming the client buffer later. So we return</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * ASAP in that case. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4">。。。</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> processCommandAndResetClient</span><span>(</span><span>client </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">c</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> deadclient </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l><span>    client </span><span class=z-d-8>*</span><span>old_client </span><span class=z-d-8>=</span><span class=z-l-3> server</span><span>.</span><span class=z-l-3>current_client</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    server</span><span>.</span><span class=z-l-3>current_client</span><span class=z-d-8> =</span><span> c</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">processCommand</span><span>(</span><span>c</span><span>)</span><span class=z-d-8> ==</span><span> C_OK</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        commandProcessed</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4">..</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> processCommand</span><span>(</span><span>client </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">c</span><span>)</span><span> {</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /**</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * lookupCommand 查询对应的命令</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    **/</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Now lookup the command and check ASAP about trivial error conditions</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * such as wrong arity, bad command name and so forth. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class=z-l-3>    c</span><span>-></span><span class=z-l-3>cmd</span><span class=z-d-8> =</span><span class=z-l-3> c</span><span>-></span><span class=z-l-3>lastcmd</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> lookupCommand</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>argv</span><span>[</span><span class="z-l-7 z-d-2">0</span><span>]</span><span>-></span><span class=z-l-3>ptr</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">..</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Exec the command </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &</span><span> CLIENT_MULTI </span><span class=z-d-8>&&</span></span>
+<span class=giallo-l><span class=z-l-3>    c</span><span>-></span><span class=z-l-3>cmd</span><span>-></span><span class=z-l-3>proc</span><span class=z-d-8> !=</span><span> execCommand </span><span class=z-d-8>&&</span><span class=z-l-3> c</span><span>-></span><span class=z-l-3>cmd</span><span>-></span><span class=z-l-3>proc</span><span class=z-d-8> !=</span><span> discardCommand </span><span class=z-d-8>&&</span></span>
+<span class=giallo-l><span class=z-l-3>    c</span><span>-></span><span class=z-l-3>cmd</span><span>-></span><span class=z-l-3>proc</span><span class=z-d-8> !=</span><span> multiCommand </span><span class=z-d-8>&&</span><span class=z-l-3> c</span><span>-></span><span class=z-l-3>cmd</span><span>-></span><span class=z-l-3>proc</span><span class=z-d-8> !=</span><span> watchCommand </span><span class=z-d-8>&&</span></span>
+<span class=giallo-l><span class=z-l-3>    c</span><span>-></span><span class=z-l-3>cmd</span><span>-></span><span class=z-l-3>proc</span><span class=z-d-8> !=</span><span> resetCommand</span><span>)</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        queueMultiCommand</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        addReply</span><span>(</span><span>c</span><span>,</span><span class=z-l-3>shared</span><span>.</span><span class=z-l-3>queued</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span> redisCommand </span><span class=z-d-8>*</span><span class="z-l-9 z-d-6">lookupCommand</span><span>(</span><span>sds </span><span class="z-l-3 z-d-10">name</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class="z-l-9 z-d-6"> dictFetchValue</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>commands</span><span>,</span><span> name</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><ol><li>读取fd内容，并解析对应的命令 set ，查询对应的命令实现:</ol><pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class=z-d-8> *</span><span class="z-l-9 z-d-6">dictFetchValue</span><span>(</span><span>dict </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">d</span><span>,</span><span class="z-l-2 z-d-8"> const</span><span class="z-l-2 z-d-8"> void</span><span class=z-d-8> *</span><span class="z-l-3 z-d-10">key</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    dictEntry </span><span class=z-d-8>*</span><span>he</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    he </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> dictFind</span><span>(</span><span>d</span><span>,</span><span>key</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span> he </span><span class=z-d-8>?</span><span class="z-l-9 z-d-6"> dictGetVal</span><span>(</span><span>he</span><span>)</span><span class=z-d-8> :</span><span class="z-l-2 z-d-2"> NULL</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>dictEntry </span><span class=z-d-8>*</span><span class="z-l-9 z-d-6">dictFind</span><span>(</span><span>dict </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">d</span><span>,</span><span class="z-l-2 z-d-8"> const</span><span class="z-l-2 z-d-8"> void</span><span class=z-d-8> *</span><span class="z-l-3 z-d-10">key</span><span>)</span></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span>    dictEntry </span><span class=z-d-8>*</span><span>he</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    uint64_t</span><span> h</span><span>,</span><span> idx</span><span>,</span><span> table</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">dictSize</span><span>(</span><span>d</span><span>)</span><span class=z-d-8> ==</span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span class="z-l-13 z-d-8"> return</span><span class="z-l-2 z-d-2"> NULL</span><span>;</span><span class="z-l-5 z-d-4"> /*</span><span class="z-l-5 z-d-4"> dict is empty </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">dictIsRehashing</span><span>(</span><span>d</span><span>)</span><span>)</span><span class="z-l-9 z-d-6"> _dictRehashStep</span><span>(</span><span>d</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    h </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> dictHashKey</span><span>(</span><span>d</span><span>,</span><span> key</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> (</span><span>table </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> table </span><span class=z-d-8>&lt;=</span><span class="z-l-7 z-d-2"> 1</span><span>;</span><span> table</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>        idx </span><span class=z-d-8>=</span><span> h </span><span class=z-d-8>&</span><span class=z-l-3> d</span><span>-></span><span class=z-l-3>ht</span><span>[</span><span>table</span><span>]</span><span>.</span><span class=z-l-3>sizemask</span><span>;</span></span>
+<span class=giallo-l><span>        he </span><span class=z-d-8>=</span><span class=z-l-3> d</span><span>-></span><span class=z-l-3>ht</span><span>[</span><span>table</span><span>]</span><span>.</span><span class=z-l-3>table</span><span>[</span><span>idx</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        while</span><span>(</span><span>he</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span>key</span><span class=z-d-8>==</span><span class=z-l-3>he</span><span>-></span><span class=z-l-3>key</span><span class=z-d-8> ||</span><span class="z-l-9 z-d-6"> dictCompareKeys</span><span>(</span><span>d</span><span>,</span><span> key</span><span>,</span><span class=z-l-3> he</span><span>-></span><span class=z-l-3>key</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            return</span><span> he</span><span>;</span></span>
+<span class=giallo-l><span>            he </span><span class=z-d-8>=</span><span class=z-l-3> he</span><span>-></span><span class=z-l-3>next</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-d-8>!</span><span class="z-l-9 z-d-6">dictIsRehashing</span><span>(</span><span>d</span><span>)</span><span>)</span><span class="z-l-13 z-d-8"> return</span><span class="z-l-2 z-d-2"> NULL</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">return</span><span class="z-l-2 z-d-2"> NULL</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> populateCommandTable</span><span>(</span><span class="z-l-2 z-d-8">void</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> j</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> numcommands </span><span class=z-d-8>=</span><span class="z-l-2 z-d-8"> sizeof</span><span>(</span><span>redisCommandTable</span><span>)</span><span class=z-d-8>/</span><span class="z-l-2 z-d-8">sizeof</span><span>(</span><span class="z-l-2 z-d-8">struct</span><span> redisCommand</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> (</span><span>j </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> j </span><span class=z-d-8>&lt;</span><span> numcommands</span><span>;</span><span> j</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        struct</span><span> redisCommand </span><span class=z-d-8>*</span><span>c </span><span class=z-d-8>=</span><span> redisCommandTable</span><span class=z-d-8>+</span><span>j</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        int</span><span> retval1</span><span>,</span><span> retval2</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> Translate the command string flags description into an actual</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * set of flags. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class="z-l-9 z-d-6">populateCommandTableParseFlags</span><span>(</span><span>c</span><span>,</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>sflags</span><span>)</span><span class=z-d-8> ==</span><span> C_ERR</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        serverPanic</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Unsupported command flag</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>        c</span><span>-></span><span class=z-l-3>id</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> ACLGetCommandID</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>name</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> /*</span><span class="z-l-5 z-d-4"> Assign the ID used for ACL. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span>        retval1 </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> dictAdd</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>commands</span><span>,</span><span class="z-l-9 z-d-6"> sdsnew</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>name</span><span>)</span><span>,</span><span> c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> Populate an additional dictionary that will be unaffected</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * by rename-command statements in redis.conf. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span>        retval2 </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> dictAdd</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>orig_commands</span><span>,</span><span class="z-l-9 z-d-6"> sdsnew</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>name</span><span>)</span><span>,</span><span> c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        serverAssert</span><span>(</span><span>retval1 </span><span class=z-d-8>==</span><span> DICT_OK </span><span class=z-d-8>&&</span><span> retval2 </span><span class=z-d-8>==</span><span> DICT_OK</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span> redisCommand redisCommandTable</span><span class="z-l-2 z-d-8">[]</span><span class=z-d-8> =</span><span> {</span></span>
+<span class=giallo-l><span>    ...</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Note that we can't flag set as fast, since it may perform an</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * implicit DEL of a large key. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">set</span><span class="z-l-12 z-d-5">"</span><span>,</span><span>setCommand</span><span>,</span><span class=z-d-8>-</span><span class="z-l-7 z-d-2">3</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">write use-memory @string</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">        0</span><span>,</span><span class="z-l-2 z-d-2">NULL</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>}</span><span>,</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    {</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">setnx</span><span class="z-l-12 z-d-5">"</span><span>,</span><span>setnxCommand</span><span>,</span><span class="z-l-7 z-d-2">3</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">write use-memory fast @string</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">        0</span><span>,</span><span class="z-l-2 z-d-2">NULL</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>}</span><span>,</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    {</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">setex</span><span class="z-l-12 z-d-5">"</span><span>,</span><span>setexCommand</span><span>,</span><span class="z-l-7 z-d-2">4</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">write use-memory @string</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">        0</span><span>,</span><span class="z-l-2 z-d-2">NULL</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>}</span><span>,</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    ...</span></span>
+<span class=giallo-l><span>}</span><span>;</span></span></code></pre><ol><li>选择对应的 set命令类，执行set命令</ol><pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> setCommand</span><span>(</span><span>client </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">c</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    robj </span><span class=z-d-8>*</span><span>expire </span><span class=z-d-8>=</span><span class="z-l-2 z-d-2"> NULL</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> unit </span><span class=z-d-8>=</span><span> UNIT_SECONDS</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> flags </span><span class=z-d-8>=</span><span> OBJ_NO_FLAGS</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">parseExtendedStringArgumentsOrReply</span><span>(</span><span>c</span><span>,</span><span class=z-d-8>&</span><span>flags</span><span>,</span><span class=z-d-8>&</span><span>unit</span><span>,</span><span class=z-d-8>&</span><span>expire</span><span>,</span><span>COMMAND_SET</span><span>)</span><span class=z-d-8> !=</span><span> C_OK</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>c</span><span>-></span><span class=z-l-3>argv</span><span>[</span><span class="z-l-7 z-d-2">2</span><span>]</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> tryObjectEncoding</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>argv</span><span>[</span><span class="z-l-7 z-d-2">2</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">setGenericCommand</span><span>(</span><span>c</span><span>,</span><span>flags</span><span>,</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>argv</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>]</span><span>,</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>argv</span><span>[</span><span class="z-l-7 z-d-2">2</span><span>]</span><span>,</span><span>expire</span><span>,</span><span>unit</span><span>,</span><span class="z-l-2 z-d-2">NULL</span><span>,</span><span class="z-l-2 z-d-2">NULL</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h4 id=sheng-cheng-xiang-ying><a aria-label="Anchor link for: sheng-cheng-xiang-ying" class=zola-anchor href=#sheng-cheng-xiang-ying><strong>生成响应</strong></a></h4><p>执行完命令后，实现函数会生成一个响应对象，并将其添加到客户端的输出缓冲区中。这个过程通常由 addReply 系列函数完成。 对于 SET 命令，实现函数可能会生成一个 "OK" 响应并添加到输出缓冲区中。<pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> addReply</span><span>(</span><span>client </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">c</span><span>,</span><span> robj </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">obj</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">prepareClientToWrite</span><span>(</span><span>c</span><span>)</span><span class=z-d-8> !=</span><span> C_OK</span><span>)</span><span class="z-l-13 z-d-8"> return</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">sdsEncodedObject</span><span>(</span><span>obj</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class="z-l-9 z-d-6">_addReplyToBuffer</span><span>(</span><span>c</span><span>,</span><span class=z-l-3>obj</span><span>-></span><span class=z-l-3>ptr</span><span>,</span><span class="z-l-9 z-d-6">sdslen</span><span>(</span><span class=z-l-3>obj</span><span>-></span><span class=z-l-3>ptr</span><span>)</span><span>)</span><span class=z-d-8> !=</span><span> C_OK</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        _addReplyProtoToList</span><span>(</span><span>c</span><span>,</span><span class=z-l-3>obj</span><span>-></span><span class=z-l-3>ptr</span><span>,</span><span class="z-l-9 z-d-6">sdslen</span><span>(</span><span class=z-l-3>obj</span><span>-></span><span class=z-l-3>ptr</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span><span class="z-l-13 z-d-8"> else</span><span class="z-l-13 z-d-8"> if</span><span> (</span><span class=z-l-3>obj</span><span>-></span><span class=z-l-3>encoding</span><span class=z-d-8> ==</span><span> OBJ_ENCODING_INT</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> For integer encoded strings we just convert it into a string</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * using our optimized function, and attach the resulting string</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * to the output buffer. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    char</span><span class="z-l-3 z-d-10"> buf</span><span>[</span><span class="z-l-7 z-d-2">32</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    size_t</span><span> len </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> ll2string</span><span>(</span><span>buf</span><span>,</span><span class="z-l-2 z-d-8">sizeof</span><span>(</span><span>buf</span><span>)</span><span>,</span><span>(</span><span class="z-l-2 z-d-8">long</span><span>)</span><span class=z-l-3>obj</span><span>-></span><span class=z-l-3>ptr</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">_addReplyToBuffer</span><span>(</span><span>c</span><span>,</span><span>buf</span><span>,</span><span>len</span><span>)</span><span class=z-d-8> !=</span><span> C_OK</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    _addReplyProtoToList</span><span>(</span><span>c</span><span>,</span><span>buf</span><span>,</span><span>len</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span><span class="z-l-13 z-d-8"> else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">serverPanic</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Wrong obj->encoding in addReply()</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h4 id=fa-song-xiang-ying><a aria-label="Anchor link for: fa-song-xiang-ying" class=zola-anchor href=#fa-song-xiang-ying><strong>发送响应</strong></a></h4><p>当事件循环检测到输出缓冲区中有数据可以发送时，它会调用 writeToClient 函数将响应发送给客户端。<p>通过以上步骤，Redis 能够根据客户端发送的命令找到相应的实现函数并执行它，然后将结果发送回客户端。这个过程涉及到多个源码文件和函数，但主要逻辑在 commands.c 文件中完成。<pre class="giallo z-l-code z-d-code"><code data-lang=c><span class=giallo-l><span class="z-l-2 z-d-8">void</span><span class="z-l-9 z-d-6"> beforeSleep</span><span>(</span><span class="z-l-2 z-d-8">struct</span><span> aeEventLoop </span><span class=z-d-8>*</span><span class="z-l-3 z-d-10">eventLoop</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Handle writes with pending output buffers. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    handleClientsWithPendingWritesUsingThreads</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4">...</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> handleClientsWithPendingWritesUsingThreads</span><span>(</span><span class="z-l-2 z-d-8">void</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> processed </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listLength</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>processed </span><span class=z-d-8>==</span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span class="z-l-13 z-d-8"> return</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span class="z-l-5 z-d-4"> /*</span><span class="z-l-5 z-d-4"> Return ASAP if there are no clients. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> If I/O threads are disabled or we have few clients to serve, don't</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * use I/O threads, but the boring synchronous code. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>io_threads_num</span><span class=z-d-8> ==</span><span class="z-l-7 z-d-2"> 1</span><span class=z-d-8> ||</span><span class="z-l-9 z-d-6"> stopThreadedIOIfNeeded</span><span>(</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class="z-l-9 z-d-6"> handleClientsWithPendingWrites</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Start threads if needed. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">if</span><span> (</span><span class=z-d-8>!</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>io_threads_active</span><span>)</span><span class="z-l-9 z-d-6"> startThreadedIO</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Distribute the clients across N different lists. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span>listIter li</span><span>;</span></span>
+<span class=giallo-l><span>listNode </span><span class=z-d-8>*</span><span>ln</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">listRewind</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>,</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span> item_id </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span>(</span><span>(</span><span>ln </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNext</span><span>(</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    client </span><span class=z-d-8>*</span><span>c </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNodeValue</span><span>(</span><span>ln</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &=</span><span class=z-d-8> ~</span><span>CLIENT_PENDING_WRITE</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Remove clients from the list of pending writes since</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * they are going to be closed ASAP. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &</span><span> CLIENT_CLOSE_ASAP</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        listDelNode</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>,</span><span> ln</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        continue</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span> target_id </span><span class=z-d-8>=</span><span> item_id </span><span class=z-d-8>%</span><span class=z-l-3> server</span><span>.</span><span class=z-l-3>io_threads_num</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">listAddNodeTail</span><span>(</span><span class="z-l-3 z-d-10">io_threads_list</span><span>[</span><span>target_id</span><span>]</span><span>,</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>item_id</span><span class=z-d-8>++</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Give the start condition to the waiting threads, by setting the</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">* start condition atomic var. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span>io_threads_op </span><span class=z-d-8>=</span><span> IO_THREADS_OP_WRITE</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span> (</span><span class="z-l-2 z-d-8">int</span><span> j </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 1</span><span>;</span><span> j </span><span class=z-d-8>&lt;</span><span class=z-l-3> server</span><span>.</span><span class=z-l-3>io_threads_num</span><span>;</span><span> j</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> count </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listLength</span><span>(</span><span class="z-l-3 z-d-10">io_threads_list</span><span>[</span><span>j</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    setIOPendingCount</span><span>(</span><span>j</span><span>,</span><span> count</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Also use the main thread to process a slice of clients. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">listRewind</span><span>(</span><span class="z-l-3 z-d-10">io_threads_list</span><span>[</span><span class="z-l-7 z-d-2">0</span><span>]</span><span>,</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span>(</span><span>(</span><span>ln </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNext</span><span>(</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    client </span><span class=z-d-8>*</span><span>c </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNodeValue</span><span>(</span><span>ln</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    writeToClient</span><span>(</span><span>c</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">listEmpty</span><span>(</span><span class="z-l-3 z-d-10">io_threads_list</span><span>[</span><span class="z-l-7 z-d-2">0</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Wait for all the other threads to end their work. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span>(</span><span class="z-l-7 z-d-2">1</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    unsigned</span><span class="z-l-2 z-d-8"> long</span><span> pending </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> (</span><span class="z-l-2 z-d-8">int</span><span> j </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 1</span><span>;</span><span> j </span><span class=z-d-8>&lt;</span><span class=z-l-3> server</span><span>.</span><span class=z-l-3>io_threads_num</span><span>;</span><span> j</span><span class=z-d-8>++</span><span>)</span></span>
+<span class=giallo-l><span>    pending </span><span class=z-d-8>+=</span><span class="z-l-9 z-d-6"> getIOPendingCount</span><span>(</span><span>j</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>pending </span><span class=z-d-8>==</span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span class="z-l-13 z-d-8"> break</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Run the list of clients again to install the write handler where</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">* needed. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">listRewind</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>,</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span>(</span><span>(</span><span>ln </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNext</span><span>(</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    client </span><span class=z-d-8>*</span><span>c </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNodeValue</span><span>(</span><span>ln</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> Install the write handler if there are pending writes in some</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    * of the clients. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class="z-l-9 z-d-6">clientHasPendingReplies</span><span>(</span><span>c</span><span>)</span><span class=z-d-8> &&</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    connSetWriteHandler</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>conn</span><span>,</span><span> sendReplyToClient</span><span>)</span><span class=z-d-8> ==</span><span> AE_ERR</span><span>)</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        freeClientAsync</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">listEmpty</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">/*</span><span class="z-l-5 z-d-4"> Update processed count on server </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class=z-l-3>server</span><span>.</span><span class=z-l-3>stat_io_writes_processed</span><span class=z-d-8> +=</span><span> processed</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">return</span><span> processed</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-9 z-d-6"> handleClientsWithPendingWrites</span><span>(</span><span class="z-l-2 z-d-8">void</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>    listIter li</span><span>;</span></span>
+<span class=giallo-l><span>    listNode </span><span class=z-d-8>*</span><span>ln</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span> processed </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listLength</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    listRewind</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>,</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    while</span><span>(</span><span>(</span><span>ln </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNext</span><span>(</span><span class=z-d-8>&</span><span>li</span><span>)</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>        client </span><span class=z-d-8>*</span><span>c </span><span class=z-d-8>=</span><span class="z-l-9 z-d-6"> listNodeValue</span><span>(</span><span>ln</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &=</span><span class=z-d-8> ~</span><span>CLIENT_PENDING_WRITE</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        listDelNode</span><span>(</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>clients_pending_write</span><span>,</span><span>ln</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> If a client is protected, don't do anything,</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * that may trigger write error or recreate handler. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &</span><span> CLIENT_PROTECTED</span><span>)</span><span class="z-l-13 z-d-8"> continue</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> Don't write to clients that are going to be closed anyway. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>flags</span><span class=z-d-8> &</span><span> CLIENT_CLOSE_ASAP</span><span>)</span><span class="z-l-13 z-d-8"> continue</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> Try to write buffers to the client socket. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class="z-l-9 z-d-6">writeToClient</span><span>(</span><span>c</span><span>,</span><span class="z-l-7 z-d-2">0</span><span>)</span><span class=z-d-8> ==</span><span> C_ERR</span><span>)</span><span class="z-l-13 z-d-8"> continue</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        /*</span><span class="z-l-5 z-d-4"> If after the synchronous writes above we still have data to</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        * output to the client, we need to install the writable handler. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class="z-l-9 z-d-6">clientHasPendingReplies</span><span>(</span><span>c</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            int</span><span> ae_barrier </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            /*</span><span class="z-l-5 z-d-4"> For the fsync=always policy, we want that a given FD is never</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            * served for reading and writing in the same event loop iteration,</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            * so that in the middle of receiving the query, and serving it</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            * to the client, we'll call beforeSleep() that will do the</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            * actual fsync of AOF to disk. the write barrier ensures that. </span><span class="z-l-5 z-d-4">*/</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span> (</span><span class=z-l-3>server</span><span>.</span><span class=z-l-3>aof_state</span><span class=z-d-8> ==</span><span> AOF_ON </span><span class=z-d-8>&&</span></span>
+<span class=giallo-l><span class=z-l-3>            server</span><span>.</span><span class=z-l-3>aof_fsync</span><span class=z-d-8> ==</span><span> AOF_FSYNC_ALWAYS</span><span>)</span></span>
+<span class=giallo-l><span>            {</span></span>
+<span class=giallo-l><span>                ae_barrier </span><span class=z-d-8>=</span><span class="z-l-7 z-d-2"> 1</span><span>;</span></span>
+<span class=giallo-l><span>            }</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class="z-l-9 z-d-6">connSetWriteHandlerWithBarrier</span><span>(</span><span class=z-l-3>c</span><span>-></span><span class=z-l-3>conn</span><span>,</span><span> sendReplyToClient</span><span>,</span><span> ae_barrier</span><span>)</span><span class=z-d-8> ==</span><span> C_ERR</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">            freeClientAsync</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">return</span><span> processed</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><img alt decoding=async loading=lazy src=/img/juejin/redis-set-command/05.webp></section><hr><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20240101-cache-inconsistency/><span class=mr-1.5>‹</span><span>高并发环境缓存不一致的问题解决思路</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20230911-ddd-practice-problems/><span>领域驱动设计(DDD):DDD落地问题和一些解决方法</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

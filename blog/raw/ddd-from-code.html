@@ -1,0 +1,725 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content=领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进 property=og:title><meta content="不堆概念，从一段下单的「事务脚本」代码开始，逐步演进到实体、值对象、聚合根与领域服务，说明 DDD 到底解决了什么耦合问题。" name=description><meta content="不堆概念，从一段下单的「事务脚本」代码开始，逐步演进到实体、值对象、聚合根与领域服务，说明 DDD 到底解决了什么耦合问题。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/ddd-from-code/ property=og:url><link href=https://blog.bigfisharc.cn/blog/ddd-from-code/ rel=canonical><meta content=article property=og:type><meta content=2023-08-19T10:00:00+08:00 property=article:published_time><meta content=DDD property=article:tag><meta content=架构 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content=领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进 name=twitter:title><meta content="不堆概念，从一段下单的「事务脚本」代码开始，逐步演进到实体、值对象、聚合根与领域服务，说明 DDD 到底解决了什么耦合问题。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进",
+  "description": "不堆概念，从一段下单的「事务脚本」代码开始，逐步演进到实体、值对象、聚合根与领域服务，说明 DDD 到底解决了什么耦合问题。",
+  "url": "https://blog.bigfisharc.cn/blog/ddd-from-code/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/ddd-from-code/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2023-08-19T10:00:00+08:00",
+  "dateModified": "2023-08-19T10:00:00+08:00",
+  "keywords": "DDD, 架构",
+  "wordCount": 3416,
+  "timeRequired": "PT8M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进", "item": "https://blog.bigfisharc.cn/blog/ddd-from-code/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进</h1><div class="text-sm antialiased opacity-80"><time datetime=2023-08-19T10:00:00+08:00>2023年8月19日</time><span class=middot></span><time datetime=PT0H8M0S>8 分钟</time><span class=middot></span><span>3,416 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ddd/>#DDD</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>#架构</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/ddd-from-code/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-fen-xi>代码分析</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#he-xin-dai-ma-fen-xi>核心代码分析</a><li class=ps-0.5><a class="no-underline hover:underline" href=#fei-he-xin-dai-ma-fen-xi>非核心代码分析</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-you-hua-yu-ling-yu-qu-dong-she-ji>代码优化与领域驱动设计</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wen-ti-fen-xi-zong-jie>问题分析总结</a><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-you-hua-shi-jian>代码优化实践</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zong-jie>总结：</a></ul></ul></details></nav><section><p>在2019年我初次接触到领域驱动设计（Domain-Driven Design，简称DDD）的概念。在我的探索中，我发现许多有关DDD的教程过于偏重于战略设计，充斥着许多晦涩难懂的概念，导致阅读起来相当艰难。有些教程往往只是解释了DDD的概念，而未深入探讨为何要采用这种方式以及这样做能带来哪些好处，这导致很多人在实践应用DDD时遇到了诸多难题。甚至有些人为了引入DDD而在项目中强制采用DDD架构，结果却意外增加了代码的复杂性，带来了一系列潜在的风险。</p><span id=continue-reading></span><p>为了解决这一问题，我计划从代码的基础入手，详细讲解如何将DDD的理念应用于实际开发中，以便解答为何DDD能使我们的代码更加整洁的问题。今天，我们将着重讨论如何运用DDD的思想来组织我们的代码，从而实现"高内聚、低耦合"的开发目标。<p>在接下来的讨论中，我将与大家分享我在将DDD理念融入实际项目中的一些心得和体会，以及如何在现实项目中充分发挥DDD的优势。无论是战略设计还是战术实施，我都将尽可能以通俗易懂的方式进行解释，希望能够帮助大家更好地理解和应用DDD，从而在编码的道路上越走越远。<p>首先，让我们看一个电商系统中下单功能的代码示例：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class=z-l-8>ProductDao</span><span class=z-l-3> productDao</span><span>;</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class=z-l-8>UserDao</span><span class=z-l-3> userDao</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> createOrder</span><span>(</span><span class=z-l-8>String</span><span> productId</span><span>,</span><span class=z-l-8>String</span><span> userId</span><span>,</span><span class="z-l-8 z-d-8">int</span><span> count</span><span>)</span><span>{</span></span>
+<span class=giallo-l><span class=z-l-8>     Product</span><span class=z-l-3> product</span><span class=z-d-8> =</span><span class=z-l-3> productDao</span><span>.</span><span class="z-l-9 z-d-6">queryById</span><span>(</span><span>productId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>     UserInfo</span><span class=z-l-3> user</span><span class=z-d-8>=</span><span class=z-l-3>userDao</span><span>.</span><span class="z-l-9 z-d-6">queryByUserId</span><span>(</span><span>userId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>     </span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">     //</span><span class="z-l-5 z-d-4">风控检测</span></span>
+<span class=giallo-l><span class=z-l-8>     RiskResponse</span><span class=z-l-3> riskRes</span><span class=z-d-8>=</span><span class=z-l-3> riskClient</span><span>.</span><span class="z-l-9 z-d-6">queryRisk</span><span>(</span><span>xxx</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">     if</span><span>(</span><span>riskRes</span><span class=z-d-8>!=</span><span class="z-l-2 z-d-2">null</span><span class=z-d-8>&&</span><span class=z-l-3>riskRes</span><span>.</span><span class="z-l-9 z-d-6">getCode</span><span>(</span><span>)</span><span class=z-d-8>==</span><span class="z-l-7 z-d-2">0</span><span class=z-d-8>&&</span><span class=z-l-3>riskRes</span><span>.</span><span class="z-l-9 z-d-6">getRiskCode</span><span>(</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">equal</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">0001</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>{</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">       //</span><span class="z-l-5 z-d-4">命中风控</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">          throw</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> BizException</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">下单失败，请检查网络</span><span class="z-l-12 z-d-5">"</span><span>)</span></span>
+<span class=giallo-l><span>     }</span></span>
+<span class=giallo-l><span>  </span></span>
+<span class=giallo-l><span class=z-l-8>     Order</span><span class=z-l-3> order</span><span class=z-d-8>=</span><span class="z-l-13 z-d-8">new</span><span class="z-l-9 z-d-6"> Order</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>     order</span><span>.</span><span class="z-l-9 z-d-6">setOrderId</span><span>(</span><span class=z-l-3>IdUtils</span><span>.</span><span class="z-l-9 z-d-6">generateId</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>     order</span><span>.</span><span class="z-l-9 z-d-6">setPrice</span><span>(</span><span class=z-l-3>product</span><span>.</span><span class="z-l-9 z-d-6">getPrice</span><span>(</span><span>)</span><span class=z-d-8>*</span><span>count</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>     order</span><span>.</span><span class="z-l-9 z-d-6">setAddress</span><span>(</span><span class=z-l-3>user</span><span>.</span><span class="z-l-9 z-d-6">getAddress</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>     order</span><span>.</span><span class="z-l-9 z-d-6">setStatus</span><span>(</span><span class=z-l-3>OrderEnum</span><span>.</span><span class=z-l-3>OrderSucess</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>     orderDao</span><span>.</span><span class="z-l-9 z-d-6">insert</span><span>(</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>  </span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">     //</span><span class="z-l-5 z-d-4">预热缓存和增加记录</span></span>
+<span class=giallo-l><span class=z-l-3>     redisService</span><span>.</span><span class="z-l-9 z-d-6">set</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Order:OrderID_</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>+</span><span class=z-l-3>order</span><span>.</span><span class="z-l-9 z-d-6">getOrderId</span><span>(</span><span>)</span><span>,</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>     orderLogDao</span><span>.</span><span class="z-l-9 z-d-6">addLog</span><span>(</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>       </span></span>
+<span class=giallo-l><span class=z-l-8>      MessageEntity</span><span class=z-l-3> message</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> MessageEntity</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>      message</span><span>.</span><span class="z-l-9 z-d-6">setOrderId</span><span>(</span><span class=z-l-3>order</span><span>.</span><span class="z-l-9 z-d-6">getOrderId</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>      message</span><span>.</span><span class="z-l-9 z-d-6">setMessage</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">下单成功</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>      kafkaSender</span><span>.</span><span class="z-l-9 z-d-6">sent</span><span>(</span><span>messageEntity</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>}</span></span></code></pre><h2 id=dai-ma-fen-xi><a aria-label="Anchor link for: dai-ma-fen-xi" class=zola-anchor href=#dai-ma-fen-xi>代码分析</a></h2><p>首先，我们对这段代码的逻辑进行整理，共涉及5个步骤：<ol><li>查询商品和用户信息<li>下单行为的风控检测<li>订单创建和持久化<li>写入缓存和记录下单日志<li>发送订单下单成功消息，通知其他系统</ol><p>我们从这几个过程入手，根据业务的重要性，我们可以将它们划分为核心业务和非核心业务。显然，下单及其相关操作属于核心代码（步骤1、2、3）。与此相比，写日志、写入缓存以及发送Kafka消息则属于下单过程的非核心业务<h3 id=he-xin-dai-ma-fen-xi><a aria-label="Anchor link for: he-xin-dai-ma-fen-xi" class=zola-anchor href=#he-xin-dai-ma-fen-xi>核心代码分析</a></h3><h4 id=1-cha-xun-shang-pin-he-yong-hu-xin-xi><a aria-label="Anchor link for: 1-cha-xun-shang-pin-he-yong-hu-xin-xi" class=zola-anchor href=#1-cha-xun-shang-pin-he-yong-hu-xin-xi>1. 【查询商品和用户信息】</a></h4><p><code>productDao</code> 和 <code>userDao</code> 这两个类是用于封装数据库的增删改查（CRUD）操作。然而，这种封装方式的问题在于，它们的方法实现与具体的数据存储介质密切相关，导致我们的业务逻辑对数据存储方式有着强烈的依赖。<p>举个例子来说明：当前情况下，我们的数据存储介质是MySQL数据库，因此 <code>userDao</code> 和 <code>productDao</code> 类中的方法都是基于SQL语句的封装。然而，如果以后需要更换不同的数据访问框架，或者将数据存储从MySQL迁移到Elasticsearch（ES），我们就必须修改 <code>userDao</code> 和 <code>productDao</code> 类的实现，以适应新的数据存储方式。这样的操作不仅会对核心业务代码产生影响，还会在项目的各个角落引发不确定性，从而导致每一次的代码优化都需要小心谨慎地进行。<p>这种紧密耦合的情况，除了增加了代码维护的难度，还可能引发系统的脆弱性。一旦需要改动存储层的实现，就必须在整个项目中寻找并修改所有与之相关的代码。这不仅消耗时间，还增加了出错的可能性。<h4 id=2-xia-dan-de-xing-wei-de-feng-kong-jian-ce><a aria-label="Anchor link for: 2-xia-dan-de-xing-wei-de-feng-kong-jian-ce" class=zola-anchor href=#2-xia-dan-de-xing-wei-de-feng-kong-jian-ce>2.【下单的行为的风控检测】</a></h4><p>在订单生成的过程中，我们会调用风控查询的接口，这一步骤可以被视为对第三方应用的一种依赖。这种依赖关系迫使我们在处理返回值时必须非常仔细，涵盖判断返回值是否存在、验证成功的响应状态、以及业务代码的验证等多个环节，以确保我们的代码具备足够的健壮性。<p>然而，这种依赖关系同时也带来了潜在的问题，即我们的核心业务逻辑可能会随着第三方接口的变更而需要进行修改。以一个实际例子来说明，假设风控接口新增了代表风控生效的业务代码，如<code>0002</code>、<code>0003</code>等，那么我们的核心代码就必须相应地进行调整，例如：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>riskRes</span><span class=z-d-8>!=</span><span class="z-l-2 z-d-2">null</span><span class=z-d-8>&&</span><span class=z-l-3>riskRes</span><span>.</span><span class="z-l-9 z-d-6">getCode</span><span>(</span><span>)</span><span class=z-d-8>==</span><span class="z-l-7 z-d-2">0</span><span class=z-d-8>&&</span><span>(</span><span class=z-l-3>riskRes</span><span>.</span><span class="z-l-9 z-d-6">getRiskCode</span><span>(</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">equal</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">0001</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8>||</span><span class=z-l-3>riskRes</span><span>.</span><span class="z-l-9 z-d-6">getRiskCode</span><span>(</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">equal</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">0002</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8>||</span><span class=z-l-3>riskRes</span><span>.</span><span class="z-l-9 z-d-6">getRiskCode</span><span>(</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">equal</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">0003</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>，</span></span></code></pre><p>然而，这种改动会使代码变得难以阅读和维护。每次接口变更，我们都需要在多处代码中进行类似的修改，而且这些修改会在整个代码库中产生涟漪效应，导致代码的耦合度上升，可维护性下降。<h4 id=3-ding-dan-de-chuang-jian-he-chi-jiu-hua><a aria-label="Anchor link for: 3-ding-dan-de-chuang-jian-he-chi-jiu-hua" class=zola-anchor href=#3-ding-dan-de-chuang-jian-he-chi-jiu-hua>3. 【订单的创建和持久化】</a></h4><p>关于持久化的问题，上面已经有过详细的讲解，因此不再赘述。<p>在观察订单的创建过程时，我们发现这属于核心业务的关键部分。然而，仔细思考下，我们发现实际需要的其实是订单创建的结果。因此，将这个过程放在核心的业务代码中，可能会对代码的可读性产生不良影响。<p>很多朋友看到这里可能会想到，我们可以将订单的创建过程独立出来，以此来减轻核心业务对订单创建过程的依赖。当然，这是一个合理的解决方案，许多DDD实践也是这么做的。 我个人更倾向于采用实体的工厂模式来创建实体，以此进一步解耦实体的创建过程。<p>如果我们采用这种方式，我们可以更好地组织和管理代码，使其更易于阅读和理解。同时，这也能够避免在核心业务代码中过度混合不同的功能，从而提高代码的可维护性。<p>在订单创建过程中，有两个属性的赋值操作<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class=z-l-3>order</span><span>.</span><span class="z-l-9 z-d-6">setOrderId</span><span>(</span><span class=z-l-3>IdUtils</span><span>.</span><span class="z-l-9 z-d-6">generateId</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>order</span><span>.</span><span class="z-l-9 z-d-6">setPrice</span><span>(</span><span class=z-l-3>product</span><span>.</span><span class="z-l-9 z-d-6">getPrice</span><span>(</span><span>)</span><span class=z-d-8> *</span><span> count</span><span>)</span><span>;</span></span></code></pre><p>这两个赋值语句背后蕴含着更深层次的业务意义。其中，生成订单号是为了唯一标识每个订单，确保订单信息的准确无误；而计算订单价格则是根据产品数量和单价进行计算，确保订单金额的准确性。<p>然而，在传统的贫血模型中，这些隐藏在赋值语句背后的业务意义并没有得到明确的定义和体现。当类似的业务代码分散在各个类或服务中时，会导致业务代码呈现出碎片化的状态，无法形成有机的整体。在进行修改和维护时，我们需要在整个代码库中搜索引用，分别进行修改，这无疑增加了维护的难度和成本。<h3 id=fei-he-xin-dai-ma-fen-xi><a aria-label="Anchor link for: fei-he-xin-dai-ma-fen-xi" class=zola-anchor href=#fei-he-xin-dai-ma-fen-xi>非核心代码分析</a></h3><p>在领域驱动设计（DDD）中，我们通常将系统划分为三个主要部分：核心域、通用域和支撑域。<ol><li><p>核心域：这是业务的核心部分，包括业务的核心规则和业务流程。在这个例子中，下单动作及其依赖的数据应该是核心域的一部分。</p><li><p>通用域：这个部分包含了一些跨领域的业务逻辑，比如缓存、日志记录、通知等。在这个例子中，下单后写入缓存、写入下单日志和通知都属于通用域。</p><li><p>支撑域：这个部分包含了一些基础设施和公共代码，比如数据库访问、网络通信、错误处理等。</p></ol><p>对于如何拆分， 并没有固定的规则，需要根据具体的业务需求来确定。在这个例子中，由于下单动作及其依赖的数据是核心，而下单后写入缓存、写入下单日志和通知属于其他领域，所以应该采用领域间的交互方式进行拆分。也就是说，下单动作应该在核心域中完成，而写入缓存、写入下单日志和通知等操作则通过领域间的方式进行调用。这样可以保证核心域的内聚性，同时也可以降低不同领域之间的耦合度。<h2 id=dai-ma-you-hua-yu-ling-yu-qu-dong-she-ji><a aria-label="Anchor link for: dai-ma-you-hua-yu-ling-yu-qu-dong-she-ji" class=zola-anchor href=#dai-ma-you-hua-yu-ling-yu-qu-dong-she-ji>代码优化与领域驱动设计</a></h2><h3 id=wen-ti-fen-xi-zong-jie><a aria-label="Anchor link for: wen-ti-fen-xi-zong-jie" class=zola-anchor href=#wen-ti-fen-xi-zong-jie>问题分析总结</a></h3><p>结合以上讨论，我们归纳出上述代码存在的问题：<ol><li>第三方接口的业务无关性影响核心业务可维护性，容易引发对核心代码的频繁修改，降低代码的稳定性和可维护性。<li>业务逻辑与数据存储紧耦合，难以实现逻辑的复用和数据存储的切换，扩展性受限。<li>核心业务中掺杂了与核心业务无关的代码片段，影响代码的可读性，理解核心逻辑需要分离非关键细节。<li>实体内的业务逻辑分散在代码的不同地方，导致业务逻辑零散、难以维护。<li>领域间存在强耦合，对其他领域的修改容易对当前核心逻辑造成意外影响，增加系统的脆弱性和改动的风险。</ol><p>针对这些问题，我们需要考虑采用领域驱动设计（DDD）的原则和方法，以及相应的重构策略，来优化和改善代码结构，提高代码的可维护性、扩展性和稳定性。<h3 id=dai-ma-you-hua-shi-jian><a aria-label="Anchor link for: dai-ma-you-hua-shi-jian" class=zola-anchor href=#dai-ma-you-hua-shi-jian>代码优化实践</a></h3><p>为了解决上述问题，我们引入了DDD的思想，通过优化核心业务代码和拆分通用业务逻辑，使代码更加整洁和可维护。以下是我们对代码的优化方案和具体实现：<h4 id=1-gua-pei-qi-mo-shi-ge-chi-di-san-fang-jie-kou><a aria-label="Anchor link for: 1-gua-pei-qi-mo-shi-ge-chi-di-san-fang-jie-kou" class=zola-anchor href=#1-gua-pei-qi-mo-shi-ge-chi-di-san-fang-jie-kou>1. 适配器模式隔离第三方接口</a></h4><p>原始代码中的风控查询接口可能会变化，因此我们引入了适配器模式，将第三方接口的调用从核心业务代码中分离出来。具体地，我们创建了一个 <code>RiskCheckAdapter</code> 类来封装风控查询逻辑，并将返回值转化为业务领域的语言。这样，核心业务只关心风控是否通过，而不关心具体的返回值和变化。<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Service</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> RiskCheckAdapter</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> RiskClient</span><span class=z-l-3> riskClient</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-8 z-d-8"> boolean</span><span class="z-l-9 z-d-6"> isRiskDetected</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> productId</span><span>,</span><span class=z-l-8> String</span><span class="z-l-3 z-d-10"> userId</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>        RiskResponse</span><span class=z-l-3> riskRes</span><span class=z-d-8> =</span><span class=z-l-3> riskClient</span><span>.</span><span class="z-l-9 z-d-6">queryRisk</span><span>(</span><span>xxx</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 根据实际情况传入参数</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span> riskRes </span><span class=z-d-8>!=</span><span class="z-l-2 z-d-2"> null</span><span class=z-d-8> &&</span><span class=z-l-3> riskRes</span><span>.</span><span class="z-l-9 z-d-6">getCode</span><span>(</span><span>)</span><span class=z-d-8> ==</span><span class="z-l-7 z-d-2"> 0</span><span class=z-d-8> &&</span><span class=z-l-3> riskRes</span><span>.</span><span class="z-l-9 z-d-6">getRiskCode</span><span>(</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">equals</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">0001</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Service</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> RiskCheckService</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> RiskCheckAdapter</span><span class=z-l-3> riskCheckAdapter</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-8 z-d-8"> boolean</span><span class="z-l-9 z-d-6"> isRiskCheckPassed</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> productId</span><span>,</span><span class=z-l-8> String</span><span class="z-l-3 z-d-10"> userId</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class=z-l-3> riskCheckAdapter</span><span>.</span><span class="z-l-9 z-d-6">isRiskDetected</span><span>(</span><span>productId</span><span>,</span><span> userId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h4 id=2-cang-chu-mo-shi-jie-ou-shu-ju-fang-wen><a aria-label="Anchor link for: 2-cang-chu-mo-shi-jie-ou-shu-ju-fang-wen" class=zola-anchor href=#2-cang-chu-mo-shi-jie-ou-shu-ju-fang-wen>2. 仓储模式解耦数据访问</a></h4><p>为了解决核心业务与数据存储的紧密耦合问题，我们引入了仓储模式。通过创建抽象的仓储接口和具体的实现，我们将核心业务与数据访问解耦。这样，如果数据存储介质发生变化，只需修改对应的仓储实现，而不影响核心业务代码。<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> IProductRepository.java</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> interface</span><span class="z-l-8 z-d-10"> IProductRepository</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>    Product</span><span class="z-l-9 z-d-6"> findById</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> productId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> IUserRepository.java</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> interface</span><span class="z-l-8 z-d-10"> IUserRepository</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>    User</span><span class="z-l-9 z-d-6"> findByUserId</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> userId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> IOrderRepository.java</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> interface</span><span class="z-l-8 z-d-10"> IOrderRepository</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>    Order</span><span class="z-l-9 z-d-6"> add</span><span>(</span><span class=z-l-8>OrderDO</span><span class="z-l-3 z-d-10"> order</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> IOrderLogRepository.java</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> interface</span><span class="z-l-8 z-d-10"> IOrderLogRepository</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">    void</span><span class="z-l-9 z-d-6"> addLog</span><span>(</span><span class=z-l-8>OrderLogDO</span><span class="z-l-3 z-d-10"> log</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> ProductRepository.java</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Repository</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10">  ProductRepository</span><span class="z-l-2 z-d-8"> implements</span><span class="z-l-8 z-d-2"> IProductRepository</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> ProductDao</span><span class=z-l-3> productDao</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Override</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class=z-l-8> Product</span><span class="z-l-9 z-d-6"> findById</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> productId</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class=z-l-3> productDao</span><span>.</span><span class="z-l-9 z-d-6">queryById</span><span>(</span><span>productId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> UserRepository.java</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Repository</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10">  UserRepository</span><span class="z-l-2 z-d-8"> implements</span><span class="z-l-8 z-d-2"> IUserRepository</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> UserDao</span><span class=z-l-3> userDao</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Override</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class=z-l-8> User</span><span class="z-l-9 z-d-6"> findByUserId</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> userId</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class=z-l-3> userDao</span><span>.</span><span class="z-l-9 z-d-6">queryByUserId</span><span>(</span><span>userId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> UserRepository.java</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Repository</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10">  OrderRepository</span><span class="z-l-2 z-d-8"> implements</span><span class="z-l-8 z-d-2"> IOrderRepository</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> OrderDao</span><span class=z-l-3> orderDao</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> OrderConvert</span><span class=z-l-3> orderConvert</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Override</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-9 z-d-6"> save</span><span>(</span><span class=z-l-8>OrderDO</span><span class="z-l-3 z-d-10"> order</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>        OrderPO</span><span class=z-l-3> orderPO</span><span class=z-d-8>=</span><span class=z-l-3>orderConvert</span><span>.</span><span class="z-l-9 z-d-6">convertPO</span><span>(</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class=z-l-3> orderDao</span><span>.</span><span class="z-l-9 z-d-6">insert</span><span>(</span><span>orderPO</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> OrderLogRepository.java</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Repository</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> OrderLogRepository</span><span class="z-l-2 z-d-8"> implements</span><span class="z-l-8 z-d-2"> IOrderLogRepository</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> OrderLogDao</span><span class=z-l-3> orderLogDao</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Override</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> addLog</span><span>(</span><span class=z-l-8>OrderLog</span><span class="z-l-3 z-d-10"> log</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        orderLogDao</span><span>.</span><span class="z-l-9 z-d-6">addLog</span><span>(</span><span>log</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l></span></code></pre><p>经过上面的组合后，我们可以看下前后的依赖对比，从图中可以看出，service层已经对数据不再有数据依赖。</p><img alt=image-20230818231458476 src=/img/ddd-from-code/image-20230818231458476.png style=zoom:33%><h4 id=3-chong-xie-mo-shi-shou-lian-shi-ti-ye-wu-luo-ji><a aria-label="Anchor link for: 3-chong-xie-mo-shi-shou-lian-shi-ti-ye-wu-luo-ji" class=zola-anchor href=#3-chong-xie-mo-shi-shou-lian-shi-ti-ye-wu-luo-ji>3. 充血模式收敛实体业务逻辑</a></h4><p>通过将实体的业务逻辑进行收敛，我们可以提高代码的内聚性和可读性。原始的贫血模式中，订单实体的业务逻辑分散在各处，使得代码难以维护。现在，我们使用充血模式，将订单的创建和属性设置封装在实体内部，提高了代码的聚焦度。<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> Order</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> String</span><span class=z-l-3> orderId</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> count</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> double</span><span class=z-l-3> totalPrice</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> String</span><span class=z-l-3> address</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> status</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> createOrder</span><span>(</span><span class=z-l-8>Product</span><span class="z-l-3 z-d-10"> product</span><span>,</span><span class=z-l-8> User</span><span class="z-l-3 z-d-10"> user</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10">  count</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class=z-l-3>address</span><span class=z-d-8> =</span><span class=z-l-3> user</span><span>.</span><span class="z-l-9 z-d-6">getAddress</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class=z-l-3>status</span><span class=z-d-8> =</span><span class=z-l-3> OrderEnum</span><span>.</span><span class=z-l-3>OrderSuccess</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class="z-l-9 z-d-6">generateOrderId</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class="z-l-9 z-d-6">calculateTotalPrice</span><span>(</span><span class=z-l-3>product</span><span>.</span><span class="z-l-9 z-d-6">getPrice</span><span>(</span><span>)</span><span>,</span><span> count</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> generateOrderId</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class=z-l-3>orderId</span><span class=z-d-8> =</span><span class=z-l-3> IdUtils</span><span>.</span><span class="z-l-9 z-d-6">generateId</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> calculateTotalPrice</span><span>(</span><span class="z-l-8 z-d-8">double</span><span class="z-l-3 z-d-10"> price</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> count</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class=z-l-3>count</span><span class=z-d-8> =</span><span> itemCount</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class=z-l-3>totalPrice</span><span class=z-d-8> =</span><span> price </span><span class=z-d-8>*</span><span> count</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> ...其他属性和方法</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> OrderFactory</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-2 z-d-8"> static</span><span class=z-l-8> Order</span><span class="z-l-9 z-d-6"> createOrder</span><span>(</span><span class=z-l-8>Product</span><span class="z-l-3 z-d-10"> product</span><span>,</span><span class=z-l-8> User</span><span class="z-l-3 z-d-10"> user</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> itemCount</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>        Order</span><span class=z-l-3> order</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> Order</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        order</span><span>.</span><span class="z-l-9 z-d-6">createOrder</span><span>(</span><span>product</span><span>,</span><span> user</span><span>,</span><span> itemCount</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span> order</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4">使用方式 </span></span>
+<span class=giallo-l><span class=z-l-8>Order</span><span class=z-l-3> order</span><span class=z-d-8> =</span><span class=z-l-3> orderFactory</span><span>.</span><span class="z-l-9 z-d-6">createOrder</span><span>(</span><span>product</span><span>,</span><span> user</span><span>,</span><span> count</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>orderDao</span><span>.</span><span class="z-l-9 z-d-6">insert</span><span>(</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span></code></pre><h4 id=ling-yu-shi-jian-jie-ou-ling-yu-jian-tong-xin><a aria-label="Anchor link for: ling-yu-shi-jian-jie-ou-ling-yu-jian-tong-xin" class=zola-anchor href=#ling-yu-shi-jian-jie-ou-ling-yu-jian-tong-xin>领域事件解耦领域间通信</a></h4><p>在解耦领域之间的通信方面，我们引入了领域事件。通过定义领域事件、事件监听器以及事件发布机制，不同领域之间的交互变得更加松耦合。这样，当订单创建完成时，我们只需发布订单创建事件，其他领域根据事件进行响应，降低了领域间的依赖性。示意图如下：</p><img alt=image-20230817230819455 src=/img/ddd-from-code/image-20230817230819455.png style=zoom:33%><p>事件的代码：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> CommonEventListener.java</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Service</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CommonEventListener</span><span> {</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> IOrderLogRepository</span><span class=z-l-3> orderLogRepository</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> RedisService</span><span class=z-l-3> redisService</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> KafkaSender</span><span class=z-l-3> kafkaSender</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">EventListener</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> handleOrderCreatedEvent</span><span>(</span><span class=z-l-8>OrderCreatedEvent</span><span class="z-l-3 z-d-10"> event</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>        String</span><span class=z-l-3> orderId</span><span class=z-d-8> =</span><span class=z-l-3> event</span><span>.</span><span class="z-l-9 z-d-6">getOrderId</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>        Order</span><span class=z-l-3> order</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> getOrderDetailsFromRepository</span><span>(</span><span>orderId</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> Process the event within the domain object</span></span>
+<span class=giallo-l><span class=z-l-3>        order</span><span>.</span><span class="z-l-9 z-d-6">processOrderCreatedEvent</span><span>(</span><span>orderLogRepository</span><span>,</span><span> redisService</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        sendMessage</span><span>(</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> Order</span><span class="z-l-9 z-d-6"> getOrderDetailsFromRepository</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> orderId</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> Retrieve order details from repository using orderId</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> Return the Order object</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> sendMessage</span><span>(</span><span class=z-l-8>Order</span><span class="z-l-3 z-d-10"> order</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>        MessageEntity</span><span class=z-l-3> message</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> MessageEntity</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        message</span><span>.</span><span class="z-l-9 z-d-6">setOrderId</span><span>(</span><span class=z-l-3>order</span><span>.</span><span class="z-l-9 z-d-6">getOrderId</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        message</span><span>.</span><span class="z-l-9 z-d-6">setMessage</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">下单成功</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        kafkaSender</span><span>.</span><span class="z-l-9 z-d-6">send</span><span>(</span><span>message</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><h4 id=you-hua-hou-de-he-xin-ye-wu-dai-ma><a aria-label="Anchor link for: you-hua-hou-de-he-xin-ye-wu-dai-ma" class=zola-anchor href=#you-hua-hou-de-he-xin-ye-wu-dai-ma>优化后的核心业务代码</a></h4><p>经过上述优化，核心业务代码变得更加清晰和可维护。以下是优化后的订单创建过程的示例：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> OrderServiceImpl.java</span></span>
+<span class=giallo-l><span>@</span><span class="z-l-8 z-d-8">Service</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> OrderServiceImpl</span><span class="z-l-2 z-d-8"> implements</span><span class="z-l-8 z-d-2"> OrderService</span><span> {</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> ApplicationEventPublisher</span><span class=z-l-3> eventPublisher</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> IProductRepository</span><span class=z-l-3> productRepository</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> IUserRepository</span><span class=z-l-3> userRepository</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> IOrderRepository</span><span class=z-l-3> orderRepository</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> IOrderFactory</span><span class=z-l-3> orderFactory</span><span>;</span></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Autowired</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class=z-l-8> RiskCheckService</span><span class=z-l-3> riskCheckService</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    @</span><span class="z-l-8 z-d-8">Override</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class=z-l-8> Order</span><span class="z-l-9 z-d-6"> createOrder</span><span>(</span><span class=z-l-8>String</span><span class="z-l-3 z-d-10"> productId</span><span>,</span><span class=z-l-8> String</span><span class="z-l-3 z-d-10"> userId</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> count</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>        Product</span><span class=z-l-3> product</span><span class=z-d-8> =</span><span class=z-l-3> productRepository</span><span>.</span><span class="z-l-9 z-d-6">findById</span><span>(</span><span>productId</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>        User</span><span class=z-l-3> user</span><span class=z-d-8> =</span><span class=z-l-3> userRepository</span><span>.</span><span class="z-l-9 z-d-6">findByUserId</span><span>(</span><span>userId</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">        boolean</span><span class=z-l-3> isRiskPassed</span><span class=z-d-8> =</span><span class=z-l-3> riskCheckService</span><span>.</span><span class="z-l-9 z-d-6">isRiskCheckPassed</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class=z-d-8>!</span><span>isRiskPassed</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            throw</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> BizException</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">下单失败，请检查网络</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span>      </span></span>
+<span class=giallo-l><span class=z-l-8>        Order</span><span class=z-l-3> order</span><span class=z-d-8> =</span><span class=z-l-3> orderFactory</span><span>.</span><span class="z-l-9 z-d-6">createOrder</span><span>(</span><span>product</span><span>,</span><span> user</span><span>,</span><span> count</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        orderRepository</span><span>.</span><span class="z-l-9 z-d-6">save</span><span>(</span><span>order</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> Publish OrderCreatedEvent</span></span>
+<span class=giallo-l><span class=z-l-3>        eventPublisher</span><span>.</span><span class="z-l-9 z-d-6">publishEvent</span><span>(</span><span class="z-l-13 z-d-8">new</span><span class="z-l-9 z-d-6"> OrderCreatedEvent</span><span>(</span><span class=z-l-3>order</span><span>.</span><span class="z-l-9 z-d-6">getOrderId</span><span>(</span><span>)</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span> order</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><h3 id=zong-jie><a aria-label="Anchor link for: zong-jie" class=zola-anchor href=#zong-jie>总结：</a></h3><p>通过领域驱动设计的思想，我们成功地对原始的代码进行了优化。引入适配器模式、仓储模式、充血模式和领域事件等概念，使得代码更加整洁、可读和可维护。这些优化不仅使核心业务更加稳定，也为未来的扩展和变化提供了更好的支持。<p>在下一讲中，我们将探讨如何在项目架构中演进DDD，并提供一个简洁的项目框架作为示例。感谢大家的关注！</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ddd/>DDD</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>架构</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/ddd-architecture/><span class=mr-1.5>‹</span><span>领域驱动设计（DDD）：从三层架构到 DDD 架构的演化</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/java-object-performance/><span>一行代码引发的性能暴跌 10 倍</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

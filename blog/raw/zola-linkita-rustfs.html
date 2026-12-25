@@ -1,0 +1,569 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>用 Zola + Linkita 把博客搬到自己的对象存储上 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="用 Zola + Linkita 把博客搬到自己的对象存储上" property=og:title><meta content="不租服务器、不用 Netlify，把静态博客直接托管在自建的 RustFS（S3 兼容对象存储）上，并补齐 SEO 与访问统计。" name=description><meta content="不租服务器、不用 Netlify，把静态博客直接托管在自建的 RustFS（S3 兼容对象存储）上，并补齐 SEO 与访问统计。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/ property=og:url><link href=https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/ rel=canonical><meta content=article property=og:type><meta content=2026-09-28T10:00:00+08:00 property=article:published_time><meta content=2026-09-30T21:30:00+08:00 property=article:modified_time><meta content=zola property=article:tag><meta content=rustfs property=article:tag><meta content=自建 property=article:tag><meta content=nginx property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="用 Zola + Linkita 把博客搬到自己的对象存储上" name=twitter:title><meta content="不租服务器、不用 Netlify，把静态博客直接托管在自建的 RustFS（S3 兼容对象存储）上，并补齐 SEO 与访问统计。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "用 Zola + Linkita 把博客搬到自己的对象存储上",
+  "description": "不租服务器、不用 Netlify，把静态博客直接托管在自建的 RustFS（S3 兼容对象存储）上，并补齐 SEO 与访问统计。",
+  "url": "https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-09-28T10:00:00+08:00",
+  "dateModified": "2026-09-30T21:30:00+08:00",
+  "keywords": "zola, rustfs, 自建, nginx",
+  "wordCount": 2604,
+  "timeRequired": "PT6M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "用 Zola + Linkita 把博客搬到自己的对象存储上", "item": "https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">用 Zola + Linkita 把博客搬到自己的对象存储上</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-09-28T10:00:00+08:00>2026年9月28日</time><span class=middot></span>(<time datetime=2026-09-30T21:30:00+08:00>2026年9月30日</time>)<span class=middot></span><time datetime=PT0H6M0S>6 分钟</time><span class=middot></span><span>2,604 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/zola/>#zola</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rustfs/>#rustfs</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/zi-jian/>#自建</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/nginx/>#nginx</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/zola-linkita-rustfs/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-tao-zu-he>这套组合</a><li class=ps-0.5><a class="no-underline hover:underline" href=#mu-lu-jie-gou>目录结构</a><li class=ps-0.5><a class="no-underline hover:underline" href=#dui-xiang-cun-chu-zen-me-dang-web-fu-wu-qi>对象存储怎么当 Web 服务器</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#nginx-yao-bu-qi-de-liang-jian-shi>Nginx 要补齐的两件事</a><li class=ps-0.5><a class="no-underline hover:underline" href=#san-ge-zhen-cai-dao-de-keng>三个真踩到的坑</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#seo>SEO</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-ge-bu-de-bu-jie-shou-de-tuo-xie-zhan-nei-sou-suo>一个不得不接受的妥协：站内搜索</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#fang-wen-tong-ji>访问统计</a><li class=ps-0.5><a class="no-underline hover:underline" href=#fa-bu>发布</a><li class=ps-0.5><a class="no-underline hover:underline" href=#huan-cun-ce-lue>缓存策略</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xiao-jie>小结</a></ul></details></nav><section><p>之前博客挂在阿里云 OSS 上，用 Caddy 反代过去。后来发现链接早就失效了——桶都不存在了，典型的「搭完就忘」。<p>这次干脆重做一遍，顺便把几个一直想做的事一起做掉：换个顺眼的主题、把静态托管收回到自己的存储上、把 SEO 和访问统计一次配齐。</p><span id=continue-reading></span><h2 id=zhe-tao-zu-he><a aria-label="Anchor link for: zhe-tao-zu-he" class=zola-anchor href=#zhe-tao-zu-he>这套组合</a></h2><p>选型主要是想避免引入新的运维负担：<table><thead><tr><th>需求<th>选择<th>理由<tbody><tr><td>静态站点生成<td>Zola<td>单个二进制，无 Node/Ruby 依赖，构建 &lt; 200ms<tr><td>主题<td>Linkita<td>干净、响应式、自带 SEO 标签和 feed<tr><td>托管<td>RustFS<td>已有部署，S3 兼容，Apache 2.0<tr><td>统计<td>Umami<td>自建，无 Cookie，数据在自己手里</table><p>Zola 最舒服的一点是<strong>没有 npm 那一坨</strong>。<code>zola build</code> 是个静态链接的二进制，扔进容器就能跑。博客这种规模，Jekyll 的 Ruby 环境和 Hexo 的 Node 环境都不太值当。<h2 id=mu-lu-jie-gou><a aria-label="Anchor link for: mu-lu-jie-gou" class=zola-anchor href=#mu-lu-jie-gou>目录结构</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>blogs/</span></span>
+<span class=giallo-l><span>├── zola.toml              # 站点配置</span></span>
+<span class=giallo-l><span>├── content/</span></span>
+<span class=giallo-l><span>│   ├── _index.md          # 首页</span></span>
+<span class=giallo-l><span>│   ├── blog/              # 文章</span></span>
+<span class=giallo-l><span>│   └── pages/             # 独立页面（关于、归档）</span></span>
+<span class=giallo-l><span>├── templates/             # 覆盖主题的模板</span></span>
+<span class=giallo-l><span>│   └── injects/head_end.html</span></span>
+<span class=giallo-l><span>├── static/                # 原样拷贝的资源</span></span>
+<span class=giallo-l><span>├── themes/linkita/        # 主题</span></span>
+<span class=giallo-l><span>├── deploy/                # nginx / caddy / umami 配置</span></span>
+<span class=giallo-l><span>└── scripts/deploy.sh</span></span></code></pre><p><code>templates/</code> 下的同名文件会覆盖主题里的文件，这是后面注入 SEO 结构化数据和统计脚本的关键——不用改主题源码，升级主题时也不会冲突。<h2 id=dui-xiang-cun-chu-zen-me-dang-web-fu-wu-qi><a aria-label="Anchor link for: dui-xiang-cun-chu-zen-me-dang-web-fu-wu-qi" class=zola-anchor href=#dui-xiang-cun-chu-zen-me-dang-web-fu-wu-qi>对象存储怎么当 Web 服务器</a></h2><p>RustFS 是 S3 兼容的，但它<strong>不是</strong> Web 服务器：它不认 <code>index.html</code> 约定，也没有把 <code>/path/</code> 映射到 <code>/path/index.html</code> 的逻辑。中间得有个反向代理补上这块。我复用了现有的 Nginx 统一入口：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>用户 -> https://blog.bigfisharc.cn (Caddy :443)</span></span>
+<span class=giallo-l><span>      -> http://10.100.100.2:8888 (Nginx 统一入口)</span></span>
+<span class=giallo-l><span>      -> http://rustfs:9000/blog/&lt;key>   (path-style, 匿名只读)</span></span></code></pre><p>对象的映射关系是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>/                   -> blog/index.html</span></span>
+<span class=giallo-l><span>/blog/foo/          -> blog/blog/foo/index.html</span></span>
+<span class=giallo-l><span>/app.css            -> blog/app.css</span></span>
+<span class=giallo-l><span>/tags/zola/         -> blog/tags/zola/index.html</span></span></code></pre><p>桶名是 <code>blog</code>，所以 <code>/blog/foo/</code> 会变成 <code>blog/blog/foo/index.html</code>——前缀那个 <code>blog</code> 是桶名。第一次看到会觉得有点怪，但这就是 path-style 的写法。<h3 id=nginx-yao-bu-qi-de-liang-jian-shi><a aria-label="Anchor link for: nginx-yao-bu-qi-de-liang-jian-shi" class=zola-anchor href=#nginx-yao-bu-qi-de-liang-jian-shi>Nginx 要补齐的两件事</a></h3><p><strong>第一，目录索引和 URL 规范化。</strong> 不能指望 <code>try_files</code>，因为文件在远端不在本地磁盘，没法「试探存在性」。所以用正则 location 直接改写要转发的 URI：<pre class="giallo z-l-code z-d-code"><code data-lang=nginx><span class=giallo-l><span class="z-l-5 z-d-4"># 无扩展名且不以 / 结尾 -> 301 补尾斜杠</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4"># 只做 301, 不做内部改写: 避免同一篇文章有两个可访问 URL (重复内容)</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">location</span><span class=z-d-8> ~</span><span class="z-l-11 z-d-5"> ^(/[^.]*[^/])$ </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class="z-l-7 z-d-2"> 301</span><span> $</span><span class=z-l-3>1</span><span>/</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4"># 首页</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">location</span><span class=z-d-8> =</span><span class="z-l-11 z-d-5"> / </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    proxy_</span><span class="z-l-2 z-d-8">pass</span><span> http://rustfs:9000/blog/index.html</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4"># 目录: /foo/ -> key "foo/index.html"</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4"># $dir 捕获到末尾斜杠之前, 拼出来正好是 blog/&lt;path>/index.html</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">location</span><span class=z-d-8> ~</span><span class="z-l-11 z-d-5"> ^(?&lt;dir>/.+)/$ </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    proxy_</span><span class="z-l-2 z-d-8">pass</span><span> http://rustfs:9000/blog</span><span>$</span><span class=z-l-3>dir</span><span>/index.html</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4"># 其余按 key 直接取 (sitemap.xml / atom.xml / app.css / favicon.ico ...)</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">location</span><span class=z-d-10> / </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    proxy_</span><span class="z-l-2 z-d-8">pass</span><span> http://rustfs:9000/blog</span><span>$</span><span class=z-l-3>uri</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><strong>第二，404。</strong> 对象不存在时 RustFS 返回的是 S3 的 XML 错误文档，直接吐给浏览器很难看，而且不利于 SEO。要拦截掉换成站点自己的 404 页面，同时<strong>保住 404 状态码</strong>：<pre class="giallo z-l-code z-d-code"><code data-lang=nginx><span class=giallo-l><span class="z-l-2 z-d-8">proxy_</span><span class="z-l-2 z-d-8">intercept_errors</span><span class="z-l-2 z-d-2"> on</span><span>;</span><span class="z-l-5 z-d-4">          # 包在上面的 include 里</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">error_</span><span class="z-l-2 z-d-8">page</span><span class="z-l-7 z-d-2"> 404</span><span class="z-l-7 z-d-2"> =404</span><span> /__404.html</span><span>;</span><span class="z-l-5 z-d-4">    # =404 强制保留状态码</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">location</span><span class=z-d-8> =</span><span class="z-l-11 z-d-5"> /__404.html </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    internal</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    proxy_</span><span class="z-l-2 z-d-8">pass</span><span> http://rustfs:9000/blog/404.html</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>=404</code> 这个等号不能漏。漏了的话 nginx 会用 <code>404.html</code> 的内容配 <code>200</code> 状态码返回，搜索引擎会把「页面不存在」当成正常页面收录。<h3 id=san-ge-zhen-cai-dao-de-keng><a aria-label="Anchor link for: san-ge-zhen-cai-dao-de-keng" class=zola-anchor href=#san-ge-zhen-cai-dao-de-keng>三个真踩到的坑</a></h3><p><strong>1. <code>Host</code> 头必须改掉。</strong> 我的 nginx 全局配了 <code>proxy_set_header Host $host;</code>，反代到 RustFS 时会带上 <code>Host: blog.bigfisharc.cn</code>。S3 会拿 Host 去解析 bucket，结果就是<strong>所有请求 404</strong>。必须覆盖成存储端点：<pre class="giallo z-l-code z-d-code"><code data-lang=nginx><span class=giallo-l><span class="z-l-2 z-d-8">proxy_</span><span class="z-l-2 z-d-8">set_header</span><span> Host rustfs:9000</span><span>;</span></span></code></pre><p>更阴的一点是：nginx 的 <code>proxy_set_header</code> 是<strong>整组继承</strong>——只要在 location 里写了任意一条，http 层的四条就全部失效。所以覆盖 <code>Host</code> 的同时，<code>X-Forwarded-*</code> 那些也得一起补上，否则会静默丢掉。<p><strong>2. 缓存串要丢掉。</strong> Linkita 给 css/js 挂了 <code>?h=&lt;内容hash></code> 做缓存刷新。直接把 <code>$request_uri</code> 转发给 S3 的话，<code>?h=</code> 会被当成签名参数，可能直接报错。用 <code>$uri</code> 而不是 <code>$request_uri</code> 就解决了——带变量的 <code>proxy_pass</code> 里 nginx <strong>不会</strong>自动追加 <code>$args</code>，查询串自然被丢掉，而浏览器那边照样按完整 URL（含 <code>?h=</code>）缓存，两边都对。<p><strong>3. <code>include</code> 的路径是相对 nginx prefix 的。</strong> 写 <code>include snippets/blog-proxy.conf;</code> 会去找 <code>/etc/nginx/snippets/</code>，而不是配置所在目录 <code>/etc/nginx/conf.d/</code>。要用绝对路径。<h2 id=seo><a aria-label="Anchor link for: seo" class=zola-anchor href=#seo>SEO</a></h2><p>Linkita 自带的已经覆盖大半：canonical、<code>og:*</code>、<code>article:published_time</code>、<code>article:tag</code>、feed 的 <code>&lt;link rel="alternate"></code>、<code>og:image</code>。<p>我在 <code>templates/injects/head_end.html</code> 里补了这些（这个文件会覆盖主题的同名文件）：<p><strong>1. JSON-LD 结构化数据。</strong> 文章页输出 <code>BlogPosting</code> + <code>BreadcrumbList</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">@context</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">https://schema.org</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">@type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">BlogPosting</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">headline</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">用 Zola + Linkita 把博客搬到自己的对象存储上</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">datePublished</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">2026-09-28T10:00:00+08:00</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">dateModified</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">2026-09-30T21:30:00+08:00</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">inLanguage</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">zh-CN</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">author</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">@type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Person</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">bigfish</span><span class="z-l-12 z-d-5">"</span><span> }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">timeRequired</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">PT7M</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>首页输出 <code>WebSite</code> 并带上 <code>SearchAction</code>。这是让搜索引擎显示富摘要的前提。<p><strong>2. Twitter Card。</strong> 主题只输出 OG 标签，但 <code>twitter:card</code> 是独立的一套，微信/飞书/Twitter 的分享卡片会用到：<pre class="giallo z-l-code z-d-code"><code data-lang=html><span class=giallo-l><span class=z-l-10>&lt;</span><span class="z-l-10 z-d-3">meta</span><span class="z-l-16 z-d-2"> name</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">twitter:card</span><span class="z-l-2 z-d-5">"</span><span class="z-l-16 z-d-2"> content</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">summary_large_image</span><span class="z-l-2 z-d-5">"</span><span class=z-l-10> /></span></span>
+<span class=giallo-l><span class=z-l-10>&lt;</span><span class="z-l-10 z-d-3">meta</span><span class="z-l-16 z-d-2"> name</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">twitter:image</span><span class="z-l-2 z-d-5">"</span><span class="z-l-16 z-d-2"> content</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">https://blog.bigfisharc.cn/og-cover.png</span><span class="z-l-2 z-d-5">"</span><span class=z-l-10> /></span></span></code></pre><p><strong>3. 时区。</strong> 这个容易忽略：front matter 里写 <code>date = 2026-09-28</code>（不带时区），Zola 会当成 UTC，生成的 <code>article:published_time</code> 就是 <code>+00:00</code>。对中国的博客来说应该是 <code>+08:00</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=toml><span class=giallo-l><span class=z-l-3>date</span><span> =</span><span class=z-d-2> 2026-09-28T10:00:00+08:00</span></span></code></pre><p><strong>4. 自动生成的两个文件。</strong> <code>zola.toml</code> 里打开：<pre class="giallo z-l-code z-d-code"><code data-lang=toml><span class=giallo-l><span class=z-l-3>generate_sitemap</span><span> =</span><span class="z-l-2 z-d-2"> true</span><span class="z-l-5 z-d-4">      #</span><span class="z-l-5 z-d-4"> sitemap.xml</span></span>
+<span class=giallo-l><span class=z-l-3>generate_robots_txt</span><span> =</span><span class="z-l-2 z-d-2"> true</span><span class="z-l-5 z-d-4">   #</span><span class="z-l-5 z-d-4"> robots.txt (内含 Sitemap: 指令)</span></span>
+<span class=giallo-l><span class=z-l-3>generate_feeds</span><span> =</span><span class="z-l-2 z-d-2"> true</span><span class="z-l-5 z-d-4">        #</span><span class="z-l-5 z-d-4"> atom.xml / rss.xml</span></span></code></pre><p>它们里的地址都是 <code>base_url</code> 拼出来的绝对路径，所以 <strong><code>base_url</code> 必须和线上域名完全一致</strong>，否则搜索引擎拿到一堆指向 <code>localhost:1111</code> 的链接，白做。<h3 id=yi-ge-bu-de-bu-jie-shou-de-tuo-xie-zhan-nei-sou-suo><a aria-label="Anchor link for: yi-ge-bu-de-bu-jie-shou-de-tuo-xie-zhan-nei-sou-suo" class=zola-anchor href=#yi-ge-bu-de-bu-jie-shou-de-tuo-xie-zhan-nei-sou-suo>一个不得不接受的妥协：站内搜索</a></h3><p>Linkita 的搜索基于 elasticlunr，而 Zola 的构建期索引器<strong>不支持中文分词</strong>。只要 <code>default_language = "zh"</code>，<code>zola build</code> 直接失败：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>ERROR: Tried to build search index for language zh which is not supported</span></span></code></pre><p>试过 <code>zh</code>、<code>zh-CN</code>、<code>ja</code>、<code>cn</code>，都不行；改成 <code>en</code>/<code>fr</code>/<code>de</code> 就能过。（主题里倒是带了 <code>js/lunr/lunr.zh.min.js</code>，但那是客户端词干库，救不了构建期。）<p>我选择<strong>关掉站内搜索</strong>，而不是改 <code>default_language</code>。因为后者会让 <code>&lt;html lang></code> 和 feed 的语言声明出错——对 SEO 来说，语言标签写错比没有搜索严重得多。主题在这个配置下会干净地把搜索按钮也一起隐藏，不会有坏掉的入口。<h2 id=fang-wen-tong-ji><a aria-label="Anchor link for: fang-wen-tong-ji" class=zola-anchor href=#fang-wen-tong-ji>访问统计</a></h2><p>统计用自建 Umami。埋点就一行脚本，放在 <code>head_end</code> 注入点：<pre class="giallo z-l-code z-d-code"><code data-lang=html><span class=giallo-l><span class=z-l-10>&lt;</span><span class="z-l-10 z-d-3">script</span><span class="z-l-16 z-d-2"> defer</span></span>
+<span class=giallo-l><span class="z-l-16 z-d-2">        src</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">https://stat.bigfisharc.cn/script.js</span><span class="z-l-2 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-16 z-d-2">        data-website-id</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">355a9974-21d0-4b4d-84a2-820942ba1d4e</span><span class="z-l-2 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-16 z-d-2">        data-domains</span><span>=</span><span class="z-l-2 z-d-5">"</span><span class="z-l-2 z-d-5">blog.bigfisharc.cn</span><span class="z-l-2 z-d-5">"</span><span class=z-l-10>></span><span class=z-l-10>&lt;</span><span class=z-l-10>/</span><span class="z-l-10 z-d-3">script</span><span class=z-l-10>></span></span></code></pre><p><code>data-domains</code> 挺有用——本地 <code>zola serve</code> 的时候数据不会进生产统计。<h2 id=fa-bu><a aria-label="Anchor link for: fa-bu" class=zola-anchor href=#fa-bu>发布</a></h2><p>整个流程封装成了 <code>scripts/deploy.sh</code>：<code>zola build</code> → 打包 → 传到服务器 → <code>mc mirror</code> 进 RustFS。有两个细节值得一提。<p><strong>打包必须用 tar，不能用 PowerShell 的 <code>Compress-Archive</code>。</strong> 后者生成的是<strong>反斜杠</strong>路径分隔符，解包后文件名里会带着 <code>\</code>，上传到 S3 就变成一堆 key 里含反斜杠的垃圾对象——你会在桶里看到 <code>tags\zola\index.html</code> 这种东西，而正常的 <code>/tags/zola/</code> 全部 404。用 <code>tar czf</code> 生成正斜杠路径就没问题。<p><strong><code>mc mirror</code> 要加 <code>--remove</code>。</strong> 用来删掉桶里多余的旧对象。不然改了文章路径之后，旧 URL 还留在桶里被搜索引擎反复抓取，形成软 404。<p>因为 RustFS 的 S3 API 只在内网暴露，<code>mc</code> 也得在内网跑：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">docker</span><span class="z-l-12 z-d-5"> run</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-rm</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-network</span><span class="z-l-12 z-d-5"> app-net</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">v</span><span class="z-l-12 z-d-5"> /tmp/site:/src:ro</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-entrypoint</span><span class="z-l-12 z-d-5"> sh</span><span class="z-l-12 z-d-5"> minio/mc:latest</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">c</span><span class="z-l-12 z-d-5"> "</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    mc alias set rf http://rustfs:9000 '</span><span class=z-l-3>$</span><span class=z-l-3>AK</span><span class="z-l-12 z-d-5">' '</span><span class=z-l-3>$</span><span class=z-l-3>SK</span><span class="z-l-12 z-d-5">' >/dev/null</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    mc mirror --overwrite --remove /src rf/blog</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span></span></code></pre><h2 id=huan-cun-ce-lue><a aria-label="Anchor link for: huan-cun-ce-lue" class=zola-anchor href=#huan-cun-ce-lue>缓存策略</a></h2><p>对象存储不会给 <code>Cache-Control</code>，得在 nginx 里补。分两档：<pre class="giallo z-l-code z-d-code"><code data-lang=nginx><span class=giallo-l><span class="z-l-5 z-d-4"># 静态资源: 有 ?h= 内容哈希, 内容变了 URL 就变, 可以放心长缓存</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">location</span><span class=z-d-8> ~*</span><span class="z-l-11 z-d-5"> \.(?:css|js|woff2?|svg|png|jpe?g|webp|ico)$ </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    add_</span><span class="z-l-2 z-d-8">header</span><span> Cache-Control </span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">public, max-age=604800</span><span class="z-l-12 z-d-5">"</span><span> always</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4"># HTML: 短缓存 + 允许过期期间先用旧内容, 兼顾发布即时性</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">add_</span><span class="z-l-2 z-d-8">header</span><span> Cache-Control </span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">public, max-age=300, stale-while-revalidate=86400</span><span class="z-l-12 z-d-5">"</span><span> always</span><span>;</span></span></code></pre><p>HTML 给 5 分钟，是权衡的结果：发新文章后最多 5 分钟全网可见，同时又让回访的用户吃到缓存。<h2 id=xiao-jie><a aria-label="Anchor link for: xiao-jie" class=zola-anchor href=#xiao-jie>小结</a></h2><ul><li>对象存储当静态站点用，缺的是<strong>目录索引</strong>和<strong>404 处理</strong>，用 nginx 正则改写 + <code>error_page</code> 补上<li><code>proxy_set_header Host</code> 指向存储端点，否则 S3 的 bucket 解析会让所有请求 404<li>用 <code>templates/</code> 覆盖主题模板来注入 SEO 和统计，主题可以独立升级<li><code>base_url</code> 和 front matter 的时区是 SEO 的两个隐形雷<li>打包走 <code>tar</code>，同步走 <code>mc mirror --remove</code></ul><p>下一步想把 <code>zola build</code> 挂到 CI 上，现在还是手动跑。以及把 sitemap 自动提交给 Google 和 Bing——这个目前还是手工在站长工具里点的。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/zola/>zola</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rustfs/>rustfs</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/zi-jian/>自建</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/nginx/>nginx</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/self-host-umami/><span class=mr-1.5>‹</span><span>自建 Umami 给博客做访问统计</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/><span>让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

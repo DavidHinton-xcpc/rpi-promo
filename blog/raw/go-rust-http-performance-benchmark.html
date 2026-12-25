@@ -1,0 +1,503 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里" property=og:title><meta content="在 1 核、512 MiB 和相同 HTTP 负载下，对比 Go 与 Rust 的吞吐、P99 延迟、内存占用、CPU 计算和高连接数表现。" name=description><meta content="在 1 核、512 MiB 和相同 HTTP 负载下，对比 Go 与 Rust 的吞吐、P99 延迟、内存占用、CPU 计算和高连接数表现。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/ property=og:url><link href=https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/ rel=canonical><meta content=article property=og:type><meta content=2026-10-11T23:18:00+08:00 property=article:published_time><meta content=Go property=article:tag><meta content=Rust property=article:tag><meta content=性能 property=article:tag><meta content=基准测试 property=article:tag><meta content=HTTP property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里" name=twitter:title><meta content="在 1 核、512 MiB 和相同 HTTP 负载下，对比 Go 与 Rust 的吞吐、P99 延迟、内存占用、CPU 计算和高连接数表现。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里",
+  "description": "在 1 核、512 MiB 和相同 HTTP 负载下，对比 Go 与 Rust 的吞吐、P99 延迟、内存占用、CPU 计算和高连接数表现。",
+  "url": "https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-11T23:18:00+08:00",
+  "dateModified": "2026-10-11T23:18:00+08:00",
+  "keywords": "Go, Rust, 性能, 基准测试, HTTP",
+  "wordCount": 5389,
+  "timeRequired": "PT13M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里", "item": "https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-11T23:18:00+08:00>2026年10月11日</time><span class=middot></span><time datetime=PT0H13M0S>13 分钟</time><span class=middot></span><span>5,389 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/go/>#Go</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xing-neng/>#性能</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ji-zhun-ce-shi/>#基准测试</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/http/>#HTTP</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/go-rust-http-performance-benchmark/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-bi-jiao-de-bu-shi-yu-yan-er-shi-liang-fen-ke-yun-xing-de-fu-wu>一、比较的不是语言，而是两份可运行的服务</a><li class=ps-0.5><a class="no-underline hover:underline" href=#er-qing-qiu-zuo-liao-shen-me>二、请求做了什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#san-xian-ba-ya-ce-shu-ju-bian-de-ke-xin>三、先把压测数据变得可信</a><li class=ps-0.5><a class="no-underline hover:underline" href=#si-ce-shi-ru-he-zhong-fu>四、测试如何重复</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wu-5-000-ge-lian-jie-xia-rust-zai-http-he-json-chang-jing-ling-xian>五、5,000 个连接下，Rust 在 HTTP 和 JSON 场景领先</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#tun-tu-chai-ju-bu-shi-mou-yi-ci-yi-chang-yun-xing-zao-cheng-de>吞吐差距不是某一次异常运行造成的</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-yan-chi-ye-chu-xian-chai-ju>尾延迟也出现差距</a><li class=ps-0.5><a class="no-underline hover:underline" href=#nei-cun-feng-zhi-chai-ju-hen-ming-xian-dan-bu-neng-zhi-jie-gui-yin-gei-gc>内存峰值差距很明显，但不能直接归因给 GC</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#liu-lian-jie-shu-yue-duo-tun-tu-bu-hui-yi-zhi-zeng-chang>六、连接数越多，吞吐不会一直增长</a><li class=ps-0.5><a class="no-underline hover:underline" href=#qi-cpu-ji-suan-chang-jing-liang-duan-ji-hu-da-ping>七、CPU 计算场景：两端几乎打平</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ba-go-de-oom-jie-lun-xu-yao-fang-hui-gc-pei-zhi-li-kan>八、Go 的 OOM 结论，需要放回 GC 配置里看</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jiu-zen-yang-ba-jie-guo-yong-yu-gong-cheng-xuan-ze>九、怎样把结果用于工程选择</a><li class=ps-0.5><a class="no-underline hover:underline" href=#shi-zhe-ci-ce-shi-mei-you-hui-da-shen-me>十、这次测试没有回答什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#shi-yi-zui-zhong-jie-lun>十一、最终结论</a></ul></details></nav><section><p>Go 和 Rust 做同一个 HTTP 服务，谁能处理更多请求？这次实测的答案不是一句“Rust 更快”就能概括：在 5,000 个连接下，Rust 的固定文本吞吐高 78.2%，JSON 序列化高 85.8%；但把主要工作换成固定 CPU 计算后，两端只差约 1%。连接数继续增加，Go 的默认配置还会先遇到 OOM，而设置内存软上限后，问题又变成延迟超标。<p>这篇文章整理一次 Go 与 Rust HTTP 服务的公平复测，重点看四件事：<ul><li>在相同资源和负载下，吞吐与 P99 尾延迟差多少；<li>JSON 工作是否会放大两套实现的差异；<li>更多连接是在提高并发，还是只是在制造排队；<li>Go 的内存策略改变后，原本的 OOM 结论还是否成立。</ul><p>先把结论说窄：在本次 1 个逻辑 CPU、512 MiB 内存的测试环境中，Rust 版本在轻量 HTTP 和 JSON 场景中明显领先；固定 CPU 计算场景则几乎打平。Go 在高连接数下的默认配置会 OOM，但设置 <code>GOMEMLIMIT=384MiB</code> 后，15,000 连接可以稳定完成测试，20,000 连接仍然超过延迟目标。<p>这些结论只适用于本次实现、依赖、负载和运行环境，不能直接变成“Rust 在所有服务中都比 Go 快”的语言排名。</p><span id=continue-reading></span><h2 id=yi-bi-jiao-de-bu-shi-yu-yan-er-shi-liang-fen-ke-yun-xing-de-fu-wu><a aria-label="Anchor link for: yi-bi-jiao-de-bu-shi-yu-yan-er-shi-liang-fen-ke-yun-xing-de-fu-wu" class=zola-anchor href=#yi-bi-jiao-de-bu-shi-yu-yan-er-shi-liang-fen-ke-yun-xing-de-fu-wu>一、比较的不是语言，而是两份可运行的服务</a></h2><p>Go 服务使用标准库 <code>net/http</code> 和 <code>encoding/json</code>；Rust 服务使用 Tokio、Hyper 和 Serde JSON。两端实现相同的 HTTP 路由、请求字段和响应内容，但保留各自常用的 HTTP 库与 JSON 库。<p>这意味着测试比较的是一组实际工程选择：<blockquote><p>Go 1.26.1 + <code>net/http</code> + <code>encoding/json</code>，对比 Rust 1.97.1 + Hyper 1.12.0 + <code>serde_json</code> 1.0.152。</blockquote><p>它不是把两门语言编译成完全相同的机器指令，也不是穷举所有库之后寻找各自的最优成绩。读者应该把结果理解为：<strong>这两份功能对齐的服务，在有限资源和指定负载下，表现出了什么差别。</strong><p>本次测试使用 Tokio 的单线程运行时，并把 Go 的 <code>GOMAXPROCS</code> 设置为 1。服务绑定逻辑 CPU 0，资源限制为 1 个 CPU、512 MiB 内存、无 Swap。压测端使用其他 CPU，控制和资源采样也单独安排线程。<p>运行环境是 WSL2 Ubuntu 24，内核为 <code>6.6.87.2-microsoft-standard-WSL2</code>。WSL2、Windows 和 Hyper-V 仍可能影响调度，因此绝对 RPS 不能直接与另一台机器横向比较。<h2 id=er-qing-qiu-zuo-liao-shen-me><a aria-label="Anchor link for: er-qing-qiu-zuo-liao-shen-me" class=zola-anchor href=#er-qing-qiu-zuo-liao-shen-me>二、请求做了什么</a></h2><p>测试没有只准备一个“Hello World”接口，而是拆成五种负载。每种负载都对应一种常见的服务工作：<table><thead><tr><th>场景<th>请求<th>服务端工作<th>返回内容<tbody><tr><td>固定文本<td><code>GET /hello</code><td>路由和响应<td><code>hello\n</code><tr><td>JSON 序列化<td><code>GET /json</code><td>序列化完整结构<td>106 字节 JSON<tr><td>JSON 解析<td><code>POST /json</code><td>读取正文并解析完整字段<td>状态和字段摘要<tr><td>CPU 计算<td><code>GET /compute</code><td>对固定字节执行 50,000 轮 FNV-1a 64 位运算<td>哈希结果<tr><td>混合计算<td><code>POST /mixed</code><td>JSON 解析后执行相同哈希<td>状态和哈希结果</table><p>JSON 输入包含整数、字符串、布尔值、数组和嵌套对象：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">42</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">benchmark</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">active</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2">true</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">values</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2">2</span><span>,</span><span class="z-l-7 z-d-2">3</span><span>,</span><span class="z-l-7 z-d-2">5</span><span>,</span><span class="z-l-7 z-d-2">8</span><span>,</span><span class="z-l-7 z-d-2">13</span><span>,</span><span class="z-l-7 z-d-2">21</span><span>]</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">meta</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">region</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">test</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">version</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">1</span><span>}</span><span>}</span></span></code></pre><p>这里有一个容易被忽略的修正：JSON 场景必须真的调用 JSON 库。如果 GET 只是返回预先拼好的字符串，POST 两端解析的字段也不一致，那么测到的就不是“JSON 性能差异”，而是两份不同工作量的代码差异。<p>本轮还检查了响应正文、状态码、相关响应头、连接复用以及选定非法输入的拒绝行为。哈希结果由独立的 Python 实现复核，两端都返回 <code>3e505859cea6e065</code>。<h2 id=san-xian-ba-ya-ce-shu-ju-bian-de-ke-xin><a aria-label="Anchor link for: san-xian-ba-ya-ce-shu-ju-bian-de-ke-xin" class=zola-anchor href=#san-xian-ba-ya-ce-shu-ju-bian-de-ke-xin>三、先把压测数据变得可信</a></h2><p>旧结果中有两个典型问题。<p>第一，标称 15,000 或 20,000 连接，并不代表压测端真的建立了这么多连接。旧批次在 15,000 连接下每轮有 4,768 个 connect error，20,000 连接下每轮有 9,768 个；两者相减都得到 10,232。这个数字与压测进程软文件描述符上限 10,240 高度吻合。<p>服务端提高文件描述符上限还不够，客户端也必须提高。否则测试名称写着“20k 连接”，实际上可能只有约 10k 个连接槽可用。这样的结果不能拿来判断 20k 连接容量。<p>第二，<code>wrk</code> 的 <code>timeout</code> 不能直接当成全部请求失败率。上游 wrk 4.1.0 会在完成回调中先增加完成请求数，再尝试把延迟写入直方图；如果延迟超出直方图范围，响应仍然可能计入完成请求和 RPS，但会增加 timeout 计数。还没有完成的请求，则不会进入这个回调。<p>本轮使用带审计计数的 wrk，并检查以下关系：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>开始请求数 = 完成响应数 + 中止请求数 + 结束时在途请求数</span></span>
+<span class=giallo-l><span>完成响应数 = 延迟样本数 + 直方图溢出数</span></span></code></pre><p>同时，2 秒被定义为分析阈值，而不是强制取消请求的计时器。一个超过 2 秒才完成的响应仍会计入实际 RPS 和延迟数据，但该轮会因为超过性能准入规则而判为失败。<p>这一步很重要：<strong>服务进程没有崩溃、压测没有传输错误、延迟目标达标，是三个不同结论。</strong><h2 id=si-ce-shi-ru-he-zhong-fu><a aria-label="Anchor link for: si-ce-shi-ru-he-zhong-fu" class=zola-anchor href=#si-ce-shi-ru-he-zhong-fu>四、测试如何重复</a></h2><p>主批次覆盖固定文本八档连接数，JSON GET / POST 各两档，CPU / mixed 各三档。每个组合在 Go 和 Rust 上分别重复五次，共 180 个正式样本。<p>每次测试都启动独立服务，先以低负载预热 5 秒，再开始正式的 30 秒窗口。Go 和 Rust 交替运行，避免某一种实现总是在宿主机更忙的时段执行。预热连接关闭后，正式压测重新建立目标连接，所以结果包含初始建连和 accept 的成本。<p>一个样本只有同时满足以下条件，才进入“有效样本”排名：<ul><li>压测正常退出，并且目标 TCP 连接槽数达到；<li>有完成响应，没有连接、读写或 HTTP 错误；<li>没有 OOM、直方图溢出或超过 2 秒的已完成响应；<li>测试结束时，没有已经等待超过 2 秒的在途请求。</ul><p>主批次 180 个样本中有 170 个满足性能准入规则。随后又增加 20 个 Go GC 对照样本，其中 15 个有效。全部 200 个样本都保留并完成内部计数核验。<p>下文的表格默认使用每组五次的中位数。范围是实测最小值到最大值，不是置信区间；各列分别取中位数，因此同一行不一定对应某一次真实运行。<h2 id=wu-5-000-ge-lian-jie-xia-rust-zai-http-he-json-chang-jing-ling-xian><a aria-label="Anchor link for: wu-5-000-ge-lian-jie-xia-rust-zai-http-he-json-chang-jing-ling-xian" class=zola-anchor href=#wu-5-000-ge-lian-jie-xia-rust-zai-http-he-json-chang-jing-ling-xian>五、5,000 个连接下，Rust 在 HTTP 和 JSON 场景领先</a></h2><p>先看一个双方都能正常完成的连接数：5,000。三个 HTTP / JSON 场景在两端都是五次有效运行。图中同时展示吞吐、P99 和 cgroup 内存峰值；精确数值与统计口径见下表。<p><img alt="Go 与 Rust 在 HTTP / JSON 场景中的吞吐、P99 延迟和内存峰值" decoding=async loading=lazy src=/images/go-rust-http-benchmark-throughput-latency-memory/http-comparison.png><p><em>图：5,000 个连接下三种 HTTP / JSON 负载的五次实测范围与中位数。P99 是各轮 P99 的中位数，内存是 cgroup 计费峰值，不是单纯 RSS。</em><table><thead><tr><th>场景<th style=text-align:right>Go RPS<th style=text-align:right>Rust RPS<th style=text-align:right>Rust 吞吐提升<th style=text-align:right>Go P99<th style=text-align:right>Rust P99<th style=text-align:right>Go / Rust 内存峰值<tbody><tr><td>固定文本<td style=text-align:right>25,997.84<td style=text-align:right>46,325.43<td style=text-align:right>78.2%<td style=text-align:right>291.15 ms<td style=text-align:right>167.95 ms<td style=text-align:right>180.2 / 83.7 MiB<tr><td>JSON 序列化<td style=text-align:right>25,420.24<td style=text-align:right>47,222.88<td style=text-align:right>85.8%<td style=text-align:right>300.28 ms<td style=text-align:right>154.06 ms<td style=text-align:right>180.3 / 83.8 MiB<tr><td>JSON 解析<td style=text-align:right>22,010.50<td style=text-align:right>30,696.57<td style=text-align:right>39.5%<td style=text-align:right>361.12 ms<td style=text-align:right>169.81 ms<td style=text-align:right>181.6 / 84.6 MiB</table><p>这组结果给出三个观察。<h3 id=tun-tu-chai-ju-bu-shi-mou-yi-ci-yi-chang-yun-xing-zao-cheng-de><a aria-label="Anchor link for: tun-tu-chai-ju-bu-shi-mou-yi-ci-yi-chang-yun-xing-zao-cheng-de" class=zola-anchor href=#tun-tu-chai-ju-bu-shi-mou-yi-ci-yi-chang-yun-xing-zao-cheng-de>吞吐差距不是某一次异常运行造成的</a></h3><p>把同一重复编号的 Go 和 Rust 配成一对，再计算每对的 Rust/Go RPS 比值，五对的范围如下：<table><thead><tr><th>场景<th style=text-align:right>配对比值中位数<th style=text-align:right>五对范围<tbody><tr><td>固定文本<td style=text-align:right>1.757<td style=text-align:right>1.591～1.803<tr><td>JSON 序列化<td style=text-align:right>1.858<td style=text-align:right>1.783～1.885<tr><td>JSON 解析<td style=text-align:right>1.402<td style=text-align:right>1.382～1.419</table><p>五对比值全部大于 1，说明本轮重复测试中 Rust 的吞吐优势方向一致。但这仍然是同一台宿主机、同一批负载的五次重复，不能扩展成所有机器上的固定百分比。<h3 id=wei-yan-chi-ye-chu-xian-chai-ju><a aria-label="Anchor link for: wei-yan-chi-ye-chu-xian-chai-ju" class=zola-anchor href=#wei-yan-chi-ye-chu-xian-chai-ju>尾延迟也出现差距</a></h3><p>固定文本、JSON 序列化、JSON 解析三个场景中，Rust P99 分别比 Go 低约 42.3%、48.7% 和 53.0%。也就是说，Rust 不只是单位时间完成的请求更多，已完成请求中较慢的那部分也更短。<p>不过，P99 只描述已完成的响应。发生 OOM 或测试结束时仍未完成的请求，不会自动变成一条“超长 P99”。因此只有先通过完整准入规则，P99 才适合做正常运行之间的比较。<h3 id=nei-cun-feng-zhi-chai-ju-hen-ming-xian-dan-bu-neng-zhi-jie-gui-yin-gei-gc><a aria-label="Anchor link for: nei-cun-feng-zhi-chai-ju-hen-ming-xian-dan-bu-neng-zhi-jie-gui-yin-gei-gc" class=zola-anchor href=#nei-cun-feng-zhi-chai-ju-hen-ming-xian-dan-bu-neng-zhi-jie-gui-yin-gei-gc>内存峰值差距很明显，但不能直接归因给 GC</a></h3><p>固定文本场景中，Go 的 cgroup 内存峰值为 180.2 MiB，Rust 为 83.7 MiB，Rust 低约 53.5%。两个 JSON 场景也接近这个差距。<p>这里测到的是 cgroup 计费峰值，不是业务对象大小，也不是纯进程 RSS。它包含初始化、预热，以及被计费的网络和内核开销。没有堆剖析、每连接内存拆解和 GC CPU 时间数据，就不能把约 96 MiB 的差额全部归因于 Go GC。<h2 id=liu-lian-jie-shu-yue-duo-tun-tu-bu-hui-yi-zhi-zeng-chang><a aria-label="Anchor link for: liu-lian-jie-shu-yue-duo-tun-tu-bu-hui-yi-zhi-zeng-chang" class=zola-anchor href=#liu-lian-jie-shu-yue-duo-tun-tu-bu-hui-yi-zhi-zeng-chang>六、连接数越多，吞吐不会一直增长</a></h2><p>固定文本场景覆盖 100 到 20,000 个连接。先看曲线，再看具体数值：两端在连接数增加后都出现吞吐下降、P99 上升；这不是“连接越多，处理能力越强”。<p><img alt="Go 与 Rust 默认配置下连接数变化时的吞吐量与 P99 延迟" decoding=async loading=lazy src=/images/go-rust-http-benchmark-throughput-latency-memory/connection-scaling.png><p><em>图：固定文本场景的五次实测最小值和最大值；P99 为各轮 P99 的中位数。Go 在 15,000 和 20,000 连接的默认配置下因 OOM 未形成有效排名。</em><table><thead><tr><th style=text-align:right>连接数<th style=text-align:right>Go RPS<th style=text-align:right>Rust RPS<th style=text-align:right>Go / Rust P99<th style=text-align:right>Go / Rust 有效次数<tbody><tr><td style=text-align:right>100<td style=text-align:right>34,403<td style=text-align:right>48,064<td style=text-align:right>6.64 / 2.84 ms<td style=text-align:right>5/5 · 5/5<tr><td style=text-align:right>500<td style=text-align:right>31,270<td style=text-align:right>45,668<td style=text-align:right>25.16 / 15.71 ms<td style=text-align:right>5/5 · 5/5<tr><td style=text-align:right>1,000<td style=text-align:right>29,651<td style=text-align:right>43,615<td style=text-align:right>44.70 / 30.05 ms<td style=text-align:right>5/5 · 5/5<tr><td style=text-align:right>2,000<td style=text-align:right>29,734<td style=text-align:right>46,099<td style=text-align:right>86.33 / 58.45 ms<td style=text-align:right>5/5 · 5/5<tr><td style=text-align:right>5,000<td style=text-align:right>25,998<td style=text-align:right>46,325<td style=text-align:right>291.15 / 167.95 ms<td style=text-align:right>5/5 · 5/5<tr><td style=text-align:right>10,000<td style=text-align:right>26,327<td style=text-align:right>32,532<td style=text-align:right>845.60 / 387.26 ms<td style=text-align:right>5/5 · 5/5<tr><td style=text-align:right>15,000<td style=text-align:right>—<td style=text-align:right>39,065<td style=text-align:right>不可排名 / 913.89 ms<td style=text-align:right>0/5 · 5/5<tr><td style=text-align:right>20,000<td style=text-align:right>—<td style=text-align:right>34,229<td style=text-align:right>不可排名 / 983.18 ms<td style=text-align:right>0/5 · 5/5</table><p>Go 在 100 个连接时约为 34,403 RPS，到了 5,000 个连接反而降到约 25,998；10,000 个连接时吞吐没有恢复，P99 却从 291 ms 增至 846 ms。Rust 也不是连接越多越快：5,000 个连接约 46,325 RPS，10,000 个连接降为约 32,532。<p>原因并不神秘：在只有一个 CPU 配额的服务中，更多连接可以让更多请求排队，却不会凭空增加每秒可完成的工作量。5,000 个固定文本连接时，两端服务 CPU 使用率都接近 99%，说明服务已经高度利用这份计算预算。<p>因此，连接数不是吞吐能力的同义词。容量规划至少要同时给出到达率、延迟目标、错误率和持续时间。只报“能挂多少连接”，很容易把排队能力误当成处理能力。<h2 id=qi-cpu-ji-suan-chang-jing-liang-duan-ji-hu-da-ping><a aria-label="Anchor link for: qi-cpu-ji-suan-chang-jing-liang-duan-ji-hu-da-ping" class=zola-anchor href=#qi-cpu-ji-suan-chang-jing-liang-duan-ji-hu-da-ping>七、CPU 计算场景：两端几乎打平</a></h2><p>固定文本和 JSON 场景的差距，不能推导出所有工作负载都会有同样比例的差距。把服务端主要工作换成相同的 50,000 轮 FNV-1a 64 位计算后，结果变了：<table><thead><tr><th style=text-align:right>CPU 连接数<th style=text-align:right>Go RPS<th style=text-align:right>Rust RPS<th style=text-align:right>Go / Rust 平均延迟<th style=text-align:right>Go / Rust P99<tbody><tr><td style=text-align:right>1<td style=text-align:right>247.00<td style=text-align:right>250.05<td style=text-align:right>4.05 / 4.00 ms<td style=text-align:right>5.92 / 5.77 ms<tr><td style=text-align:right>16<td style=text-align:right>249.32<td style=text-align:right>253.22<td style=text-align:right>64.09 / 63.10 ms<td style=text-align:right>76.56 / 65.99 ms<tr><td style=text-align:right>64<td style=text-align:right>247.74<td style=text-align:right>249.82<td style=text-align:right>257.13 / 254.38 ms<td style=text-align:right>278.39 / 263.60 ms</table><p>单连接时，每个请求约 4 ms，所以吞吐约为每秒 250 个请求。连接增加到 64 个后，吞吐仍然在 250 左右，平均延迟却达到约 254～257 ms。<p>可以做一个简单的量级检查：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>64 个在途请求 / 250 请求每秒 ≈ 0.256 秒</span></span></code></pre><p>这个结果与实测平均延迟接近，说明新增连接主要换成了等待时间，而不是更多计算能力。<p>mixed 场景先解析相同 JSON，再执行相同哈希计算。在 64 个连接下，Go 约 249.09 RPS，Rust 约 251.79 RPS，仍然接近。这里不能说 JSON 解析“没有成本”，只能说在这组端到端负载中，固定 CPU 计算占据了主要工作量，JSON 差异被压小了。<p>这也是性能选型最容易被忽略的一点：如果业务的大部分时间花在数据库、加密、压缩或某段固定计算上，那么一个轻量 HTTP 场景中的语言差距，未必会按比例传递到整体服务。<h2 id=ba-go-de-oom-jie-lun-xu-yao-fang-hui-gc-pei-zhi-li-kan><a aria-label="Anchor link for: ba-go-de-oom-jie-lun-xu-yao-fang-hui-gc-pei-zhi-li-kan" class=zola-anchor href=#ba-go-de-oom-jie-lun-xu-yao-fang-hui-gc-pei-zhi-li-kan>八、Go 的 OOM 结论，需要放回 GC 配置里看</a></h2><p>默认 Go 配置为 <code>GOGC=100</code>，没有设置 <code>GOMEMLIMIT</code>。在 512 MiB 总内存限制下，15,000 和 20,000 个连接各测试五次，全部 OOM；Rust 两档则全部完成。<p>这个结果可以如实记录，但不能直接写成“Go 的连接上限是 10,000”。因为默认 GC 策略并不等于为 cgroup 总内存量身定制的策略，所以增加一个对照批次：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>GOMEMLIMIT=384MiB</span></span>
+<span class=giallo-l><span>GOGC=100</span></span>
+<span class=giallo-l><span>服务总内存限制仍为 512 MiB</span></span></code></pre><p>384 MiB 是本次实验选择的对照值，给网络、内核和其他开销预留名义上的 128 MiB，并没有通过参数扫描证明它是最优配置。<p>Go 官方文档对 <code>GOMEMLIMIT</code> 的说明见：<p><a rel="noopener noreferrer external" href=https://go.dev/doc/gc-guide#Memory_limit target=_blank>https://go.dev/doc/gc-guide#Memory_limit</a><p>对照结果如下：<table><thead><tr><th>配置<th style=text-align:right>连接数<th>实现<th style=text-align:right>有效<th style=text-align:right>OOM<th style=text-align:right>RPS 中位数<th style=text-align:right>P99<th style=text-align:right>内存峰值<tbody><tr><td>默认<td style=text-align:right>15,000<td>Go<td style=text-align:right>0/5<td style=text-align:right>5/5<td style=text-align:right>—<td style=text-align:right>—<td style=text-align:right>512.00 MiB<tr><td>默认<td style=text-align:right>15,000<td>Rust<td style=text-align:right>5/5<td style=text-align:right>0/5<td style=text-align:right>39,065<td style=text-align:right>914 ms<td style=text-align:right>248.70 MiB<tr><td>GC 对照<td style=text-align:right>15,000<td>Go<td style=text-align:right>5/5<td style=text-align:right>0/5<td style=text-align:right>31,392<td style=text-align:right>640 ms<td style=text-align:right>447.98 MiB<tr><td>GC 对照<td style=text-align:right>15,000<td>Rust<td style=text-align:right>5/5<td style=text-align:right>0/5<td style=text-align:right>47,164<td style=text-align:right>350 ms<td style=text-align:right>248.61 MiB<tr><td>默认<td style=text-align:right>20,000<td>Go<td style=text-align:right>0/5<td style=text-align:right>5/5<td style=text-align:right>—<td style=text-align:right>—<td style=text-align:right>512.00 MiB<tr><td>GC 对照<td style=text-align:right>20,000<td>Go<td style=text-align:right>0/5<td style=text-align:right>0/5<td style=text-align:right>12,965*<td style=text-align:right>2,492 ms*<td style=text-align:right>498.83 MiB<tr><td>GC 对照<td style=text-align:right>20,000<td>Rust<td style=text-align:right>5/5<td style=text-align:right>0/5<td style=text-align:right>36,788<td style=text-align:right>986 ms<td style=text-align:right>330.88 MiB</table><p>* 20,000 连接的 Go GC 对照没有 OOM，但超过了本文的 2 秒延迟准入阈值，因此这些数字只描述失败运行，不能与有效样本正常排名。<p>15,000 个连接的变化很清楚：Go 从五次 OOM 变为五次有效，说明运行时内存策略确实影响了结果。但内存策略不能把所有问题都消除。20,000 个连接时，Go 虽然不再 OOM，内存峰值仍接近 499 MiB，P99 达到约 2.49 秒。<p>因此要区分三个状态：<ol><li>进程还活着；<li>没有发生传输错误；<li>满足延迟目标。</ol><p>20,000 连接的 Go 对照只满足前两个，不能称为一次成功的性能运行。<p>这组对照也不能证明所有慢请求都由 GC 引起。本轮没有记录 GC trace、堆剖析或调度剖析，无法精确拆分 GC、HTTP 库、连接缓冲区和调度的贡献。它只能证明：在这个资源限制和连接模型下，Go 的表现对运行时内存策略敏感。<h2 id=jiu-zen-yang-ba-jie-guo-yong-yu-gong-cheng-xuan-ze><a aria-label="Anchor link for: jiu-zen-yang-ba-jie-guo-yong-yu-gong-cheng-xuan-ze" class=zola-anchor href=#jiu-zen-yang-ba-jie-guo-yong-yu-gong-cheng-xuan-ze>九、怎样把结果用于工程选择</a></h2><p>如果实际服务接近本次的轻量 HTTP 和小 JSON 负载，Rust 版本在这份实现中给出了更高吞吐、更低 P99 和更低 cgroup 内存峰值。它值得作为进一步验证的起点，但不能替代真实路由、中间件和业务数据的测试。<p>如果服务主要做计算，语言差距可能明显收窄。本次固定哈希和 mixed 场景的两端吞吐都约 250 RPS；用固定文本场景的 78.2% 提升去估算完整业务收益，会把瓶颈位置忽略掉。<p>如果选择 Go，受限内存部署不能只看默认运行时配置。<code>GOMEMLIMIT</code> 可以改变 OOM 的表现，但它是软限制，设置得更紧也可能增加 GC 工作；合适的值必须结合正文大小、连接模型、存活对象和延迟目标实测。<p>如果选择 Rust，也不能把本次 20,000 连接有效运行理解成通用容量。测试只有 30 秒，没有数据库、TLS、反向代理和真实网络链路，也没有覆盖长时间空闲连接、突发流量和多核扩展。<h2 id=shi-zhe-ci-ce-shi-mei-you-hui-da-shen-me><a aria-label="Anchor link for: shi-zhe-ci-ce-shi-mei-you-hui-da-shen-me" class=zola-anchor href=#shi-zhe-ci-ce-shi-mei-you-hui-da-shen-me>十、这次测试没有回答什么</a></h2><p>本次数据的边界同样是结论的一部分。<p><strong>宿主机没有完全隔离。</strong> WSL2 来宾内做了 CPU 绑定，但 Windows、Hyper-V 调度和后台任务仍可能影响结果。<p><strong>压测是闭环模型。</strong> wrk 在响应完成后继续发起请求。服务变慢时，发送节奏也会受到影响；它不能替代固定到达率的过载测试。<p><strong>延迟只覆盖完成响应。</strong> 连接建立本身不计入单次延迟，但正式窗口包含初始建连；结束时仍在途的请求单独记录，没有被伪造为完整延迟样本。<p><strong>资源指标不是细粒度剖析。</strong> cgroup 内存峰值包含启动和预热，CPU 采样也覆盖启动与收尾，不能直接解释某个函数分配了多少内存或消耗了多少 CPU。<p><strong>场景和重复数有限。</strong> 每组五次、每次 30 秒，能够暴露本轮波动，但不能提供跨硬件、跨时间的普遍置信区间。CPU 场景是固定算法，JSON 是小对象，测试也没有覆盖多核扩展。<p>下一轮如果要继续，应优先补充固定到达率、数小时稳定性、真实业务请求、多核扩展，以及连接内存、GC 和调度的剖析。<h2 id=shi-yi-zui-zhong-jie-lun><a aria-label="Anchor link for: shi-yi-zui-zhong-jie-lun" class=zola-anchor href=#shi-yi-zui-zhong-jie-lun>十一、最终结论</a></h2><p>这次测试没有测出一个脱离场景的“最快语言”，而是测出了几种不同的工程结果：<table><thead><tr><th>对比项<th>结果<tbody><tr><td>固定文本，5,000 连接<td>Rust 吞吐高 78.2%，P99 约低 42.3%<tr><td>JSON 序列化，5,000 连接<td>Rust 吞吐高 85.8%，P99 约低 48.7%<tr><td>JSON 解析，5,000 连接<td>Rust 吞吐高 39.5%，P99 约低 53.0%<tr><td>固定文本内存峰值<td>Rust 为 83.7 MiB，Go 为 180.2 MiB<tr><td>固定 CPU 计算，64 连接<td>两端约 250 RPS，差距约 1%<tr><td>Go 默认配置，15k / 20k 连接<td>两档都 OOM<tr><td>Go <code>GOMEMLIMIT=384MiB</code>，15k 连接<td>五次有效，无 OOM<tr><td>Go <code>GOMEMLIMIT=384MiB</code>，20k 连接<td>无 OOM，但 P99 超过 2 秒</table><p>更稳妥的判断是：<strong>本次实现中，Rust 在 HTTP、JSON 和高连接数内存占用上表现更好；当 CPU 计算成为主要瓶颈时，两端差距大幅缩小；Go 的高连接数结果则明显受到 GC 内存策略影响。</strong><p>这比“Rust 一定比 Go 快”更窄，但也更接近性能测试真正能告诉我们的事情：先把工作量、资源预算、统计口径和失败样本对齐，再讨论语言选择。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/go/>Go</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xing-neng/>性能</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ji-zhun-ce-shi/>基准测试</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/http/>HTTP</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261012-rpi-runtime/><span class=mr-1.5>‹</span><span>如果你想拥有自己的 Agent，为什么值得从 rpi 开始</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/><span>OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

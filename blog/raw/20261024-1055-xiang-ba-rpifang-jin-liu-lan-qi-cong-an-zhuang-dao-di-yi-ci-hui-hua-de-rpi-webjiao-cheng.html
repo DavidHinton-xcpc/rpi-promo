@@ -1,0 +1,560 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区" property=og:title><meta content="用真实工作区截图和原理图理解 rpi-web，再从 native extension 开始完成安装、模型配置、第一次会话、远程访问和重启恢复。" name=description><meta content="用真实工作区截图和原理图理解 rpi-web，再从 native extension 开始完成安装、模型配置、第一次会话、远程访问和重启恢复。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/ rel=canonical><meta content=article property=og:type><meta content=2026-10-24T10:55:00+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=coding-agent property=article:tag><meta content=教程 property=article:tag><meta content=自托管 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区" name=twitter:title><meta content="用真实工作区截图和原理图理解 rpi-web，再从 native extension 开始完成安装、模型配置、第一次会话、远程访问和重启恢复。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区",
+  "description": "用真实工作区截图和原理图理解 rpi-web，再从 native extension 开始完成安装、模型配置、第一次会话、远程访问和重启恢复。",
+  "url": "https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-24T10:55:00+08:00",
+  "dateModified": "2026-10-24T10:55:00+08:00",
+  "keywords": "rpi, coding-agent, 教程, 自托管",
+  "wordCount": 6401,
+  "timeRequired": "PT15M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区", "item": "https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-24T10:55:00+08:00>2026年10月24日</time><span class=middot></span><time datetime=PT0H15M0S>15 分钟</time><span class=middot></span><span>6,401 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/coding-agent/>#coding-agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jiao-cheng/>#教程</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/zi-tuo-guan/>#自托管</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke>先理解三个原则：为什么它不只是一个网页壳</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti>1. 浏览器是观察和操作入口，不是 Agent 本体</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng>2. 一次打开的会话，对应一个原生 rpi 子进程</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun>3. 可恢复性来自服务端的分层保存</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-xuan-dui-an-zhuang-fang-shi>先选对安装方式</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-duan-lu-jing-an-zhuang-kuo-zhan-bing-qi-dong>最短路径：安装扩展并启动</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#1-an-zhuang-rpi-web>1. 安装 rpi-web</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-zai-xiang-mu-mu-lu-sheng-cheng-pei-zhi>2. 在项目目录生成配置</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-qi-dong-web-fu-wu>3. 启动 Web 服务</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#di-yi-ci-hui-hua-cong-xiang-mu-dao-ke-zhi-xing-ren-wu>第一次会话：从项目到可执行任务</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xuan-ze-xiang-mu-bing-xin-jian-hui-hua>选择项目并新建会话</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xuan-ze-mo-xing-si-kao-ji-bie-he-gong-ju>选择模型、思考级别和工具</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhong-tu-ting-zhi-he-hui-fu>中途停止和恢复</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#ba-qi-dong-pei-zhi-liu-xia-lai>把启动配置留下来</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#guan-li-duo-ge-xiang-mu>管理多个项目</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#mo-xing-ping-ju-he-wang-ye-mi-ma-bu-shi-yi-hui-shi>模型凭据和网页密码不是一回事</a><li class=ps-0.5><a class="no-underline hover:underline" href=#gei-rpi-jia-shang-sou-suo-he-wang-ye-zhua-qu>给 rpi 加上搜索和网页抓取</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xu-yao-yuan-cheng-fang-wen-shi-xian-bu-shang-san-ceng-bao-hu>需要远程访问时，先补上三层保护</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhong-qi-sheng-ji-he-li-shi-hui-fu>重启、升级和历史恢复</a><li class=ps-0.5><a class="no-underline hover:underline" href=#shen-me-shi-hou-yong-standalone-executable>什么时候用 standalone executable</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jian-shi-bai-xian-kan-na-yi-ceng>常见失败，先看哪一层</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ni-ke-yi-cong-na-tiao-lu-jing-kai-shi>你可以从哪条路径开始</a></ul></details></nav><section><p>你可能已经有一个能工作的 rpi 项目：代码在自己的电脑上，模型凭据也不想交给第三方平台，但每次启动 Agent 都要守着终端。<strong>rpi-web 解决的不是“再造一个聊天框”，而是把这个本地工作区搬到浏览器里。</strong><p>浏览器负责看见会话、文件、工具卡片和 Git diff；真正读写项目、调用模型、保存 transcript 的进程，仍然运行在你的电脑或服务器上。这个边界很重要：它既是 rpi-web 的吸引力，也是你部署远程访问时必须理解的安全边界。<p>下面这张图先把整条链路摆出来。看懂它，再执行安装命令，你就不会把“浏览器密码”“模型 API key”“项目目录”和“会话历史”混成一件事。<figure><div style=-webkit-overflow-scrolling:touch;max-width:100%;overflow-x:auto><a href=/images/rpi-web-browser-guide-20261024/rpi-web-principle.html> <img alt="rpi-web 工作原理：浏览器连接 Web 服务，Web 服务为会话启动原生 rpi RPC 子进程，子进程访问项目目录和模型 Provider，会话索引与 transcript 单独保存" src=/images/rpi-web-browser-guide-20261024/rpi-web-principle.png style=width:100%;min-width:720px;max-width:none;height:auto;display:block> </a></div><figcaption>图 1：rpi-web 的关键边界。桌面端直接阅读，手机端可横向拖动查看细节，也可以点击图片打开支持缩放和拖动的交互版；图中关系依据 rpi-web 项目 README 和源码整理，不代表性能测试。</figcaption></figure><h2 id=xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke><a aria-label="Anchor link for: xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke" class=zola-anchor href=#xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke>先理解三个原则：为什么它不只是一个网页壳</a></h2><h3 id=1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti><a aria-label="Anchor link for: 1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti" class=zola-anchor href=#1-liu-lan-qi-shi-guan-cha-he-cao-zuo-ru-kou-bu-shi-agent-ben-ti>1. 浏览器是观察和操作入口，不是 Agent 本体</a></h3><p>rpi-web 的前端会显示流式对话、工具调用、文件预览和 Git 变更，但项目 README 描述的运行链是 <code>browser → Web server → rpi --mode rpc</code>。浏览器断开时，服务端的会话和项目文件并不会因此变成浏览器本地数据。<h3 id=2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng><a aria-label="Anchor link for: 2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng" class=zola-anchor href=#2-yi-ci-da-kai-de-hui-hua-dui-ying-yi-ge-yuan-sheng-rpi-zi-jin-cheng>2. 一次打开的会话，对应一个原生 rpi 子进程</a></h3><p>Web 服务负责把浏览器请求接到会话运行时。每个打开的会话都有独立的 native host，因此“新建会话”不是换一个网页标签，而是建立一条独立的 Agent 上下文。工具真正执行在哪里？在运行 Web 服务的那台机器上。<h3 id=3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun><a aria-label="Anchor link for: 3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun" class=zola-anchor href=#3-ke-hui-fu-xing-lai-zi-fu-wu-duan-de-fen-ceng-bao-cun>3. 可恢复性来自服务端的分层保存</a></h3><p>项目源文件、会话 transcript、registry 索引和 <code>projects.json</code> 不是同一个文件。registry 负责会话的标题、置顶和归档等组织信息；native host 保存真正的 transcript；源码仍在项目目录。重启后要恢复历史，不能只备份一个索引文件。<p>因此，rpi-web 最适合三类人：想在浏览器里操作本地 Agent 的个人开发者；把项目放在家用服务器或开发机上的用户；需要查看文件和 Git 变更、又不想把执行权交给 SaaS 的团队。它不是多租户在线 IDE，也不是完整的浏览器自动化工具。<p>这篇文章按项目当前的 <code>rpi-web 0.1.7</code> 资料来写，主线是从安装到完成第一次会话。先不讨论性能，也不把 <code>rpi-web</code> 写成一个完整的 Web IDE：它目前最重要的价值，是让你用浏览器操作 rpi 的项目、会话、工具和 Git 变更。</p><span id=continue-reading></span><h2 id=xian-xuan-dui-an-zhuang-fang-shi><a aria-label="Anchor link for: xian-xuan-dui-an-zhuang-fang-shi" class=zola-anchor href=#xian-xuan-dui-an-zhuang-fang-shi>先选对安装方式</a></h2><p>rpi-web 有两个入口：<ul><li><strong>native extension</strong>：把 Web 服务安装到 <code>rpi</code>，用 <code>rpi --webserver</code> 启动。适合已经在使用 rpi 的人，也是本文的主路径。<li><strong>standalone executable</strong>：单独运行 <code>rpi-web</code>，再指定 <code>rpi</code> 可执行文件。适合容器、服务器或不想把 Web 服务入口放进宿主 CLI 的场景。</ul><p>两种入口共享同一套 Web 工作区。区别在于谁负责启动 Web 服务。无论选哪一种，项目文件、模型凭据和会话记录都在运行服务的那台机器上。<p>项目的 <code>rpi-web</code> README 目前以 <code>rpi 0.7.0</code> 作为配套 native host 示例。安装前先查看本机版本：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-version</span></span></code></pre><p>不要把文章中的版本号当成你的本地状态。扩展和宿主需要处在项目支持的版本范围内；遇到加载失败时，先看 <code>rpi --version</code> 和 <code>rpi-web --version</code>，再按对应发布说明升级。<h2 id=zui-duan-lu-jing-an-zhuang-kuo-zhan-bing-qi-dong><a aria-label="Anchor link for: zui-duan-lu-jing-an-zhuang-kuo-zhan-bing-qi-dong" class=zola-anchor href=#zui-duan-lu-jing-an-zhuang-kuo-zhan-bing-qi-dong>最短路径：安装扩展并启动</a></h2><h3 id=1-an-zhuang-rpi-web><a aria-label="Anchor link for: 1-an-zhuang-rpi-web" class=zola-anchor href=#1-an-zhuang-rpi-web>1. 安装 rpi-web</a></h3><p>使用预编译扩展时，直接执行：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-web</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-github</span><span class="z-l-12 z-d-5"> pi-rust/rpi-package</span></span></code></pre><p>这个命令由 rpi 负责安装扩展，不需要你手动把动态库复制到扩展目录。安装完成后，建议重新打开一个终端，让 PATH 和扩展目录状态保持一致。<p>如果你正在修改 <code>rpi-package</code> 源码，也可以从本地 checkout 安装：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-web</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-path</span><span class="z-l-12 z-d-5"> packages/rpi-web</span></span></code></pre><p>本地安装适合开发和验证，不是普通用户获取稳定发布包的首选路径。<h3 id=2-zai-xiang-mu-mu-lu-sheng-cheng-pei-zhi><a aria-label="Anchor link for: 2-zai-xiang-mu-mu-lu-sheng-cheng-pei-zhi" class=zola-anchor href=#2-zai-xiang-mu-mu-lu-sheng-cheng-pei-zhi>2. 在项目目录生成配置</a></h3><p>进入你准备交给 Agent 使用的项目目录：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-2">cd</span><span class="z-l-12 z-d-5"> /path/to/your-project</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver=init</span></span></code></pre><p><code>init</code> 会创建 <code>.rpi/web.json</code>，而且不会覆盖已有配置。默认配置大致是：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">project</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">..</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">rpiBin</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">port</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 3030</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里的 <code>project: ".."</code> 是因为配置文件通常位于项目的 <code>.rpi/</code> 目录中，<code>..</code> 指向项目根目录。Windows 下建议在 JSON 路径中使用正斜杠，例如 <code>D:/Projects/my-project</code>，避免反斜杠转义问题。<h3 id=3-qi-dong-web-fu-wu><a aria-label="Anchor link for: 3-qi-dong-web-fu-wu" class=zola-anchor href=#3-qi-dong-web-fu-wu>3. 启动 Web 服务</a></h3><p>仍然在这个项目目录中执行：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver</span></span></code></pre><p>成功绑定后，终端会显示类似下面的状态：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Status      Running</span></span>
+<span class=giallo-l><span>Listen IP   127.0.0.1</span></span>
+<span class=giallo-l><span>Port        3030</span></span>
+<span class=giallo-l><span>Open        http://127.0.0.1:3030</span></span>
+<span class=giallo-l><span>Project     /path/to/your-project</span></span>
+<span class=giallo-l><span>Password    Not configured</span></span></code></pre><p>打开 <code>http://127.0.0.1:3030/</code>，然后保持这个终端进程运行。按 Ctrl+C 会停止 Web 服务；已经保存的会话不会因此自动消失。<p><code>rpi-web 0.1.7</code> 把 <code>--webserver</code> 作为首选入口，<code>--web</code> 仍是兼容别名。如果你看到旧教程使用 <code>rpi --web</code>，不必同时传两个参数，统一使用：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver</span></span></code></pre><p>只想临时换一个端口，不必修改 JSON：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-port</span><span class="z-l-7 z-d-2"> 3031</span></span></code></pre><p>命令行参数会覆盖配置文件。若使用 <code>--port 0</code>，系统会分配一个空闲端口，终端状态页会显示实际端口。<h2 id=di-yi-ci-hui-hua-cong-xiang-mu-dao-ke-zhi-xing-ren-wu><a aria-label="Anchor link for: di-yi-ci-hui-hua-cong-xiang-mu-dao-ke-zhi-xing-ren-wu" class=zola-anchor href=#di-yi-ci-hui-hua-cong-xiang-mu-dao-ke-zhi-xing-ren-wu>第一次会话：从项目到可执行任务</a></h2><p>页面打开后，不要先急着研究所有设置。先看一眼实际工作区，再按下面的顺序走一遍，确认“浏览器 → rpi → 项目工具”这条路径是通的。<figure><img alt="rpi-web 工作区界面：左侧项目和会话栏，中间新会话提示，右侧模型状态、文件树和 Git 变更面板" src=/images/rpi-web-browser-guide-20261024/workspace.png><figcaption>图 3：打开工作区后的核心布局。左侧管理项目和会话，中间是对话入口，右侧用于查看上下文、文件和变更；这是本地预览截图，项目名和状态不代表你的环境。</figcaption></figure><h3 id=xuan-ze-xiang-mu-bing-xin-jian-hui-hua><a aria-label="Anchor link for: xuan-ze-xiang-mu-bing-xin-jian-hui-hua" class=zola-anchor href=#xuan-ze-xiang-mu-bing-xin-jian-hui-hua>选择项目并新建会话</a></h3><p>在左侧项目栏选择项目，点击 <strong>New session</strong>。每个会话对应一个独立的原生 rpi 子进程，因此不同会话的上下文不会混在同一条对话里。<p>第一次可以输入一个只读任务，例如：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>先阅读项目根目录的 README，告诉我项目的入口、构建命令，以及你还缺哪些信息。暂时不要修改文件。</span></span></code></pre><p>这个提示的作用不是测试模型有多聪明，而是确认三件事：项目路径正确、模型凭据可用、工具调用能返回浏览器。<h3 id=xuan-ze-mo-xing-si-kao-ji-bie-he-gong-ju><a aria-label="Anchor link for: xuan-ze-mo-xing-si-kao-ji-bie-he-gong-ju" class=zola-anchor href=#xuan-ze-mo-xing-si-kao-ji-bie-he-gong-ju>选择模型、思考级别和工具</a></h3><p>点击模型名称或打开 <strong>Runtime settings</strong>，可以选择：<ul><li>当前模型；<li>thinking level；<li>当前会话启用的工具。</ul><p>模型设置决定请求发给谁，工具设置决定 Agent 能否读取文件、执行命令或写入项目。工具卡片会显示调用过程和结果；需要用户选择或确认的交互，会在浏览器中打开相应对话框。<figure><img alt="rpi-web 运行时设置面板：模型、上下文、思考深度和启用的 read、bash、edit、write、webfetch、websearch 等工具" src=/images/rpi-web-browser-guide-20261024/runtime-settings.png><figcaption>图 2：运行时设置把“用哪个模型”和“允许哪些工具”放在同一个会话入口里。截图来自本地工作区预览；其中的项目名、模型名和上下文数字只是界面示例，不代表本文推荐或真实调用结果。</figcaption></figure><p>完成只读检查后，再给一个边界清楚的任务，例如：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>请提出 README 首页的三个改进建议，只修改 README.md 的标题和开头两段。修改前先说明计划，完成后列出 diff。</span></span></code></pre><p>文件面板可以查看项目文件，Git 面板可以查看变更和 diff。它们主要用于检查结果；真正的文件修改仍然由 Agent 通过工具完成。<h3 id=zhong-tu-ting-zhi-he-hui-fu><a aria-label="Anchor link for: zhong-tu-ting-zhi-he-hui-fu" class=zola-anchor href=#zhong-tu-ting-zhi-he-hui-fu>中途停止和恢复</a></h3><p>运行中的任务可以点击停止按钮。普通消息在任务运行时会进入 follow-up queue，可以在队列面板中查看或取消。<p>如果任务在进程退出前被中断，重新打开会话后可以使用 <code>/continue</code>，或者点击界面中的恢复操作。上下文过长时使用：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>/compact</span></span></code></pre><p>也可以附加希望保留的重点：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>/compact 保留当前修改、失败原因和下一步验证命令</span></span></code></pre><p>这些命令不是浏览器自己模拟的快捷操作，而是调用同一个会话运行时提供的命令。这样刷新页面或重启服务后，历史仍然以 native session 为准，而不是只依赖浏览器内存。<h2 id=ba-qi-dong-pei-zhi-liu-xia-lai><a aria-label="Anchor link for: ba-qi-dong-pei-zhi-liu-xia-lai" class=zola-anchor href=#ba-qi-dong-pei-zhi-liu-xia-lai>把启动配置留下来</a></h2><p><code>.rpi/web.json</code> 适合保存项目路径、端口和服务入口。一个更完整的例子是：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">project</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">D:/Projects/my-project</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">projects</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    "</span><span class="z-l-12 z-d-5">D:/Projects/another-project</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  ]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">projectsRoot</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">D:/Projects/web-projects</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">rpiBin</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">C:/Tools/rpi/rpi.exe</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">bind</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">127.0.0.1</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">port</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 3030</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">registry</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">D:/Data/rpi-web/registry.json</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">sessionDir</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">D:/Data/rpi-web/sessions</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>配置文件中的相对路径，是相对于<strong>配置文件所在目录</strong>解析的，不是相对于当前 shell 目录。配置加载顺序是：<ol><li>内置默认值；<li><code>~/.rpi/agent/web.json</code>，或 <code>RPI_CODING_AGENT_DIR</code> 指定目录下的 <code>web.json</code>；<li>启动项目的 <code>.rpi/web.json</code>；<li>命令行参数。</ol><p>后面的配置会覆盖前面的配置。使用 standalone <code>rpi-web</code> 时，一次性的 <code>--port</code>、<code>--bind</code>、<code>--project</code> 等参数优先级最高；native extension 明确转发 <code>--port</code> 和 <code>--bind</code>，项目列表则建议写进 <code>.rpi/web.json</code>。<h3 id=guan-li-duo-ge-xiang-mu><a aria-label="Anchor link for: guan-li-duo-ge-xiang-mu" class=zola-anchor href=#guan-li-duo-ge-xiang-mu>管理多个项目</a></h3><p>浏览器里的 <strong>Add project</strong> 主要管理 <code>projectsRoot</code> 下面的目录。也就是说，服务端允许你通过网页创建或添加的目录，必须位于这个受管理的根目录中。<p>如果要挂载一个已经存在、但不在 <code>projectsRoot</code> 下的目录，使用 standalone 的 <code>rpi-web</code> 启动参数显式添加：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi-web</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-project</span><span class="z-l-12 z-d-5"> /work/project-a</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-add-project</span><span class="z-l-12 z-d-5"> /work/project-b</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-add-project</span><span class="z-l-12 z-d-5"> /work/project-c</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-projects-root</span><span class="z-l-12 z-d-5"> /work/new-projects</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-rpi-bin</span><span class="z-l-12 z-d-5"> /path/to/rpi</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-port</span><span class="z-l-7 z-d-2"> 3030</span></span></code></pre><p>native extension 则把固定项目写进 <code>.rpi/web.json</code> 的 <code>projects</code> 数组，再用 <code>rpi --webserver</code> 启动。在 Windows PowerShell 中，把路径改成实际的 Windows 路径即可。这里有一个容易忽略的边界：如果 rpi-web 跑在远程服务器上，<code>/work/project-b</code> 指的是服务器目录，不是你打开浏览器那台电脑的目录。<h2 id=mo-xing-ping-ju-he-wang-ye-mi-ma-bu-shi-yi-hui-shi><a aria-label="Anchor link for: mo-xing-ping-ju-he-wang-ye-mi-ma-bu-shi-yi-hui-shi" class=zola-anchor href=#mo-xing-ping-ju-he-wang-ye-mi-ma-bu-shi-yi-hui-shi>模型凭据和网页密码不是一回事</a></h2><p>网页访问密码只负责保护 rpi-web 页面；模型 API key 负责让 rpi 调用 provider。两者要分开配置。<p>最简单的开发环境可以使用环境变量：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-2 z-d-8">export</span><span class=z-l-3> ANTHROPIC_API_KEY</span><span class=z-d-8>=</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">your-api-key</span><span class="z-l-12 z-d-5">'</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">#</span><span class="z-l-5 z-d-4"> 或者：</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">export</span><span class=z-l-3> OPENAI_API_KEY</span><span class=z-d-8>=</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">your-api-key</span><span class="z-l-12 z-d-5">'</span></span></code></pre><p>Windows PowerShell 写法是：<pre class="giallo z-l-code z-d-code"><code data-lang=powershell><span class=giallo-l><span class=z-l-3>$</span><span class="z-l-3 z-d-2">env:</span><span class=z-l-3>ANTHROPIC_API_KEY</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> '</span><span class="z-l-12 z-d-5">your-api-key</span><span class="z-l-12 z-d-5">'</span></span></code></pre><p>然后用本地检查确认 rpi 是否看到了 provider：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> auth</span><span class="z-l-12 z-d-5"> check</span></span></code></pre><p><code>auth check</code> 用于检查本地配置，不会因为这条命令主动发起模型请求。API key 也可以放在 rpi 的认证文件中，或在 <code>~/.rpi/agent/models.json</code> 中声明自定义 provider。例如，一个 OpenAI-compatible 网关可以写成：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">providers</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">gateway</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">api</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">anthropic-messages</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">baseUrl</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">https://gateway.example.com</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">apiKey</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">sk-gateway-secret</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">models</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>        {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">custom-claude</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Custom Claude</span><span class="z-l-12 z-d-5">"</span><span> }</span></span>
+<span class=giallo-l><span>      ]</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>然后用完整的 provider/model 选择它：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-model</span><span class="z-l-12 z-d-5"> gateway/custom-claude</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>示例中的 key 只能替换成你自己的值，不能把真实密钥提交到 Git 仓库。服务进程由谁启动，就要保证谁能读到对应的环境变量、认证文件和 <code>models.json</code>。你在交互式终端里配置过凭据，不代表另一个系统服务用户也能看到它。<h2 id=gei-rpi-jia-shang-sou-suo-he-wang-ye-zhua-qu><a aria-label="Anchor link for: gei-rpi-jia-shang-sou-suo-he-wang-ye-zhua-qu" class=zola-anchor href=#gei-rpi-jia-shang-sou-suo-he-wang-ye-zhua-qu>给 rpi 加上搜索和网页抓取</a></h2><p>rpi-web 本身是工作区界面，不等于一个可以点击网页、登录网站的浏览器。如果希望 Agent 查找公开资料，可以另外安装两个扩展：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-websearch</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-webfetch</span></span></code></pre><p>它们的分工不同：<ul><li><code>rpi-websearch</code> 返回标题、URL 和摘要；<li><code>rpi-webfetch</code> 读取公开 HTTP(S) 页面的可读文本。</ul><p>这两个扩展都不提供网页 JavaScript 执行、点击流程或登录能力。安装后要重启 rpi，让宿主重新加载扩展。对于需要登录、上传文件或操作复杂前端的场景，不能把它们当成完整浏览器自动化。<h2 id=xu-yao-yuan-cheng-fang-wen-shi-xian-bu-shang-san-ceng-bao-hu><a aria-label="Anchor link for: xu-yao-yuan-cheng-fang-wen-shi-xian-bu-shang-san-ceng-bao-hu" class=zola-anchor href=#xu-yao-yuan-cheng-fang-wen-shi-xian-bu-shang-san-ceng-bao-hu>需要远程访问时，先补上三层保护</a></h2><p>默认情况下，rpi-web 只监听 <code>127.0.0.1</code>，这适合本机使用。要从局域网或反向代理访问，需要同时考虑监听地址、Host 校验和登录密码。<p>Linux/macOS 示例：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-2 z-d-8">export</span><span class=z-l-3> RPI_WEB_PASSWORD</span><span class=z-d-8>=</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">replace-with-a-long-password</span><span class="z-l-12 z-d-5">'</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">export</span><span class=z-l-3> RPI_WEB_ALLOWED_HOSTS</span><span class=z-d-8>=</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">192.168.1.10:3030,127.0.0.1:3030,localhost:3030</span><span class="z-l-12 z-d-5">'</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi-web</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-project</span><span class="z-l-12 z-d-5"> /work/my-project</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-rpi-bin</span><span class="z-l-12 z-d-5"> /path/to/rpi</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-assets</span><span class="z-l-12 z-d-5"> /path/to/web/assets</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-bind</span><span class="z-l-7 z-d-2"> 0.0.0.0</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-port</span><span class="z-l-7 z-d-2"> 3030</span></span></code></pre><p>如果使用 native extension，对应的启动命令是：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-bind</span><span class="z-l-7 z-d-2"> 0.0.0.0</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-port</span><span class="z-l-7 z-d-2"> 3030</span></span></code></pre><p><code>RPI_WEB_ALLOWED_HOSTS</code> 是逗号分隔的 Host 值，需要写主机名或 IP 和实际端口，不要带 <code>http://</code>、路径或通配符。远程入口还应使用 HTTPS 和访问密码。若放在反向代理后面，要保留浏览器的 Host，设置 <code>X-Forwarded-Proto: https</code>，并关闭 SSE 响应缓冲，否则流式回复可能无法及时到达浏览器。<p>这里还有一个使用边界：当前访问密码是共享密码，访问者看到的是同一个服务的项目和会话。它适合个人机器、可信内网或明确隔离的服务用户，不适合直接把一个共享工作区暴露给不受信任的多人。<h2 id=zhong-qi-sheng-ji-he-li-shi-hui-fu><a aria-label="Anchor link for: zhong-qi-sheng-ji-he-li-shi-hui-fu" class=zola-anchor href=#zhong-qi-sheng-ji-he-li-shi-hui-fu>重启、升级和历史恢复</a></h2><p>rpi-web 会把几类状态分开保存：<ul><li>registry 记录会话 ID、标题、置顶和归档等组织信息；<li><code>projects.json</code> 记录通过浏览器添加的项目；<li>native host 保存真正的会话 transcript；<li>项目源文件仍在项目目录中。</ul><p>默认 registry 是 <code>~/.rpi-web/sessions.json</code>，可以用 <code>--registry</code> 改位置；需要迁移或容器化时，也要保留 <code>--session-dir</code> 指向的会话目录。只复制 registry 文件，不能恢复完整对话。<p>服务重启后，保存过的会话可能先显示为 <code>offline</code>。选中它可以重新打开；如果看不到历史，按下面的顺序检查：<ol><li>服务用户是否变了；<li><code>project</code> 路径是否仍然存在；<li>registry 和 <code>sessionDir</code> 是否仍指向原位置；<li>模型配置和扩展目录是否被新环境继承。</ol><p>升级前让运行中的任务结束，停止 Web 服务，备份项目、registry、session directory 以及服务用户的 rpi 配置。替换与 host 匹配的 Web 可执行文件或扩展后，再启动并检查版本。<h2 id=shen-me-shi-hou-yong-standalone-executable><a aria-label="Anchor link for: shen-me-shi-hou-yong-standalone-executable" class=zola-anchor href=#shen-me-shi-hou-yong-standalone-executable>什么时候用 standalone executable</a></h2><p>如果你要在服务器或容器中独立运行 Web 服务，可以下载 host 和 Web 的预编译包。Web release 还需要完整的 <code>assets/</code> 目录；一个典型目录如下：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>C:/Tools/rpi-web/</span></span>
+<span class=giallo-l><span>├── rpi-web.exe</span></span>
+<span class=giallo-l><span>├── rpi.exe</span></span>
+<span class=giallo-l><span>└── assets/</span></span>
+<span class=giallo-l><span>    ├── index.html</span></span>
+<span class=giallo-l><span>    ├── favicon.svg</span></span>
+<span class=giallo-l><span>    └── assets/</span></span></code></pre><p>Linux/macOS 的文件名没有 <code>.exe</code>。然后显式指定项目、host 和前端资源：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">./rpi-web</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-project</span><span class="z-l-12 z-d-5"> /path/to/my-project</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-rpi-bin</span><span class="z-l-12 z-d-5"> /path/to/rpi</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-assets</span><span class="z-l-12 z-d-5"> "</span><span class=z-l-3>$</span><span class=z-l-3>PWD</span><span class="z-l-12 z-d-5">/assets</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-port</span><span class="z-l-7 z-d-2"> 3030</span></span></code></pre><p>预编译包不需要 Rust 或 Node.js；如果要使用 Git 面板，服务进程的 PATH 中还要能找到 Git。源码构建时，前端会被嵌入 native extension 和 standalone 程序；部署时仍可以用 <code>--assets</code> 指向一份外部前端资源。<p>下载入口：<ul><li>rpi host releases：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/releases/tag/v0.7.0 target=_blank>https://github.com/bigfish1913/pi-rust/releases/tag/v0.7.0</a><li>rpi-web releases：<a href="https://github.com/pi-rust/rpi-package/releases?q=rpi-web-v" rel="noopener noreferrer external" target=_blank>https://github.com/pi-rust/rpi-package/releases?q=rpi-web-v</a><li>rpi-package：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package target=_blank>https://github.com/pi-rust/rpi-package</a></ul><p>项目 README 当前以 host 0.7.0 作为示例配对。你实际下载后仍应执行 <code>rpi --version</code> 和 <code>rpi-web --version</code>，不要把旧 standalone 包和新的 native extension 说明混在一起。<h2 id=chang-jian-shi-bai-xian-kan-na-yi-ceng><a aria-label="Anchor link for: chang-jian-shi-bai-xian-kan-na-yi-ceng" class=zola-anchor href=#chang-jian-shi-bai-xian-kan-na-yi-ceng>常见失败，先看哪一层</a></h2><table><thead><tr><th>现象<th>先检查<tbody><tr><td><code>rpi --webserver</code> 进入终端聊天，没有出现 Web 状态页<td>是否安装了 <code>rpi-web</code> 扩展；<code>rpi-web 0.1.7</code> 使用 <code>--webserver</code>，旧扩展可能只认识 <code>--web</code><tr><td>能启动但页面空白或 JS/CSS 404<td>standalone 的 <code>--assets</code> 是否指向包含 <code>index.html</code> 和内层 <code>assets/</code> 的完整目录；更新时不要只替换一个 JS 文件<tr><td>页面能打开，模型调用失败<td>运行 <code>rpi auth check</code>；确认服务进程能读到 provider、API key、<code>models.json</code> 和正确的模型 ID<tr><td>局域网访问被拒绝<td>检查 <code>--bind</code>、端口、防火墙，以及 <code>RPI_WEB_ALLOWED_HOSTS</code> 是否写了实际 Host 和端口<tr><td>浏览器无法添加已有目录<td>目录是否位于 <code>projectsRoot</code>；不在根目录内的既有项目用 <code>--add-project</code><tr><td>重启后找不到历史<td>检查 registry、<code>sessionDir</code>、项目路径和服务用户是否改变；只保留 registry 不够<tr><td>想让 Agent 搜索网页却没有 <code>websearch</code><td>单独安装 <code>rpi-websearch</code>，安装后重启 rpi；它不是 rpi-web 内置能力</table><h2 id=ni-ke-yi-cong-na-tiao-lu-jing-kai-shi><a aria-label="Anchor link for: ni-ke-yi-cong-na-tiao-lu-jing-kai-shi" class=zola-anchor href=#ni-ke-yi-cong-na-tiao-lu-jing-kai-shi>你可以从哪条路径开始</a></h2><p>如果你只是想在自己的电脑上用浏览器操作 rpi，安装 native extension，然后执行：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver=init</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-webserver</span></span></code></pre><p>如果你要把工作区放到一台服务器上，使用 standalone 或 native extension 都可以，但要把项目目录、凭据、会话目录和访问保护一起规划好，不要只把端口暴露出去。<p>如果你想把 rpi 接入其他界面或服务，再去看 <code>rpi-http</code>、ACP 和其他扩展。rpi-web 解决的是“浏览器中的项目工作区”这个问题：它让终端 Agent 多了一个可恢复、可查看文件和 Git 变更的入口，同时把实际执行权留在你控制的那台机器上。<p>本文依据项目资料整理：<ul><li>rpi-web 使用指南：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-web/README.md target=_blank>https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-web/README.md</a><li>rpi CLI 使用说明：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/main/crates/rpi-cli/README.md target=_blank>https://github.com/bigfish1913/pi-rust/blob/main/crates/rpi-cli/README.md</a><li>rpi 用户指南：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/main/crates/rpi-cli/embedded-docs/user-guide.md target=_blank>https://github.com/bigfish1913/pi-rust/blob/main/crates/rpi-cli/embedded-docs/user-guide.md</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/coding-agent/>coding-agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jiao-cheng/>教程</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/zi-tuo-guan/>自托管</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/><span class=mr-1.5>‹</span><span>从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/><span>100 万个任务同时等待，Rust 比 Go 少用 86% 内存</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

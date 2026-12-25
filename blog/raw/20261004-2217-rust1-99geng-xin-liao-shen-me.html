@@ -1,0 +1,582 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Rust 1.99 更新了什么？一个新手视角的升级前后对比 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Rust 1.99 更新了什么？一个新手视角的升级前后对比" property=og:title><meta content="把 Rust 1.99 的几个变化放进真实代码里跑一遍，看升级前后同一个需求分别要写什么，哪些是省事，哪些其实没那么大差别。" name=description><meta content="把 Rust 1.99 的几个变化放进真实代码里跑一遍，看升级前后同一个需求分别要写什么，哪些是省事，哪些其实没那么大差别。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/ rel=canonical><meta content=article property=og:type><meta content=2026-10-04T22:17:00+08:00 property=article:published_time><meta content=Rust property=article:tag><meta content=学习笔记 property=article:tag><meta content=版本更新 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Rust 1.99 更新了什么？一个新手视角的升级前后对比" name=twitter:title><meta content="把 Rust 1.99 的几个变化放进真实代码里跑一遍，看升级前后同一个需求分别要写什么，哪些是省事，哪些其实没那么大差别。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Rust 1.99 更新了什么？一个新手视角的升级前后对比",
+  "description": "把 Rust 1.99 的几个变化放进真实代码里跑一遍，看升级前后同一个需求分别要写什么，哪些是省事，哪些其实没那么大差别。",
+  "url": "https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-04T22:17:00+08:00",
+  "dateModified": "2026-10-04T22:17:00+08:00",
+  "keywords": "Rust, 学习笔记, 版本更新",
+  "wordCount": 2848,
+  "timeRequired": "PT7M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Rust 1.99 更新了什么？一个新手视角的升级前后对比", "item": "https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Rust 1.99 更新了什么？一个新手视角的升级前后对比</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-04T22:17:00+08:00>2026年10月4日</time><span class=middot></span><time datetime=PT0H7M0S>7 分钟</time><span class=middot></span><span>2,848 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xue-xi-bi-ji/>#学习笔记</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ban-ben-geng-xin/>#版本更新</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#ban-ben-he-dui-bi-fang-shi>版本和对比方式</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-kan-zong-biao>先看总表</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-box-t-n-zhong-yu-neng-zhi-jie-bian-li>一、Box&lt;[T; N]> 终于能直接遍历</a><li class=ps-0.5><a class="no-underline hover:underline" href=#er-fei-fa-utf-8-sheng-diao-de-shi-yi-ci-kao-bei>二、非法 UTF-8：省掉的是一次拷贝</a><li class=ps-0.5><a class="no-underline hover:underline" href=#san-retain-back-ming-zi-rong-yi-kan-cuo>三、retain_back：名字容易看错</a><li class=ps-0.5><a class="no-underline hover:underline" href=#si-gai-wen-jian-shi-jian-bu-yong-zai-diao-xi-tong-ming-ling>四、改文件时间：不用再调系统命令</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wu-cargo-liang-ge-he-ri-chang-kai-fa-you-guan-de-gai-dong>五、Cargo：两个和日常开发有关的改动</a><li class=ps-0.5><a class="no-underline hover:underline" href=#liu-xie-ffi-huo-di-ceng-nei-cun-cao-zuo-cai-hui-yong-dao-de-liang-tiao>六、写 FFI 或底层内存操作才会用到的两条</a><li class=ps-0.5><a class="no-underline hover:underline" href=#qi-shou-jin-de-bu-fen-ji-ge-jiu-xie-fa-kai-shi-bao-jing>七、收紧的部分：几个旧写法开始报警</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-xie-bian-hua-shuo-ming-shen-me>这些变化说明什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zen-me-sheng-ji>怎么升级</a><li class=ps-0.5><a class="no-underline hover:underline" href=#can-kao-zi-liao>参考资料</a></ul></details></nav><section><p>照着教程写 Rust，最容易卡住的地方不是语法，是这一行：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error[E0658]: use of unstable library feature `fs_set_times`</span></span></code></pre><p>代码抄得没错，教程也没错，只是那个 API 在当时的稳定版里还没开放。新手很难判断这是自己写错了，还是版本不对，只能一遍遍对着教程检查，最后才发现问题不在自己身上。<p>Rust 1.99.0 在 2026 年 10 月 1 日发布。下面挑几个真会碰到的变化，把升级前后的代码放在一起跑，顺便说清楚哪些是实打实的省事，哪些只是换了个写法。</p><span id=continue-reading></span><h2 id=ban-ben-he-dui-bi-fang-shi><a aria-label="Anchor link for: ban-ben-he-dui-bi-fang-shi" class=zola-anchor href=#ban-ben-he-dui-bi-fang-shi>版本和对比方式</a></h2><p>本文以 Rust 1.97.1 作为升级前版本，以 Rust 1.99.0 作为升级后版本。示例只保留和版本变化直接相关的代码。<h2 id=xian-kan-zong-biao><a aria-label="Anchor link for: xian-kan-zong-biao" class=zola-anchor href=#xian-kan-zong-biao>先看总表</a></h2><table><thead><tr><th>想做的事<th>Rust 1.97.1<th>Rust 1.99.0<tbody><tr><td>遍历 <code>Box&lt;[T; N]></code><td>编译报错<td>直接 <code>for</code><tr><td>把非法 UTF-8 字节转成 <code>String</code><td>能转，但要多一次拷贝<td>直接消费 <code>Vec&lt;u8></code><tr><td>保留 <code>VecDeque</code> 尾部 N 个元素<td>只能循环 <code>pop_front</code><td><code>retain_back(n)</code><tr><td>修改文件时间<td>只能调系统命令或第三方 crate<td><code>fs::set_times</code><tr><td>配置 <code>debug</code> profile<td>名字被保留，拒绝<td><code>[profile.debug]</code> 可用<tr><td>在 Rust 里定义 C 可变参数函数<td>只能调用，不能定义<td>可以用 <code>...</code> 定义<tr><td>拆开 / 拼回 <code>Vec</code><td>需要自己管理裸指针<td><code>into_parts</code> / <code>from_parts</code></table><p>前两条和普通集合、字符串处理有关，比较容易遇到；中间三条属于特定工具或配置场景；最后两条主要面向 FFI 和底层内存操作。<h2 id=yi-box-t-n-zhong-yu-neng-zhi-jie-bian-li><a aria-label="Anchor link for: yi-box-t-n-zhong-yu-neng-zhi-jie-bian-li" class=zola-anchor href=#yi-box-t-n-zhong-yu-neng-zhi-jie-bian-li>一、<code>Box&lt;[T; N]></code> 终于能直接遍历</a></h2><p>从函数返回一个固定长度的数组，经常会被包成 <code>Box&lt;[T; N]></code>。拿到之后想遍历：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Box</span><span>&lt;</span><span>[</span><span class="z-l-8 z-d-10">i32</span><span>;</span><span class=z-l-3> 3</span><span>]</span><span>></span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> x</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> b</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">x</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>1.97.1 上直接拒绝：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error[E0277]: `[i32; 3]` is not an iterator</span></span>
+<span class=giallo-l><span>   --> t1.rs:3:14</span></span>
+<span class=giallo-l><span>    |</span></span>
+<span class=giallo-l><span>  3 |     for x in b {</span></span>
+<span class=giallo-l><span>    |              ^ `[i32; 3]` is not an iterator</span></span>
+<span class=giallo-l><span>    |</span></span>
+<span class=giallo-l><span>    = help: the trait `Iterator` is not implemented for `[i32; 3]`</span></span></code></pre><p>编译器顺手告诉你，<code>Box&lt;[I]></code> 实现了 <code>IntoIterator</code>，但 <code>Box&lt;[I; N]></code> 没有。翻译一下：不定长数组可以，定长数组不行。这种"就差一点"的规则最难猜，因为你不知道该往哪个方向试。<p>升级后同样一段代码输出：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>1</span></span>
+<span class=giallo-l><span>2</span></span>
+<span class=giallo-l><span>3</span></span></code></pre><p>借用和可变借用也一起补上了：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Box</span><span>&lt;</span><span>[</span><span class="z-l-8 z-d-10">i32</span><span>;</span><span class=z-l-3> 3</span><span>]</span><span>></span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> x</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class=z-l-3>b</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">ref </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">x</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> b2</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Box</span><span>&lt;</span><span>[</span><span class="z-l-8 z-d-10">i32</span><span>;</span><span class=z-l-3> 3</span><span>]</span><span>></span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>[</span><span class="z-l-7 z-d-2">4</span><span>,</span><span class="z-l-7 z-d-2"> 5</span><span>,</span><span class="z-l-7 z-d-2"> 6</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> x</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> b2</span><span> {</span></span>
+<span class=giallo-l><span class=z-d-8>    *</span><span class=z-l-3>x</span><span class=z-d-8> +=</span><span class="z-l-7 z-d-2"> 1</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b2:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> [5, 6, 7]</span></span></code></pre><p>以前 <code>&Box&lt;[i32; 3]></code> 和 <code>&mut Box&lt;[i32; 3]></code> 报的是同一个错。现在三种形式都能用，<code>for</code> 的写法和别的集合一致了。<h2 id=er-fei-fa-utf-8-sheng-diao-de-shi-yi-ci-kao-bei><a aria-label="Anchor link for: er-fei-fa-utf-8-sheng-diao-de-shi-yi-ci-kao-bei" class=zola-anchor href=#er-fei-fa-utf-8-sheng-diao-de-shi-yi-ci-kao-bei>二、非法 UTF-8：省掉的是一次拷贝</a></h2><p>从文件、网络或数据库读来的字节，不一定是合法 UTF-8。想转成字符串并把非法字节换成 <code>�</code>，1.99 之前其实也能做：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> bytes</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">u8</span><span>></span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">0xE4</span><span>,</span><span class="z-l-7 z-d-2"> 0xBD</span><span>,</span><span class="z-l-7 z-d-2"> 0xA0</span><span>,</span><span class="z-l-7 z-d-2"> 0xE5</span><span>,</span><span class="z-l-7 z-d-2"> 0xA5</span><span>,</span><span class="z-l-7 z-d-2"> 0xBD</span><span>,</span><span class="z-l-7 z-d-2"> 0xFF</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> s</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_utf8_lossy</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>bytes</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into_owned</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">s:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> "你好�"</span></span></code></pre><p>这段在 1.97.1 上跑得通，结果和新 API 一模一样。区别在于 <code>from_utf8_lossy</code> 返回的是 <code>Cow&lt;str></code>，你要拿到真正拥有数据的 <code>String</code>，就得再 <code>.into_owned()</code>，多一次分配和拷贝。<p>1.99 之后可以直接把 <code>Vec&lt;u8></code> 交出去：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> bytes</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">u8</span><span>></span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">0xE4</span><span>,</span><span class="z-l-7 z-d-2"> 0xBD</span><span>,</span><span class="z-l-7 z-d-2"> 0xA0</span><span>,</span><span class="z-l-7 z-d-2"> 0xE5</span><span>,</span><span class="z-l-7 z-d-2"> 0xA5</span><span>,</span><span class="z-l-7 z-d-2"> 0xBD</span><span>,</span><span class="z-l-7 z-d-2"> 0xFF</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> s</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_utf8_lossy_owned</span><span>(</span><span class=z-l-3>bytes</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">s:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> "你好�"</span></span></code></pre><p>1.97.1 上会报：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error[E0658]: use of unstable library feature `string_from_utf8_lossy_owned`</span></span>
+<span class=giallo-l><span>  |</span></span>
+<span class=giallo-l><span>3 |     let s = String::from_utf8_lossy_owned(bytes);</span></span>
+<span class=giallo-l><span>  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^</span></span>
+<span class=giallo-l><span>  |</span></span>
+<span class=giallo-l><span>  = note: see issue #129436 for more information</span></span></code></pre><p>配套还稳定了 <code>FromUtf8Error::into_utf8_lossy</code>，用在"转换确实失败了，但我想要一个尽量能用的字符串"这种场合：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> bad</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Result</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>,</span><span class=z-l-3> std</span><span class=z-d-8>::</span><span class=z-l-3>string</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">FromUtf8Error</span><span>></span><span class=z-d-8> =</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_utf8</span><span>(</span><span class="z-l-9 z-d-6">vec!</span><span>[</span><span class="z-l-7 z-d-2">0xFF</span><span>,</span><span class="z-l-7 z-d-2"> 0xFE</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">match</span><span class=z-l-3> bad</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Ok</span><span>(</span><span class=z-l-3>s</span><span>)</span><span class=z-d-8> =></span><span class="z-l-9 z-d-6"> println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">ok </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">s</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Err</span><span>(</span><span class=z-l-3>e</span><span>)</span><span class=z-d-8> =></span><span class="z-l-9 z-d-6"> println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">lossy: </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class=z-l-3> e</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into_utf8_lossy</span><span>(</span><span>)</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>所以这条别理解成"以前做不到"。以前做得到，只是要多写一步、多一次拷贝。数据量大的时候这个差别才有意义。<h2 id=san-retain-back-ming-zi-rong-yi-kan-cuo><a aria-label="Anchor link for: san-retain-back-ming-zi-rong-yi-kan-cuo" class=zola-anchor href=#san-retain-back-ming-zi-rong-yi-kan-cuo>三、<code>retain_back</code>：名字容易看错</a></h2><p>第一次看到 <code>retain_back</code>，很容易以为它是 <code>retain</code> 的兄弟，接受一个闭包。实际上它接受一个 <code>usize</code>，语义是"保留最后 N 个元素"：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">collections</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">VecDeque</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> dq</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> VecDeque</span><span>&lt;</span><span class="z-l-8 z-d-10">i32</span><span>></span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> VecDeque</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>,</span><span class="z-l-7 z-d-2"> 4</span><span>,</span><span class="z-l-7 z-d-2"> 5</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>dq</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">retain_back</span><span>(</span><span class="z-l-7 z-d-2">2</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">dq:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> [4, 5]</span></span></code></pre><p>我按闭包传参试了一次，编译器提示 <code>expected usize, found closure</code>，才回头确认签名是 <code>retain_back(&mut self, len: usize)</code>。它带一个 <code>doc(alias = "truncate_front")</code>，也可以理解成"从前面截断"。<p>1.97.1 上的报错很直白：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error[E0599]: no method named `retain_back` found for struct `VecDeque&lt;T, A>`</span></span></code></pre><p>以前要实现同样效果，得循环 <code>pop_front()</code> 或者自己算索引。日志缓冲区只留最近 N 条这种需求，现在一行够了。<h2 id=si-gai-wen-jian-shi-jian-bu-yong-zai-diao-xi-tong-ming-ling><a aria-label="Anchor link for: si-gai-wen-jian-shi-jian-bu-yong-zai-diao-xi-tong-ming-ling" class=zola-anchor href=#si-gai-wen-jian-shi-jian-bu-yong-zai-diao-xi-tong-ming-ling>四、改文件时间：不用再调系统命令</a></h2><p>想改文件的修改时间，以前 Rust 里没有稳定 API，常见做法是 <code>std::process::Command</code> 去执行系统命令，或者引第三方 crate。<p>1.99 稳定了 <code>std::fs::set_times</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span>fs</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">time</span><span class=z-d-8>::</span><span>{</span><span class="z-l-8 z-d-10">Duration</span><span>,</span><span class="z-l-8 z-d-10"> SystemTime</span><span>}</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">io</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Result</span><span>&lt;</span><span>(</span><span>)</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">fs</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">write</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">target.txt</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">demo</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> t</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> SystemTime</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">now</span><span>(</span><span>)</span><span class=z-d-8> -</span><span class="z-l-8 z-d-10"> Duration</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_secs</span><span>(</span><span class="z-l-7 z-d-2">3600</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    fs</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">set_times</span><span>(</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">target.txt</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        fs</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">FileTimes</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">set_modified</span><span>(</span><span class=z-l-3>t</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>    )</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Ok</span><span>(</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>1.97.1 上：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error[E0658]: use of unstable library feature `fs_set_times`</span></span></code></pre><p>顺带稳定了 <code>set_times_nofollow</code>，作用于符号链接本身而不是它指向的文件。写构建工具、同步脚本或者做测试时挺常见，现在不用为了这件事去调外部命令。<h2 id=wu-cargo-liang-ge-he-ri-chang-kai-fa-you-guan-de-gai-dong><a aria-label="Anchor link for: wu-cargo-liang-ge-he-ri-chang-kai-fa-you-guan-de-gai-dong" class=zola-anchor href=#wu-cargo-liang-ge-he-ri-chang-kai-fa-you-guan-de-gai-dong>五、Cargo：两个和日常开发有关的改动</a></h2><p>第一个是 profile 名字。以前在 <code>Cargo.toml</code> 里写：<pre class="giallo z-l-code z-d-code"><code data-lang=toml><span class=giallo-l><span>[</span><span class=z-d-10>profile</span><span>.</span><span class=z-d-10>debug</span><span>]</span></span>
+<span class=giallo-l><span class=z-l-3>inherits</span><span> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">dev</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class=z-l-3>debug</span><span> =</span><span class="z-l-2 z-d-2"> false</span></span></code></pre><p>Cargo 直接拒绝：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error: profile name `debug` is reserved</span></span>
+<span class=giallo-l><span>       To configure the default development profile, use the name `dev` as in [profile.dev]</span></span></code></pre><p><code>debug</code> 这个名字以前是保留的。1.99 新增了内置的 <code>debug</code> profile，目前它和 <code>dev</code> 没有区别，官方说法是"为将来把 <code>dev</code> 从调试定位里挪开做准备"。也就是说，现在写它不会报错，但暂时也看不出差别。<p>第二个更实用：在 CI 环境里（通过 <code>CI</code> 环境变量判断），Cargo 默认关闭增量编译。增量编译在 CI 上收益不大，还会让缓存目录膨胀，这个默认值改得合理。<h2 id=liu-xie-ffi-huo-di-ceng-nei-cun-cao-zuo-cai-hui-yong-dao-de-liang-tiao><a aria-label="Anchor link for: liu-xie-ffi-huo-di-ceng-nei-cun-cao-zuo-cai-hui-yong-dao-de-liang-tiao" class=zola-anchor href=#liu-xie-ffi-huo-di-ceng-nei-cun-cao-zuo-cai-hui-yong-dao-de-liang-tiao>六、写 FFI 或底层内存操作才会用到的两条</a></h2><p>这两条不是普通业务代码的日常工具。先知道它们解决什么问题即可，除非你正在写 C 绑定、分配器或底层库，否则不用为了追新 API 特意使用它们。<p><strong>定义 C 可变参数函数。</strong> Rust 一直能<em>调用</em> <code>printf</code> 这类函数，1.99 之后也能<em>定义</em>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">unsafe</span><span class="z-l-2 z-d-8"> extern</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">C</span><span class="z-l-12 z-d-5">"</span><span class="z-l-2 z-d-8"> fn</span><span class="z-l-9 z-d-6"> sum</span><span>(</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> args</span><span class=z-d-8>:</span><span class=z-d-8> ...</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> i32</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class=z-l-3> args</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">next_arg</span><span class=z-d-8>::</span><span>&lt;</span><span class="z-l-8 z-d-10">i32</span><span>></span><span>(</span><span>)</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class=z-l-3> args</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">next_arg</span><span class=z-d-8>::</span><span>&lt;</span><span class="z-l-8 z-d-10">i32</span><span>></span><span>(</span><span>)</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    a</span><span class=z-d-8> +</span><span class=z-l-3> b</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> s</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class="z-l-9 z-d-6"> sum</span><span>(</span><span class="z-l-7 z-d-2">3</span><span class="z-l-8 z-d-10">i32</span><span>,</span><span class="z-l-7 z-d-2"> 4</span><span class="z-l-8 z-d-10">i32</span><span>)</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">sum=</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">s</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 7</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>1.97.1 上：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>error[E0658]: C-variadic functions are unstable</span></span>
+<span class=giallo-l><span>error[E0658]: use of unstable library feature `c_variadic`: the `c_variadic` feature has not been properly tested on all supported platforms</span></span></code></pre><p><code>...</code> 的类型是 <code>core::ffi::VaList</code>。这段代码只适合说明稳定化后的能力；它依然是 <code>unsafe</code>，调用方必须按约定传够参数，读错类型编译器拦不住。普通 CLI、Web 服务和业务代码可以直接跳过这一节。<p><strong>拆开和拼回 <code>Vec</code>。</strong> 以前没有稳定版本，只能自己 <code>mem::forget</code> 掉 <code>Vec</code> 再取裸指针，或者用 nightly 上的 <code>into_raw_parts</code>。现在：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> v</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">i32</span><span>></span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>,</span><span class="z-l-7 z-d-2"> 4</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span> (</span><span class=z-l-3>ptr</span><span>,</span><span class=z-l-3> len</span><span>,</span><span class=z-l-3> cap</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> v</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into_parts</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> v2</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class="z-l-8 z-d-10"> Vec</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_parts</span><span>(</span><span class=z-l-3>ptr</span><span>,</span><span class=z-l-3> len</span><span>,</span><span class=z-l-3> cap</span><span>)</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">v2:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> [1, 2, 3, 4]</span></span></code></pre><p><code>Box</code> 也补了非空指针版本：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Box</span><span>&lt;</span><span class="z-l-8 z-d-10">i32</span><span>></span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-7 z-d-2">7</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> nn</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">into_non_null</span><span>(</span><span class=z-l-3>b</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b2</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class="z-l-8 z-d-10"> Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_non_null</span><span>(</span><span class=z-l-3>nn</span><span>)</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b2</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 7</span></span></code></pre><p>1.97.1 上这两组都报 <code>use of unstable library feature 'box_vec_non_null'</code>。<p>两个函数都是 <code>unsafe</code>，因为指针、长度、容量是否配套要你自己保证。新版本给的是稳定入口，不是安全网。只是想把所有权传出去的话，直接用 <code>Vec</code> 本身就行，没必要绕到这里。<h2 id=qi-shou-jin-de-bu-fen-ji-ge-jiu-xie-fa-kai-shi-bao-jing><a aria-label="Anchor link for: qi-shou-jin-de-bu-fen-ji-ge-jiu-xie-fa-kai-shi-bao-jing" class=zola-anchor href=#qi-shou-jin-de-bu-fen-ji-ge-jiu-xie-fa-kai-shi-bao-jing>七、收紧的部分：几个旧写法开始报警</a></h2><p>新功能之外，1.99 也让一些旧写法浮出水面。最容易碰到的是这个：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">i32</span><span class=z-d-8>::</span><span class=z-d-2>MAX</span><span>)</span><span>;</span></span></code></pre><p>1.97.1 上能编译，1.99 上给弃用警告：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>warning: use of deprecated constant `std::i32::MAX`: replaced by the `MAX` associated constant on this type</span></span>
+<span class=giallo-l><span>  |</span></span>
+<span class=giallo-l><span>2 |     println!("{}", std::i32::MAX);</span></span>
+<span class=giallo-l><span>  |                              ^^^</span></span></code></pre><p>正确写法是 <code>i32::MAX</code>。这类旧模块路径在 1.99 里被完全弃用，早晚要改，现在顺手改掉比以后被迫改轻松。<p>其他几条新手可能遇到的：<ul><li><code>no_mangle_generic_items</code> 从警告升级为硬错误。给泛型函数加 <code>#[no_mangle]</code> 会直接编译失败。<li><code>Pin::new_unchecked</code> 的安全不变量有细微调整，涉及 <code>Drop</code> 的实现。<li>文档注释代码块里，"没有应用到任何东西的属性"现在会报错。<li>宏展开出多余分号时，来自其他 crate 的宏也会给警告，以前只警告本 crate 的。</ul><p>还有一条新增的 lint，默认只提示不拦截：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> v</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> q</span><span class=z-d-8>:</span><span class=z-d-8> *</span><span class="z-l-2 z-d-8">const</span><span class="z-l-8 z-d-10"> i32</span><span class=z-d-8> =</span><span> (</span><span class=z-d-8>&</span><span class=z-l-3>v</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>]</span><span>)</span><span class="z-l-2 z-d-8"> as</span><span class=z-d-8> *</span><span class="z-l-2 z-d-8">const</span><span class="z-l-8 z-d-10"> i32</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class=z-d-8> *</span><span class=z-l-3>q</span><span> }</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>开启 <code>-W raw_borrows_via_references</code> 后：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>warning: creating an intermediate reference implies aliasing requirements even when immediately cast to a raw pointers</span></span>
+<span class=giallo-l><span>help: consider using `&raw const` for a safer and more explicit raw pointer</span></span></code></pre><p><code>(&x) as *const T</code> 会先创建一个引用，再转成裸指针，引用本身的别名规则依然生效。推荐写 <code>&raw const x</code>。这个坑以前不容易意识到，现在编译器会主动指出来。<h2 id=zhe-xie-bian-hua-shuo-ming-shen-me><a aria-label="Anchor link for: zhe-xie-bian-hua-shuo-ming-shen-me" class=zola-anchor href=#zhe-xie-bian-hua-shuo-ming-shen-me>这些变化说明什么</a></h2><p>这几个例子放在一起，变化其实很朴素：以前需要手动绕路的操作，现在标准库给了一个稳定的方法名。<p>但不同 API 的收益并不一样：<ul><li><code>Box&lt;[T; N]></code> 遍历、<code>retain_back</code>、<code>fs::set_times</code>，解决的是以前缺少稳定入口的问题；<li><code>from_utf8_lossy_owned</code> 和 <code>into_parts</code>，解决的是以前能绕路完成，但代码和内存处理更麻烦的问题。</ul><p>第二类变化不一定会让每个项目变快。它的价值主要是减少重复代码、避免依赖 nightly，并让代码更容易按照标准库文档维护。<code>into_parts</code> 和 <code>extern "C"</code> 可变参数仍然是 <code>unsafe</code>，稳定化不等于使用风险消失。<p>对新手来说，升级后最实用的判断方法是：如果项目没有用到这些 API，升级不会带来明显的业务功能变化；如果你因为版本过旧遇到 <code>E0658</code>，或者正在写文件工具、FFI 和底层库，1.99 才会真正减少绕路。<h2 id=zen-me-sheng-ji><a aria-label="Anchor link for: zen-me-sheng-ji" class=zola-anchor href=#zen-me-sheng-ji>怎么升级</a></h2><p>如果要严格使用 1.99.0，可以安装并指定这个工具链：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rustup</span><span class="z-l-12 z-d-5"> toolchain</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-7 z-d-2"> 1.99.0</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> +1.99.0</span><span class="z-l-12 z-d-5"> check</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> +1.99.0</span><span class="z-l-12 z-d-5"> clippy</span></span></code></pre><p>如果项目里锁了旧工具链，可以用 <code>rust-toolchain.toml</code> 固定版本。确认测试和弃用警告都处理好后，再决定是否切换项目默认工具链。<h2 id=can-kao-zi-liao><a aria-label="Anchor link for: can-kao-zi-liao" class=zola-anchor href=#can-kao-zi-liao>参考资料</a></h2><ul><li><a rel="noopener noreferrer external" href=https://blog.rust-lang.org/2026/10/01/Rust-1.99.0/ target=_blank>Announcing Rust 1.99.0</a><li><a rel="noopener noreferrer external" href=https://github.com/rust-lang/rust/releases/tag/1.99.0 target=_blank>Rust 1.99.0 Release Notes</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xue-xi-bi-ji/>学习笔记</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ban-ben-geng-xin/>版本更新</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/><span class=mr-1.5>‹</span><span>如果要给 Agent 搭一套可观测平台，应该从哪里开始？</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/><span>Rust 生命周期：为什么要有它，实际代码里到底怎么用？</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

@@ -1,0 +1,619 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>为什么 Rust 的无栈协程是异步 I/O 的技术最优解？ | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="为什么 Rust 的无栈协程是异步 I/O 的技术最优解？" property=og:title><meta content="同样是等待网络，为什么平台线程会被占住，而 Go 和 Rust 却能让线程处理别的任务？从调用栈与 Future 的区别出发，比较内存、执行效率、可组合性与运行时边界，解释 Rust 无栈协程为何成为异步 I/O 的技术最优解。" name=description><meta content="同样是等待网络，为什么平台线程会被占住，而 Go 和 Rust 却能让线程处理别的任务？从调用栈与 Future 的区别出发，比较内存、执行效率、可组合性与运行时边界，解释 Rust 无栈协程为何成为异步 I/O 的技术最优解。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/ property=og:url><link href=https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/ rel=canonical><meta content=article property=og:type><meta content=2026-10-07T15:48:15+08:00 property=article:published_time><meta content=Java property=article:tag><meta content=操作系统 property=article:tag><meta content=并发 property=article:tag><meta content=Go property=article:tag><meta content=Rust property=article:tag><meta content=协程 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="为什么 Rust 的无栈协程是异步 I/O 的技术最优解？" name=twitter:title><meta content="同样是等待网络，为什么平台线程会被占住，而 Go 和 Rust 却能让线程处理别的任务？从调用栈与 Future 的区别出发，比较内存、执行效率、可组合性与运行时边界，解释 Rust 无栈协程为何成为异步 I/O 的技术最优解。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "为什么 Rust 的无栈协程是异步 I/O 的技术最优解？",
+  "description": "同样是等待网络，为什么平台线程会被占住，而 Go 和 Rust 却能让线程处理别的任务？从调用栈与 Future 的区别出发，比较内存、执行效率、可组合性与运行时边界，解释 Rust 无栈协程为何成为异步 I/O 的技术最优解。",
+  "url": "https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-07T15:48:15+08:00",
+  "dateModified": "2026-10-07T15:48:15+08:00",
+  "keywords": "Java, 操作系统, 并发, Go, Rust, 协程",
+  "wordCount": 6602,
+  "timeRequired": "PT16M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "为什么 Rust 的无栈协程是异步 I/O 的技术最优解？", "item": "https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">为什么 Rust 的无栈协程是异步 I/O 的技术最优解？</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-07T15:48:15+08:00>2026年10月7日</time><span class=middot></span><time datetime=PT0H16M0S>16 分钟</time><span class=middot></span><span>6,602 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/java/>#Java</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/cao-zuo-xi-tong/>#操作系统</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/bing-fa/>#并发</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/go/>#Go</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xie-cheng/>#协程</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/thread-goroutine-rust-stackless-design/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-xian-cheng-ti-wo-men-ji-zhu-liao-shen-me>一、线程替我们记住了什么？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#er-cpu-huan-liao-xian-cheng-ren-wu-wei-shen-me-huan-mei-you-huan-shou>二、CPU 换了线程，任务为什么还没有换手？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#san-xian-cheng-chi-jie-jue-liao-chuang-jian-cheng-ben-que-jie-jue-bu-liao-deng-dai-zhan-yong>三、线程池解决了创建成本，却解决不了等待占用</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#cpu-kong-xian-bu-dai-biao-you-xian-cheng-neng-jie-xin-ren-wu>CPU 空闲，不代表有线程能接新任务</a><li class=ps-0.5><a class="no-underline hover:underline" href=#nei-cun-deng-dai-zhong-de-xian-cheng-reng-yao-bao-liu-xian-chang>内存：等待中的线程仍要保留现场</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chuang-jian-yu-hui-shou-bu-zhi-shi-fen-pei-yi-ge-thread-dui-xiang>创建与回收：不只是分配一个 Thread 对象</a><li class=ps-0.5><a class="no-underline hover:underline" href=#diao-du-yu-qie-huan-geng-duo-xian-cheng-reng-zai-zheng-tong-yi-pi-cpu>调度与切换：更多线程仍在争同一批 CPU</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#si-shi-jian-qu-dong-xian-ba-diao-yong-zhan-gai-xie-cheng-zhuang-tai>四、事件驱动先把调用栈改写成状态</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wu-go-de-ban-fa-bao-liu-diao-yong-zhan-rang-xian-cheng-qu-zhi-xing-bie-de-g>五、Go 的办法：保留调用栈，让线程去执行别的 G</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#deng-wang-luo-de-shi-goroutine-bu-bi-shi-zhi-xing-ta-de-xian-cheng>等网络的是 goroutine，不必是执行它的线程</a><li class=ps-0.5><a class="no-underline hover:underline" href=#cong-g1-deng-dai-dao-m-gai-wei-zhi-xing-g2>从 G1 等待，到 M 改为执行 G2</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-fen-bian-li-xu-yao-runtime-guan-li-shen-me>这份便利需要 runtime 管理什么？</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#liu-rust-ba-yun-xing-shi-bian-jie-jiao-gei-ying-yong>六、Rust 把运行时边界交给应用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#qi-rust-future-rang-diao-yong-fan-hui-ba-jin-du-liu-xia-lai>七、Rust Future：让调用返回，把进度留下来</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#deng-dai-shi-future-liu-xia-de-shi-zhuang-tai-bu-shi-yi-fen-zhuan-shu-diao-yong-zhan>等待时，Future 留下的是状态，不是一份专属调用栈</a><li class=ps-0.5><a class="no-underline hover:underline" href=#sheng-xia-zhuan-shu-zhan-ye-ba-bian-jie-jiao-gei-kai-fa-zhe>省下专属栈，也把边界交给开发者</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#ba-wei-shen-me-wu-zhan-xie-cheng-shi-yi-bu-i-o-de-ji-shu-zui-you-jie>八、为什么无栈协程是异步 I/O 的技术最优解？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#can-kao-zi-liao>参考资料</a></ul></details></nav><section><p>Go 可以在普通调用链深处挂起 goroutine，让线程去处理其他工作。Rust 为什么没有采用同样的方式，却要求开发者显式写出 <code>async/await</code>，还要面对 Future、Pin 和执行器？<p>本文要论证的是：<strong>在大量任务都等待网络的异步 I/O 场景中，Rust 的无栈协程可以称为技术最优解。</strong> 这里的“最优”不是跑分意义上的全面胜出，而是指它同时解决了三个核心问题：等待中的任务不必各自占用一份可挂起的协程栈，异步操作可以组合，执行路径又能由编译器直接生成状态机。<p>这里的“技术最优解”有明确范围：比较的是等待任务的内存占用、可组合性、执行效率、运行时耦合和资源边界。无栈协程省掉的是每个等待任务的专属协程栈，不是 Future 状态、连接和缓冲区本身；它也不是宣称所有负载下都最快。CPU 密集计算、长时间阻塞调用和需要透明暂停的场景，仍然可能适合线程或有栈协程。后文会先解释这些方案分别保存什么，再说明为什么这组取舍在异步 I/O 中占优。</p><span id=continue-reading></span><blockquote><p>版本边界：Java 部分以常见 OpenJDK/HotSpot 平台线程为起点；Go 路径对照 1.26.1；Rust 编译示例使用 1.94.0。文章按“工作如何暂停、如何恢复”组织，不是在排列这些方案的发明先后。</blockquote><h2 id=yi-xian-cheng-ti-wo-men-ji-zhu-liao-shen-me><a aria-label="Anchor link for: yi-xian-cheng-ti-wo-men-ji-zhu-liao-shen-me" class=zola-anchor href=#yi-xian-cheng-ti-wo-men-ji-zhu-liao-shen-me>一、线程替我们记住了什么？</a></h2><p>处理请求时，程序会一层层调用：接收数据、解析、访问下游、写回结果。方法还没结束，就需要记住参数、局部值、执行位置，以及返回后继续哪里。<p>先从最直观的阻塞模型开始：调用栈怎样替线程保存一份未完成的工作，为什么这会让线程池逐渐被等待中的请求占满。后面再看事件驱动、Go goroutine 和 Rust Future 如何把这份工作交给别的存储。<p>线程为这条调用链提供独立的执行现场。在 Java 平台线程中，Thread 对象提供身份与控制接口，JVM 管理方法执行状态，底层 OS 线程承载机器代码并接受系统调度。要注意，调用现场和业务对象不是一回事：局部变量可能只是保存堆对象的引用，并不意味着对象本身全部位于栈上。<p>假设 handle 调用 read，网络数据暂时没到。read 没有返回，上层调用也就仍然存在：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TB</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">JDK 读取内部&lt;br/>等待数据就绪</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    Q</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">read 调用现场&lt;br/>连接、缓冲区与读取进度</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">handle 调用现场&lt;br/>参数、局部状态与后续处理</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">线程池工作循环&lt;br/>等待当前任务结束</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">读取推进后返回</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> Q</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    Q </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">交回读取结果</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> H</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">任务完成后返回</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> E</span></span></code></pre><p>图 1：逻辑调用链。实际方法可能被 JIT 内联，但等待结束后仍要有足够的信息继续执行。<p>线程的便利也很具体：开发者按普通调用顺序写，执行环境替你记住“已经做到哪一步”。<h2 id=er-cpu-huan-liao-xian-cheng-ren-wu-wei-shen-me-huan-mei-you-huan-shou><a aria-label="Anchor link for: er-cpu-huan-liao-xian-cheng-ren-wu-wei-shen-me-huan-mei-you-huan-shou" class=zola-anchor href=#er-cpu-huan-liao-xian-cheng-ren-wu-wei-shen-me-huan-mei-you-huan-shou>二、CPU 换了线程，任务为什么还没有换手？</a></h2><p>操作系统决定 CPU 执行哪条线程；线程池决定工作线程领取哪个任务。这是两层不同的安排。<p>只看一个 CPU 核，T1 等待网络前后可以这样理解。左边表示当前由谁占用 CPU，右边表示 T1 的任务状态：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span>%%{init: {"flowchart": {"padding": 8, "rankSpacing": 25, "nodeSpacing": 20}}}%%</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TB</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    subgraph</span><span class="z-l-9 z-d-6"> S1</span><span>["① </span><span class="z-l-3 z-d-10">T1 </span><span class="z-l-3 z-d-10">发起读取</span><span>"]</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        direction</span><span class="z-l-9 z-d-6"> LR</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        C1</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">CPU 核 0&lt;br/>执行 T1</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        W1</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">T1：运行&lt;br/>执行 handle</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        C1 </span><span>~~~ </span><span class="z-l-3 z-d-10">W1</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    end</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    subgraph</span><span class="z-l-9 z-d-6"> S2</span><span>["② </span><span class="z-l-3 z-d-10">T1 </span><span class="z-l-3 z-d-10">等待网络</span><span>"]</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        direction</span><span class="z-l-9 z-d-6"> LR</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        C2</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">CPU 核 0&lt;br/>执行 T2</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        W2</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">T1：等待&lt;br/>调用栈保留</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        C2 </span><span>~~~ </span><span class="z-l-3 z-d-10">W2</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    end</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    subgraph</span><span class="z-l-9 z-d-6"> S3</span><span>["③ </span><span class="z-l-3 z-d-10">T1 </span><span class="z-l-3 z-d-10">获得调度</span><span>"]</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        direction</span><span class="z-l-9 z-d-6"> LR</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        C3</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">CPU 核 0&lt;br/>再次执行 T1</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        W3</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">T1：恢复&lt;br/>继续原调用</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        C3 </span><span>~~~ </span><span class="z-l-3 z-d-10">W3</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    end</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    S1 </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">等待网络</span><span>，</span><span class="z-l-12 z-d-5">切出 T1</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> S2</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    S2 </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">T1 就绪并获调度</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> S3</span></span></code></pre><p>图 2：CPU 执行了 <code>T1 → T2 → T1</code>，T1 却始终承担同一件未完成的工作。T2 不一定来自这个线程池。<p>第二阶段，T1 不占 CPU，却仍占着线程池的一个工作名额：read 没返回，handle 没结束，它不能回到取任务循环。第三阶段，T1 获得调度，继续原来的读取，而不是领取新任务。<p><strong>CPU 能切换线程，不等于一条线程能切换尚未完成的任务。</strong> 要让线程离开当前任务，必须先找到另一种保存执行进度、以后继续的办法。<h2 id=san-xian-cheng-chi-jie-jue-liao-chuang-jian-cheng-ben-que-jie-jue-bu-liao-deng-dai-zhan-yong><a aria-label="Anchor link for: san-xian-cheng-chi-jie-jue-liao-chuang-jian-cheng-ben-que-jie-jue-bu-liao-deng-dai-zhan-yong" class=zola-anchor href=#san-xian-cheng-chi-jie-jue-liao-chuang-jian-cheng-ben-que-jie-jue-bu-liao-deng-dai-zhan-yong>三、线程池解决了创建成本，却解决不了等待占用</a></h2><p>线程池能复用执行环境，也能限制同时运行的任务数；但只要阻塞调用没有返回，工作线程就仍被当前任务占着。<h3 id=cpu-kong-xian-bu-dai-biao-you-xian-cheng-neng-jie-xin-ren-wu><a aria-label="Anchor link for: cpu-kong-xian-bu-dai-biao-you-xian-cheng-neng-jie-xin-ren-wu" class=zola-anchor href=#cpu-kong-xian-bu-dai-biao-you-xian-cheng-neng-jie-xin-ren-wu>CPU 空闲，不代表有线程能接新任务</a></h3><p>假设每秒到达 10,000 个请求，每个平均计算 1 毫秒、等待 100 毫秒。忽略排队与管理开销，在稳定条件下：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>平均在途请求 ≈ 10,000 × 0.101 ≈ 1,010</span></span>
+<span class=giallo-l><span>每秒计算需求 = 10,000 × 0.001 = 10 CPU 秒</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>若只有 200 条阻塞工作线程：</span></span>
+<span class=giallo-l><span>服务速率上限 ≈ 200 / 0.101 ≈ 1,980 请求/秒</span></span></code></pre><p>约十个核的计算需求，却要保存约一千份未完成工作。按这个简化模型，200 条线程每秒只能完成约 1,980 个请求；即使机器还有空闲核，新请求也可能因为工作名额都在等待而排队。<p>前面的数字是一个排队模型，用来说明“等待时间会占住工作名额”，不是某个平台的性能测试。实际吞吐量还会受到连接建立、调度、内存、I/O 驱动和请求分布等因素影响。<p>因此，继续加线程只能推迟瓶颈，同时会引入几类新的成本。<h3 id=nei-cun-deng-dai-zhong-de-xian-cheng-reng-yao-bao-liu-xian-chang><a aria-label="Anchor link for: nei-cun-deng-dai-zhong-de-xian-cheng-reng-yao-bao-liu-xian-chang" class=zola-anchor href=#nei-cun-deng-dai-zhong-de-xian-cheng-reng-yao-bao-liu-xian-chang>内存：等待中的线程仍要保留现场</a></h3><p>线程存活时，需要用户栈、每线程管理状态和内核线程资源。调用现场引用的连接、缓冲区或 ThreadLocal 数据，也可能继续存活。<p>例如，假设每条线程为用户栈预留 1 MiB 地址空间，平均驻留栈页为 128 KiB，10,000 条线程对应：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>地址空间预留：10,000 × 1 MiB   ≈ 9.77 GiB</span></span>
+<span class=giallo-l><span>实际驻留栈页：10,000 × 128 KiB ≈ 1.22 GiB</span></span></code></pre><p>这是数量级示例，不是默认配置或实测；两行不能相加，驻留页面位于预留范围内。缩小线程栈可以减少每条线程预留的地址空间，也可能降低实际提交的栈页数量，但它不是免费的优化。栈空间过小，会压缩深层调用、较大的局部变量、递归以及 JNI/原生代码调用所需的余量；一旦超过边界，可能触发栈溢出或让线程直接失败。即使只看内存，线程还要承担线程控制块、线程局部存储、栈保护页和内核线程对象等原生资源，这些成本不会随着 Java 局部变量变少而消失。与此同时，操作系统对可创建线程数、进程地址空间、提交内存和调度对象也有上限。因此，调小栈只能缓解单线程成本，不能把平台线程变成适合承载数万份等待任务的轻量任务。<p>连接、缓冲区等业务数据并非线程独有的成本。换成 goroutine 或 Future，未完成任务仍然需要的数据也不能丢。<h3 id=chuang-jian-yu-hui-shou-bu-zhi-shi-fen-pei-yi-ge-thread-dui-xiang><a aria-label="Anchor link for: chuang-jian-yu-hui-shou-bu-zhi-shi-fen-pei-yi-ge-thread-dui-xiang" class=zola-anchor href=#chuang-jian-yu-hui-shou-bu-zhi-shi-fen-pei-yi-ge-thread-dui-xiang>创建与回收：不只是分配一个 Thread 对象</a></h3><p>创建平台线程，要准备语言执行环境的管理状态、栈和线程局部存储，并建立 OS 执行实体；退出时则要清理关联状态、交还原生资源。这些工作需要 JVM 与 OS 配合，不能等同于普通 Java 对象的分配和 GC。<p>短任务越多，反复建立执行环境越不划算。线程池解决了这部分重复劳动，但没有省掉等待中的线程资源，也不会替业务代码自动关闭连接。<h3 id=diao-du-yu-qie-huan-geng-duo-xian-cheng-reng-zai-zheng-tong-yi-pi-cpu><a aria-label="Anchor link for: diao-du-yu-qie-huan-geng-duo-xian-cheng-reng-zai-zheng-tong-yi-pi-cpu" class=zola-anchor href=#diao-du-yu-qie-huan-geng-duo-xian-cheng-reng-zai-zheng-tong-yi-pi-cpu>调度与切换：更多线程仍在争同一批 CPU</a></h3><p>8 个核面对 800 条可运行线程，不会变成 800 路并行。切换时，系统需要保存必要的指令位置、栈指针和寄存器，选择下一条线程，再恢复上下文。工作集变化与跨核迁移还可能损害缓存局部性。<p>切换不需要复制整份线程栈，同一进程内也不意味着每次都完整切换地址空间。但调度、恢复和重新访问数据仍有成本，不能给出脱离平台与负载的固定耗时。<p>还要区分：大量睡眠线程主要留下资源占用；大量可运行线程或集中唤醒，才更容易形成调度竞争。<p>所以，后续方案要把两个数量分开：<strong>有多少份工作尚未完成，以及需要多少条线程执行它们。</strong><h2 id=si-shi-jian-qu-dong-xian-ba-diao-yong-zhan-gai-xie-cheng-zhuang-tai><a aria-label="Anchor link for: si-shi-jian-qu-dong-xian-ba-diao-yong-zhan-gai-xie-cheng-zhuang-tai" class=zola-anchor href=#si-shi-jian-qu-dong-xian-ba-diao-yong-zhan-gai-xie-cheng-zhuang-tai>四、事件驱动先把调用栈改写成状态</a></h2><p>阻塞版本通常这样写：调用 <code>read</code>，等数据到齐后继续解析，最后返回结果。等待期间，连接、缓冲区、读取位置和“读完以后要做什么”都藏在调用栈里。<p>非阻塞 I/O 不能继续沿用这条调用链。读取暂时没有数据时，代码必须先返回，把原来藏在调用栈里的信息放进一个状态对象；数据就绪后，事件循环再拿着这个对象继续处理。<p>下面是一个简化的 Java NIO 示意。它不是完整的 HTTP 实现，重点只看状态从哪里来、怎样被 Selector 找回来：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">final</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> ReadState</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    final</span><span class=z-l-8> SocketChannel</span><span class=z-l-3> channel</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    final</span><span class=z-l-8> ByteBuffer</span><span class=z-l-3> buffer</span><span class=z-d-8> =</span><span class=z-l-3> ByteBuffer</span><span>.</span><span class="z-l-9 z-d-6">allocate</span><span>(</span><span class="z-l-7 z-d-2">8192</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>    Phase</span><span class=z-l-3> phase</span><span class=z-d-8> =</span><span class=z-l-3> Phase</span><span>.</span><span class=z-l-3>READING_HEADERS</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    ReadState</span><span>(</span><span class=z-l-8>SocketChannel</span><span class="z-l-3 z-d-10"> channel</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        this</span><span>.</span><span class=z-l-3>channel</span><span class=z-d-8> =</span><span> channel</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    enum</span><span class="z-l-8 z-d-10"> Phase</span><span> {</span></span>
+<span class=giallo-l><span class=z-d-2>        READING_HEADERS</span><span>,</span></span>
+<span class=giallo-l><span class=z-d-2>        READING_BODY</span><span>,</span></span>
+<span class=giallo-l><span class=z-d-2>        DONE</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">void</span><span class="z-l-9 z-d-6"> onReadable</span><span>(</span><span class=z-l-8>SelectionKey</span><span> key</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class=z-l-8>    ReadState</span><span class=z-l-3> state</span><span class=z-d-8> =</span><span> (</span><span>ReadState</span><span>)</span><span class=z-l-3> key</span><span>.</span><span class="z-l-9 z-d-6">attachment</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">    int</span><span class=z-l-3> n</span><span class=z-d-8> =</span><span class=z-l-3> state</span><span>.</span><span class=z-l-3>channel</span><span>.</span><span class="z-l-9 z-d-6">read</span><span>(</span><span class=z-l-3>state</span><span>.</span><span class=z-l-3>buffer</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>n </span><span class=z-d-8>==</span><span class=z-d-8> -</span><span class="z-l-7 z-d-2">1</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        state</span><span>.</span><span class=z-l-3>phase</span><span class=z-d-8> =</span><span class=z-l-3> ReadState</span><span>.</span><span class=z-l-3>Phase</span><span>.</span><span class=z-l-3>DONE</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        key</span><span>.</span><span class="z-l-9 z-d-6">cancel</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span>n </span><span class=z-d-8>==</span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> 数据还不够，本次处理结束；状态留给下一次事件。</span></span>
+<span class=giallo-l><span class=z-l-3>        key</span><span>.</span><span class="z-l-9 z-d-6">interestOps</span><span>(</span><span class=z-l-3>SelectionKey</span><span>.</span><span class=z-l-3>OP_READ</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>    state</span><span>.</span><span class=z-l-3>buffer</span><span>.</span><span class="z-l-9 z-d-6">flip</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span> (</span><span class=z-l-3>state</span><span>.</span><span class=z-l-3>phase</span><span class=z-d-8> ==</span><span class=z-l-3> ReadState</span><span>.</span><span class=z-l-3>Phase</span><span>.</span><span class=z-l-3>READING_HEADERS</span></span>
+<span class=giallo-l><span class=z-d-8>            &&</span><span class="z-l-9 z-d-6"> headersAreComplete</span><span>(</span><span class=z-l-3>state</span><span>.</span><span class=z-l-3>buffer</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        state</span><span>.</span><span class=z-l-3>phase</span><span class=z-d-8> =</span><span class=z-l-3> ReadState</span><span>.</span><span class=z-l-3>Phase</span><span>.</span><span class=z-l-3>READING_BODY</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    parseAvailableBytes</span><span>(</span><span>state</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    state</span><span>.</span><span class=z-l-3>buffer</span><span>.</span><span class="z-l-9 z-d-6">compact</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span> (</span><span>running</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    selector</span><span>.</span><span class="z-l-9 z-d-6">select</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> (</span><span class=z-l-8>SelectionKey</span><span class=z-l-3> key</span><span class="z-l-13 z-d-8"> :</span><span class=z-l-3> selector</span><span>.</span><span class="z-l-9 z-d-6">selectedKeys</span><span>(</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span> (</span><span class=z-l-3>key</span><span>.</span><span class="z-l-9 z-d-6">isReadable</span><span>(</span><span>)</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">            onReadable</span><span>(</span><span>key</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class=z-l-3>    selector</span><span>.</span><span class="z-l-9 z-d-6">selectedKeys</span><span>(</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">clear</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这段代码把原来的“暂停现场”拆成了几个字段：<code>channel</code> 保存连接，<code>buffer</code> 保存已经收到但尚未处理完的数据，<code>phase</code> 保存当前阶段，<code>SelectionKey</code> 则把这份状态挂回 Selector。<code>onReadable</code> 处理一小段数据后就返回；下一次事件到来时，再从同一个 <code>ReadState</code> 继续，而不是恢复原来的 Java 方法调用栈。<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TB</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">本次读取无法继续&lt;br/>请求尚未完成</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">保存阶段、缓冲区和进度&lt;br/>把状态挂到 SelectionKey</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">退出本次处理调用&lt;br/>事件循环处理其他连接</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Selector 报告就绪&lt;br/>取回对应请求状态</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">根据状态继续读取&lt;br/>部分读写后进入下一阶段</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">把后续工作表示成数据</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> B</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">释放处理线程</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> C</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">连接出现事件</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> D</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">分派并恢复处理</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> E</span></span></code></pre><p>图 3：普通调用栈可以退出，请求进度由状态对象承载。就绪只表示“现在值得再试”，不保证一次读取就完成；实际实现还要处理部分读写、EOF、错误、超时和写入背压。<p>事件驱动解决了等待占用线程的问题，但也把原本由调用栈自然维护的局部变量、循环、返回和清理关系，拆成了状态字段、事件分派和回调。事件循环里如果直接调用阻塞库，照样会被堵住。<p>问题就变成了：能不能保留事件驱动的资源利用率，同时让开发者继续按顺序写代码？<h2 id=wu-go-de-ban-fa-bao-liu-diao-yong-zhan-rang-xian-cheng-qu-zhi-xing-bie-de-g><a aria-label="Anchor link for: wu-go-de-ban-fa-bao-liu-diao-yong-zhan-rang-xian-cheng-qu-zhi-xing-bie-de-g" class=zola-anchor href=#wu-go-de-ban-fa-bao-liu-diao-yong-zhan-rang-xian-cheng-qu-zhi-xing-bie-de-g>五、Go 的办法：保留调用栈，让线程去执行别的 G</a></h2><p>Go 给出的答案是：保留每条 goroutine 的调用栈，再让 runtime 把这些 G 安排到 OS 线程上。先看一段读取，process 代表收到数据后的同步处理：<pre class="giallo z-l-code z-d-code"><code data-lang=go><span class=giallo-l><span class="z-l-2 z-d-8">func</span><span class="z-l-9 z-d-6"> work</span><span>(</span><span class="z-l-3 z-d-10">conn</span><span class="z-l-8 z-d-10"> net</span><span>.</span><span class="z-l-8 z-d-10">Conn</span><span>)</span><span class="z-l-8 z-d-8"> error</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    buf</span><span class=z-d-8> :=</span><span class="z-l-9 z-d-6"> make</span><span>(</span><span>[</span><span>]</span><span class="z-l-8 z-d-8">byte</span><span>,</span><span class="z-l-7 z-d-2"> 1024</span><span>)</span></span>
+<span class=giallo-l><span class=z-l-3>    n</span><span>,</span><span class=z-l-3> err</span><span class=z-d-8> :=</span><span class=z-l-3> conn</span><span>.</span><span class="z-l-9 z-d-6">Read</span><span>(</span><span class=z-l-3>buf</span><span>)</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> n</span><span class=z-d-8> ></span><span class="z-l-7 z-d-2"> 0</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        process</span><span>(</span><span class=z-l-3>buf</span><span>[</span><span>:</span><span class=z-l-3>n</span><span>]</span><span>)</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class=z-l-3> err</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>用 <code>go work(conn)</code> 启动后，Read 没数据时，局部状态在哪里？线程怎样离开，又怎样回来？<h3 id=deng-wang-luo-de-shi-goroutine-bu-bi-shi-zhi-xing-ta-de-xian-cheng><a aria-label="Anchor link for: deng-wang-luo-de-shi-goroutine-bu-bi-shi-zhi-xing-ta-de-xian-cheng" class=zola-anchor href=#deng-wang-luo-de-shi-goroutine-bu-bi-shi-zhi-xing-ta-de-xian-cheng>等网络的是 goroutine，不必是执行它的线程</a></h3><p>执行 <code>go work(conn)</code> 时，Go 运行时会创建或复用一条 goroutine，把它交给调度器。它有自己的调用栈，但不需要一条专门的 OS 线程一直陪着它。<p>假设这条 goroutine 正在执行 <code>conn.Read(buf)</code>，而网络数据还没到。Go 网络库会让它暂停等待：<code>work</code> 和 <code>Read</code> 尚未结束的调用栈仍然保留，运行时也记住以后从哪里继续。原来执行它的线程则可以转去执行另一条已经准备好的 goroutine。<p>数据到来后，调度器再给它一次执行机会。运行时恢复保存的执行位置，网络库继续尝试读取；读到数据后，<code>Read</code> 返回，<code>work</code> 才接着调用 <code>process</code>。这不是重新执行一次 <code>work</code>，也不需要重新创建 <code>buf</code>。<p>接下来的图用三个名字描述这个过程：<strong>G 是 goroutine，M 是 OS 线程，P 是线程执行用户 Go 代码所需的一组运行时资源</strong>。M 持有 P，才能执行某个 G。这里最值得关注的是：G1 等网络时可以保留自己的栈，而 M 可以带着 P 转去执行 G2。<p><code>GOMAXPROCS</code> 控制 P 的数量。例如设为 2，就最多有两条 G 同时执行用户 Go 代码；这不意味着程序只有两条 goroutine 或两条 OS 线程，也不意味着 P 就是物理 CPU 核。<h3 id=cong-g1-deng-dai-dao-m-gai-wei-zhi-xing-g2><a aria-label="Anchor link for: cong-g1-deng-dai-dao-m-gai-wei-zhi-xing-g2" class=zola-anchor href=#cong-g1-deng-dai-dao-m-gai-wei-zhi-xing-g2>从 G1 等待，到 M 改为执行 G2</a></h3><p>以 Go 1.26.1 的 Unix socket 路径为例，internal/poll 先尝试非阻塞读取。无数据时，系统调用可返回 EAGAIN，网络库再进入 runtime 等待路径。数据已可用则直接读取；Windows 的底层事件实现不同。<p>需要挂起 G1 时，runtime 协调事件与等待者的关系，保存必要的恢复上下文。M 转到自己的 g0 系统栈安排挂起和调度，再恢复 G2：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TB</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">M1/P0 在 G1 栈上运行&lt;br/>读取暂时无法推进</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">记录 G1 等待关系&lt;br/>保存必要的 sp、pc 等</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">转到 M1 的 g0 系统栈&lt;br/>runtime 将 G1 挂起</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">调度器选中可运行 G2&lt;br/>装入 G2 的执行上下文</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">M1/P0 改在 G2 栈上执行&lt;br/>G1 的用户栈仍保留</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">进入 runtime 等待路径</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> B</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">交给 runtime 调度</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> C</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">寻找下一份工作</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> D</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">恢复另一个 G</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> E</span></span></code></pre><p>图 4：M 不陪 G1 等网络，而是执行 G2。调度器使用 g0，避免依赖正在被挂起和切换的业务栈；就绪竞争也可能使等待取消。<p>网络事件到来，轮询器找到 G1，使它从 waiting 变为 runnable。某条持有 P 的 M 选中它后，恢复上下文，沿网络库的等待返回链重新检查并推进读取，最终回到 work 执行 process。承载它的 M 可以改变。<p>恢复执行的线程不一定是原来那条线程，但 G 保留的调用栈仍属于同一份未完成的工作。<h3 id=zhe-fen-bian-li-xu-yao-runtime-guan-li-shen-me><a aria-label="Anchor link for: zhe-fen-bian-li-xu-yao-runtime-guan-li-shen-me" class=zola-anchor href=#zhe-fen-bian-li-xu-yao-runtime-guan-li-shen-me>这份便利需要 runtime 管理什么？</a></h3><p>G 的栈可以从小空间开始，按需增长。增长时可能分配更大的栈，复制使用中的部分并调整指针；普通暂停切换通常不复制栈。存活栈及其中可达的引用也参与 GC 相关管理。<p>函数正常返回，defer 执行后，runtime 清理 G，按规则复用管理对象和起始栈，或释放不适合保留的栈。G 结束不要求销毁 M，相关堆对象仍由 GC 按可达性处理。一直没有退出条件的 G 也不会因“轻量”就自动消失。<p>网络等待不代表所有阻塞都能只停 G。某些系统调用或 cgo 会占住 M，runtime 需要移交或回收 P，让其他 M 继续；现代 Go 还支持有边界的异步抢占，应对长时间运行的 Go 计算。<p>Go 用每个 G 的调用栈和 runtime 管理，换来了接近普通同步代码的暂停体验。Rust 走的是另一条路：不保存整条调用栈，而是把未完成的计算拆成状态，让调度与计算彼此分开。<h2 id=liu-rust-ba-yun-xing-shi-bian-jie-jiao-gei-ying-yong><a aria-label="Anchor link for: liu-rust-ba-yun-xing-shi-bian-jie-jiao-gei-ying-yong" class=zola-anchor href=#liu-rust-ba-yun-xing-shi-bian-jie-jiao-gei-ying-yong>六、Rust 把运行时边界交给应用</a></h2><p>Rust 早期也支持绿色线程。2014 年的 RFC 0230 提议移除标准库中的统一运行时，理由不是有栈方案“性能不行”，而是原生线程与绿色线程对 I/O、调度和嵌入环境的要求不同；把它们强行塞进一套标准接口，会让普通系统代码承担额外的运行时耦合。<p>大量并发 I/O 的需求仍在。2016 年的 Future 设计选择用可组合的状态对象表示异步计算，尽量接近手写状态机，不强制每层操作都单独分配、入队和调度。2019 年 Rust 1.39 稳定 async/await，再把控制流转换交给编译器。<p>接下来用一次 HTTP 请求把这个转换具体化：先取得响应，再读取正文。编译器负责生成可恢复的计算，Tokio 负责安排推进，reqwest 负责 HTTP 操作。<h2 id=qi-rust-future-rang-diao-yong-fan-hui-ba-jin-du-liu-xia-lai><a aria-label="Anchor link for: qi-rust-future-rang-diao-yong-fan-hui-ba-jin-du-liu-xia-lai" class=zola-anchor href=#qi-rust-future-rang-diao-yong-fan-hui-ba-jin-du-liu-xia-lai>七、Rust Future：让调用返回，把进度留下来</a></h2><p>这段代码看起来仍是顺序执行，但它的等待方式已经变了：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">async</span><span class="z-l-2 z-d-8"> fn</span><span class="z-l-9 z-d-6"> fetch_data</span><span>(</span><span class=z-l-3>url</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Result</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>,</span><span class=z-l-3> reqwest</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Error</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> resp</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> reqwest</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">get</span><span>(</span><span class=z-l-3>url</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class=z-l-3> resp</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">text</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Ok</span><span>(</span><span class=z-l-3>text</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>第一个 <code>await</code> 等到响应，第二个 <code>await</code> 收集完整正文。调用 <code>fetch_data(url)</code> 只会构造 Future，不会立刻执行函数体；真正的推进要等调用者调用它的 <code>poll</code>。在 Tokio 中，执行器推进顶层 Future，父 Future 在 <code>await</code> 处推进子 Future，并不是每层异步调用都各自成为一个调度任务。<h3 id=deng-dai-shi-future-liu-xia-de-shi-zhuang-tai-bu-shi-yi-fen-zhuan-shu-diao-yong-zhan><a aria-label="Anchor link for: deng-dai-shi-future-liu-xia-de-shi-zhuang-tai-bu-shi-yi-fen-zhuan-shu-diao-yong-zhan" class=zola-anchor href=#deng-dai-shi-future-liu-xia-de-shi-zhuang-tai-bu-shi-yi-fen-zhuan-shu-diao-yong-zhan>等待时，Future 留下的是状态，不是一份专属调用栈</a></h3><p>这份计算可以概括成三个阶段：<table><thead><tr><th>阶段<th>需要保留什么？<tbody><tr><td>尚未开始<td>传入的 url<tr><td>等待响应<td>请求子 Future 及其进度<tr><td>读取正文<td>正文子 Future 及其进度；Response 已移入该子操作</table><p>子操作返回 Ready，父状态机取得结果继续执行；返回 Pending，父状态机保存阶段并返回，本轮调用帧随之退出。网络事件触发通知后，执行器再次调用 poll，状态机进入原来的阶段，而不是恢复一份旧调用栈。<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TB</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">执行器调用 Future.poll&lt;br/>按当前阶段推进子操作</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">子操作暂时不能完成&lt;br/>父层保存阶段并返回 Pending</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">本轮调用帧退出&lt;br/>Future 仍持有进度与数据</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">事件通过 Waker 通知 task&lt;br/>执行器安排再次 poll</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">等待条件未满足</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> B</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">交还执行权</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> C</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">等待路径已安排通知</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> D</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">沿保存阶段继续</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> A</span></span></code></pre><p>图 5：Rust 的正常等待路径。运行时安排顶层推进，父子 Future 逐层调用；图中合并了 HTTP 库内部的等待与通知转接。<p>把观察点停在让出执行权的瞬间，两种保存方式的区别是：<table><thead><tr><th>此刻观察什么？<th>Go goroutine<th>Rust Future<tbody><tr><td>未完成的调用现场<td>G 的专属调用栈仍保留<td>本轮 poll 的调用帧已退出<tr><td>进度保存在哪里？<td>调用栈与恢复上下文<td>阶段、字段和当前子 Future<tr><td>再次执行时做什么？<td>恢复上下文，继续原调用<td>新调用 poll，按阶段进入对应路径</table><p>这两种方案都能让线程去处理其他工作，区别在于“暂停现场”放在哪里。Go 为每个 G 保留可恢复的调用栈；Rust 让本轮 <code>poll</code> 返回，把阶段、数据和子 Future 留在状态对象里。这样子计算可以直接组合进父 Future，不必因为调用层级增加而自动增加调度任务。<p>当然，状态、连接和正文缓冲仍要占内存。省掉专属栈，不等于消除等待中的资源占用。<h3 id=sheng-xia-zhuan-shu-zhan-ye-ba-bian-jie-jiao-gei-kai-fa-zhe><a aria-label="Anchor link for: sheng-xia-zhuan-shu-zhan-ye-ba-bian-jie-jiao-gei-kai-fa-zhe" class=zola-anchor href=#sheng-xia-zhuan-shu-zhan-ye-ba-bian-jie-jiao-gei-kai-fa-zhe>省下专属栈，也把边界交给开发者</a></h3><p>Rust 不会让所有普通函数都能透明暂停。异步边界要显式表达，<code>poll</code> 要及时返回；如果其中执行同步阻塞或长计算，工作线程仍会被占住。内部状态还可能包含借用，因此需要 Pin 提供地址稳定约束；任务取消则按所有权清理状态，不会撤回已经发出的请求。<p>Future 的角色与 poll 的调用方向、变量如何保存、Waker 怎样通知，以及 Pin 和取消的边界，另见详细篇：<a href=https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/>《Rust 无栈协程如何暂停和恢复？》</a>。<h2 id=ba-wei-shen-me-wu-zhan-xie-cheng-shi-yi-bu-i-o-de-ji-shu-zui-you-jie><a aria-label="Anchor link for: ba-wei-shen-me-wu-zhan-xie-cheng-shi-yi-bu-i-o-de-ji-shu-zui-you-jie" class=zola-anchor href=#ba-wei-shen-me-wu-zhan-xie-cheng-shi-yi-bu-i-o-de-ji-shu-zui-you-jie>八、为什么无栈协程是异步 I/O 的技术最优解？</a></h2><p>把前面的机制放在一起，可以用五个标准检验这个判断：等待时占多少内存，恢复时要付出什么执行成本，异步操作能否组合，是否绑定统一运行时，以及资源生命周期能否交给类型系统管理。<table><thead><tr><th>选择<th>对异步 I/O 的收益<th>付出什么<tbody><tr><td>以 Future 字段保存跨暂停状态<td>不必为每个等待任务准备可挂起的专属调用栈；状态大小由实际字段决定<td>Future 状态、连接和缓冲区仍占内存，复杂状态也可能变大<tr><td>父层直接调用子 Future.poll<td>异步操作可以组合，调用层级增加不必自动增加调度任务<td>暂停能力沿调用关系显式传播，代码需要遵守异步边界<tr><td>编译成状态机而不是保存可挂起协程栈<td>等待时只保留跨暂停所需的状态；正常路径可被编译器内联和优化，不需要通用的栈切换机制<td>编译时间、代码体积和状态机分支可能增加；不能据此保证每个场景都更快<tr><td>用 poll 与 Waker 划分推进、通知<td>线程等待网络时可以去处理其他任务，不依赖忙等待<td>需要运行时和 I/O 驱动配合，poll 必须及时返回<tr><td>用所有权管理 Future 生命周期<td>取消、错误和资源回收有清晰的析构边界<td>drop 不会撤回已经发出的 I/O；阻塞调用也不会自动变成异步</table><p>Go 优先保留普通调用链的透明暂停；Java 21 的虚拟线程也选择保留 Thread API 与可恢复调用栈，在适合的阻塞路径上卸载、再挂载。它们并非 Rust 无栈方案之前的过渡版本，而是优先目标不同。<p>Rust 接受显式异步边界，让编译器生成可恢复的计算，让库提供通知与 I/O，让应用选择调度方式。使用 Tokio 时，程序当然仍依赖运行时；区别在于 Rust 规定了 Future 的推进协议，却没有把某一套统一的调度和 I/O 运行时绑定到所有程序。<p>Future 状态通常只保留跨暂停所需的字段，<code>poll</code> 沿编译器生成的状态机推进，也不需要恢复一条透明的跨层调用栈。实际内存和速度仍取决于状态大小、编译优化、运行时实现、I/O 库和负载。<p>无栈协程不是所有并发问题的答案。它之所以适合异步 I/O，是因为网络请求的大部分时间都在等待，真正需要 CPU 执行的部分相对短；把等待中的工作表示成状态，正好能让有限的线程反复处理更多可运行任务。<p>线程池复用执行环境，事件驱动把进度写成状态，Go 为每个 G 保留调用栈，Rust 则把 Future 编译成可推进的状态机。以后再看到 <code>await</code>、<code>poll</code> 或“协程栈”这些词，可以先问两个问题：工作停在哪里？谁负责让它继续？答案通常比“有栈还是无栈”这个标签更能说明一个并发模型的真实代价。<h2 id=can-kao-zi-liao><a aria-label="Anchor link for: can-kao-zi-liao" class=zola-anchor href=#can-kao-zi-liao>参考资料</a></h2><ol><li>Java 线程池的工作机制：<a rel="noopener noreferrer external" href=https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html target=_blank>https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/concurrent/ThreadPoolExecutor.html</a><li>Go runtime 的 G/M/P 与系统栈：<a rel="noopener noreferrer external" href=https://go.dev/src/runtime/HACKING target=_blank>https://go.dev/src/runtime/HACKING</a><li>go1.26.1 的挂起、调度与回收：<a rel="noopener noreferrer external" href=https://github.com/golang/go/blob/go1.26.1/src/runtime/proc.go target=_blank>https://github.com/golang/go/blob/go1.26.1/src/runtime/proc.go</a><li>Rust RFC 0230：移除统一运行时的提案：<a rel="noopener noreferrer external" href=https://rust-lang.github.io/rfcs/0230-remove-runtime.html target=_blank>https://rust-lang.github.io/rfcs/0230-remove-runtime.html</a><li>2016 年的零成本 Future 设计：<a rel="noopener noreferrer external" href=https://aturon.github.io/blog/2016/08/11/futures/ target=_blank>https://aturon.github.io/blog/2016/08/11/futures/</a><li>Rust await 的推进与恢复语义：<a rel="noopener noreferrer external" href=https://doc.rust-lang.org/reference/expressions/await-expr.html target=_blank>https://doc.rust-lang.org/reference/expressions/await-expr.html</a><li>Java 虚拟线程的设计目标：<a rel="noopener noreferrer external" href=https://openjdk.org/jeps/444 target=_blank>https://openjdk.org/jeps/444</a></ol></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/java/>Java</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/cao-zuo-xi-tong/>操作系统</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/bing-fa/>并发</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/go/>Go</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xie-cheng/>协程</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/><span class=mr-1.5>‹</span><span>Rust 无栈协程如何暂停和恢复？从 Future 与 poll 走完一次 HTTP 请求</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian/><span>【RPI源码拆解】Agent 源码看不懂？先跟着一条消息走一遍</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

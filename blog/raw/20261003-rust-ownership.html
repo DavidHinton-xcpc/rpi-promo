@@ -1,0 +1,643 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Rust 所有权：为什么值是我的，我却不能改？ | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Rust 所有权：为什么值是我的，我却不能改？" property=og:title><meta content="从移动后不能用、有所有权却不能修改这些常见困惑出发，解释 Rust 的所有权、借用和可变性，再用七道小题检查理解。" name=description><meta content="从移动后不能用、有所有权却不能修改这些常见困惑出发，解释 Rust 的所有权、借用和可变性，再用七道小题检查理解。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261003-rust-ownership/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261003-rust-ownership/ rel=canonical><meta content=article property=og:type><meta content=2026-10-03T00:00:00+00:00 property=article:published_time><meta content=Rust property=article:tag><meta content=学习笔记 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Rust 所有权：为什么值是我的，我却不能改？" name=twitter:title><meta content="从移动后不能用、有所有权却不能修改这些常见困惑出发，解释 Rust 的所有权、借用和可变性，再用七道小题检查理解。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Rust 所有权：为什么值是我的，我却不能改？",
+  "description": "从移动后不能用、有所有权却不能修改这些常见困惑出发，解释 Rust 的所有权、借用和可变性，再用七道小题检查理解。",
+  "url": "https://blog.bigfisharc.cn/blog/20261003-rust-ownership/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261003-rust-ownership/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-03T00:00:00+00:00",
+  "dateModified": "2026-10-03T00:00:00+00:00",
+  "keywords": "Rust, 学习笔记",
+  "wordCount": 4035,
+  "timeRequired": "PT10M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Rust 所有权：为什么值是我的，我却不能改？", "item": "https://blog.bigfisharc.cn/blog/20261003-rust-ownership/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Rust 所有权：为什么值是我的，我却不能改？</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-03T00:00:00+00:00>2026年10月3日</time><span class=middot></span><time datetime=PT0H10M0S>10 分钟</time><span class=middot></span><span>4,035 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xue-xi-bi-ji/>#学习笔记</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261003-rust-ownership/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-fen-qing-san-ge-wen-ti>先分清三个问题</a><li class=ps-0.5><a class="no-underline hover:underline" href=#1-huan-ge-bian-liang-jie-zhu-yuan-lai-de-bian-liang-jiu-bu-neng-yong-liao>1. 换个变量接住，原来的变量就不能用了</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-wei-shen-me-zheng-shu-you-mei-zhe-ge-wen-ti>2. 为什么整数又没这个问题？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-han-shu-zhi-shi-da-yin-yi-xia-wei-shen-me-ba-zi-fu-chuan-na-zou-liao>3. 函数只是打印一下，为什么把字符串拿走了？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#4-zhi-gui-wo-wei-shen-me-huan-yao-mut>4. 值归我，为什么还要 mut？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#5-bu-na-zou-suo-you-quan-ye-ke-yi-xiu-gai>5. 不拿走所有权，也可以修改</a><li class=ps-0.5><a class="no-underline hover:underline" href=#6-wei-shen-me-du-zhao-du-zhao-jiu-bu-neng-gai-liao>6. 为什么读着读着，就不能改了？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#7-fan-hui-yin-yong-wei-shen-me-ye-bu-xing>7. 返回引用，为什么也不行？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#8-da-yin-liao-yi-bian-ji-he-ji-he-zen-me-mei-liao>8. 打印了一遍集合，集合怎么没了？</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#for-hui-xian-ba-you-bian-de-dong-xi-bian-cheng-die-dai-qi>for 会先把右边的东西变成迭代器</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhi-xiang-kan-yi-bian-jiu-jie-yong-ji-he>只想看一遍，就借用集合</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xiang-gai-ji-he-li-de-yuan-su-jiu-yong-ke-bian-jie-yong>想改集合里的元素，就用可变借用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#na-an-zhi-bian-li-you-shen-me-yong>那按值遍历有什么用？</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#9-arc-ke-yi-gong-xiang-wei-shen-me-huan-yao-clone>9. Arc 可以共享，为什么还要 clone？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#liu-ji-dao-ti-shi-shi-neng-bu-neng-shuo-chu-yuan-yin>留几道题，试试能不能说出原因</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-1-xiang-tong-de-fu-zhi-jie-guo-wei-shen-me-bu-tong>题目 1：相同的赋值，结果为什么不同？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-2-zhi-suan-chang-du-xu-yao-na-zou-zi-fu-chuan-ma>题目 2：只算长度，需要拿走字符串吗？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-3-suo-you-quan-yi-jing-zhuan-yi-wei-shen-me-bu-neng-push>题目 3：所有权已经转移，为什么不能 push？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-4-yin-yong-bian-liang-mei-xie-mut-neng-xiu-gai-shu-ju-ma>题目 4：引用变量没写 mut，能修改数据吗？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-5-zhi-huan-ge-shun-xu-wei-shen-me-jie-guo-bu-tong>题目 5：只换个顺序，为什么结果不同？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-6-bian-li-jie-shu-hou-huan-yao-yong-ji-he>题目 6：遍历结束后还要用集合</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ti-mu-7-zhi-chi-gong-xiang-de-arc-ye-hui-bei-yi-dong-ma>题目 7：支持共享的 Arc，也会被移动吗？</a></ul></ul></details></nav><section><p>读 Rust 代码时，很容易卡在这样两行上：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> tools</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> build_tools</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>ctx</span><span>,</span><span class=z-l-3> args</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> tools</span><span class=z-d-8> =</span><span class=z-l-3> tools</span><span>;</span></span></code></pre><p>同一个名字怎么能声明两次？第二行已经拿到了所有权，为什么还要写 <code>mut</code>？既然东西归我，难道还不能改吗？<p>如果之前主要写 Java、C# 或 JavaScript，这种困惑很自然。我们习惯了把对象交给另一个变量，再从任何一个变量修改它。Rust 把这里的几件事分开了，需要稍微换一下思路。<p>这篇笔记从这些具体问题讲起。先看常见场景，最后留几道题，可以自己判断一下，不用急着记术语。</p><span id=continue-reading></span><h2 id=xian-fen-qing-san-ge-wen-ti><a aria-label="Anchor link for: xian-fen-qing-san-ge-wen-ti" class=zola-anchor href=#xian-fen-qing-san-ge-wen-ti>先分清三个问题</a></h2><p>看到一段 Rust 代码，可以先问：<ul><li><strong>所有权</strong>：谁持有这个值，负责在不再需要时释放它？<li><strong>借用</strong>：谁临时使用这个值？<li><strong>可变性</strong>：当前使用方式是否允许修改它？</ul><p>拥有一个值，并不意味着当前变量就能修改它。把值交给别人，也不一定是在复制数据。后面的报错，大多能从这三个问题里找到原因。<h2 id=1-huan-ge-bian-liang-jie-zhu-yuan-lai-de-bian-liang-jiu-bu-neng-yong-liao><a aria-label="Anchor link for: 1-huan-ge-bian-liang-jie-zhu-yuan-lai-de-bian-liang-jiu-bu-neng-yong-liao" class=zola-anchor href=#1-huan-ge-bian-liang-jie-zhu-yuan-lai-de-bian-liang-jiu-bu-neng-yong-liao>1. 换个变量接住，原来的变量就不能用了</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class=z-l-3> a</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 可以</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 编译错误：a 的值已经被移动</span></span></code></pre><p>第一次遇到这个错误，可能会觉得：我只是赋了个值，怎么就不能用了？<p><code>String</code> 管理着堆上的字符串数据。这里的赋值把所有权从 <code>a</code> 转移给了 <code>b</code>，没有复制字符串内容。转移之后，<code>a</code> 就不能再访问这个值。<p>为什么要这样规定？如果两个变量都独立负责释放同一块内存，程序就可能重复释放它。Rust 在编译时明确谁负责这份数据。<p>确实需要两个独立的字符串时，可以写：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class=z-l-3> a</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">, </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>这次 <code>clone()</code> 复制了内容，两个字符串各自管理自己的数据。<h2 id=2-wei-shen-me-zheng-shu-you-mei-zhe-ge-wen-ti><a aria-label="Anchor link for: 2-wei-shen-me-zheng-shu-you-mei-zhe-ge-wen-ti" class=zola-anchor href=#2-wei-shen-me-zheng-shu-you-mei-zhe-ge-wen-ti>2. 为什么整数又没这个问题？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 10</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class=z-l-3> a</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">, </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 可以</span></span></code></pre><p>同样是 <code>let b = a</code>，结果却不同。关键在类型：整数实现了 <code>Copy</code>，这里复制的是数值，<code>a</code> 仍然有效。<p>整数、布尔值、浮点数、字符都是常见的 <code>Copy</code> 类型。<code>String</code> 和 <code>Vec</code> 则不是。<p>为什么要区分？这些简单值可以直接复制，不需要像 <code>String</code> 那样管理堆上的资源。但不要把它记成“栈上的都能复制”：赋值时能否保留原变量，要看类型有没有实现 <code>Copy</code>。<p>所以，只看赋值这一行还不够，也要看变量是什么类型。<h2 id=3-han-shu-zhi-shi-da-yin-yi-xia-wei-shen-me-ba-zi-fu-chuan-na-zou-liao><a aria-label="Anchor link for: 3-han-shu-zhi-shi-da-yin-yi-xia-wei-shen-me-ba-zi-fu-chuan-na-zou-liao" class=zola-anchor href=#3-han-shu-zhi-shi-da-yin-yi-xia-wei-shen-me-ba-zi-fu-chuan-na-zou-liao>3. 函数只是打印一下，为什么把字符串拿走了？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> show</span><span>(</span><span class=z-l-3>text</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    show</span><span>(</span><span class=z-l-3>text</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 编译错误</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>函数体确实只打印了字符串，但参数写的是 <code>String</code>。这个签名表示：函数接收字符串的所有权。<p>为什么调用后不能再用？传参和赋值遵循相同的移动规则。字符串进入 <code>show</code> 后，由参数 <code>text</code> 持有，函数结束时会被释放。<p>如果只需要读取，可以借用：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> show</span><span>(</span><span class=z-l-3>text</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    show</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>text</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 可以</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里 <code>&text</code> 在调用时可以转换为 <code>&str</code>。函数临时读取字符串，所有权仍在调用方。读取文本的接口经常用 <code>&str</code>，因为它也能接收字符串字面量等文本切片。<p>遇到“调用后变量不能用”的报错，先看函数签名。很多时候需要的是借用，不必马上加 <code>clone()</code>。<h2 id=4-zhi-gui-wo-wei-shen-me-huan-yao-mut><a aria-label="Anchor link for: 4-zhi-gui-wo-wei-shen-me-huan-yao-mut" class=zola-anchor href=#4-zhi-gui-wo-wei-shen-me-huan-yao-mut>4. 值归我，为什么还要 mut？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 编译错误</span></span></code></pre><p>这段里的 <code>text</code> 确实拥有字符串。问题在于，它是一个不可变绑定，不能通过它修改字符串。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 可以</span></span></code></pre><p>为什么所有权还不够？所有权回答谁管理值，<code>mut</code> 表达当前绑定允许修改。Rust 不会因为值归你，就默认你准备修改它。<p>也可以把已有的值交给一个可变的新绑定：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class=z-l-3> text</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>第二行叫变量遮蔽。右边是旧变量，左边是同名的新变量。它接收旧值的所有权，并被声明为可变。字符串内容没有因此复制。<p>这就解释了开头的两行。如果中间没有别的操作，一般也可以直接写成：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> tools</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> build_tools</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>ctx</span><span>,</span><span class=z-l-3> args</span><span>)</span><span>;</span></span></code></pre><h2 id=5-bu-na-zou-suo-you-quan-ye-ke-yi-xiu-gai><a aria-label="Anchor link for: 5-bu-na-zou-suo-you-quan-ye-ke-yi-xiu-gai" class=zola-anchor href=#5-bu-na-zou-suo-you-quan-ye-ke-yi-xiu-gai>5. 不拿走所有权，也可以修改</a></h2><p>有时希望函数帮忙修改字符串，修改完以后自己继续用：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> append</span><span>(</span><span class=z-l-3>text</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class="z-l-8 z-d-10"> String</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    append</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> text</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> hello world</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>&mut String</code> 是可变引用。函数临时获得修改能力，没有取得字符串的所有权。<p>为什么这里用可变借用？因为调用方还要保留字符串，而函数需要修改它。对于这里的普通字符串变量，调用方也要声明 <code>mut</code>，才能创建这个可变借用。<table><thead><tr><th>参数<th>函数获得什么<tbody><tr><td><code>String</code><td>字符串的所有权<tr><td><code>&String</code><td>临时读取字符串的引用<tr><td><code>&mut String</code><td>临时修改字符串的引用</table><p>还有一个容易混淆的细节：引用变量自己不一定需要写 <code>mut</code>。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> number</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 1</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> reference</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> number</span><span>;</span></span>
+<span class=giallo-l><span class=z-d-8>*</span><span class=z-l-3>reference</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 2</span><span>;</span></span></code></pre><p><code>reference</code> 没有声明为可变，但它的类型是可变引用，所以能修改指向的数据。<code>let mut reference</code> 控制的是能否给引用变量重新赋值。<p>另外，<code>Cell</code>、<code>RefCell</code>、<code>Mutex</code> 等类型提供了内部可变性，也可以通过不可变绑定修改内部数据。因此，“修改一定要在变量前写 <code>mut</code>”不是完整的规则。<h2 id=6-wei-shen-me-du-zhao-du-zhao-jiu-bu-neng-gai-liao><a aria-label="Anchor link for: 6-wei-shen-me-du-zhao-du-zhao-jiu-bu-neng-gai-liao" class=zola-anchor href=#6-wei-shen-me-du-zhao-du-zhao-jiu-bu-neng-gai-liao>6. 为什么读着读着，就不能改了？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> reader</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>text</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 编译错误</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">reader</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p><code>reader</code> 后面还要使用，因此这次不可变借用仍然有效。而 <code>push_str</code> 需要可变借用，两者发生了冲突。<p>为什么不能同时存在？例如，往字符串追加内容可能导致重新分配内存。如果允许保留旧引用再修改，引用就可能失效。Rust 的普通借用规则要求：对于同一份数据，可以同时有多个不可变借用，或者一个可变借用。<p>把读取放到修改之前，就可以：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> reader</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>text</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">reader</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> reader 最后一次使用</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>引用变量还在作用域里，但借用通常能在最后一次使用之后结束。遇到借用冲突时，可以检查：这个引用后面是否真的还需要使用？<h2 id=7-fan-hui-yin-yong-wei-shen-me-ye-bu-xing><a aria-label="Anchor link for: 7-fan-hui-yin-yong-wei-shen-me-ye-bu-xing" class=zola-anchor href=#7-fan-hui-yin-yong-wei-shen-me-ye-bu-xing>7. 返回引用，为什么也不行？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> make_text</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">String</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-d-8>    &</span><span class=z-l-3>text</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这段不能编译。局部变量 <code>text</code> 会在函数结束时被释放，返回它的引用，调用方就会拿到指向失效数据的引用。<p>为什么不能加一个生命周期标记解决？生命周期描述引用与数据之间的有效关系，不能让已经要被释放的局部变量活得更久。<p>这里直接返回值就行：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> make_text</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> String</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    text</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> make_text</span><span>(</span><span>)</span><span>;</span></span></code></pre><p>所有权转移给调用方，字符串不会在函数结束时被释放。返回 <code>String</code> 也不意味着必须复制一遍字符串内容。<h2 id=8-da-yin-liao-yi-bian-ji-he-ji-he-zen-me-mei-liao><a aria-label="Anchor link for: 8-da-yin-liao-yi-bian-ji-he-ji-he-zen-me-mei-liao" class=zola-anchor href=#8-da-yin-liao-yi-bian-ji-he-ji-he-zen-me-mei-liao>8. 打印了一遍集合，集合怎么没了？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> names</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Bob</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> names</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">names:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 编译错误</span></span></code></pre><p>如果你以前写 Java 或 JavaScript，看到这里可能会觉得很别扭：循环里没有删除元素，没有修改集合，只是打印了一下，为什么集合就不能用了？<p>这里说的“没了”，是原来的 <code>names</code> 不能继续使用，并不是遍历把一个可用的集合变成了空集合。所有权在进入循环时就已经转移了。<h3 id=for-hui-xian-ba-you-bian-de-dong-xi-bian-cheng-die-dai-qi><a aria-label="Anchor link for: for-hui-xian-ba-you-bian-de-dong-xi-bian-cheng-die-dai-qi" class=zola-anchor href=#for-hui-xian-ba-you-bian-de-dong-xi-bian-cheng-die-dai-qi>for 会先把右边的东西变成迭代器</a></h3><p>理解这段代码，可以先把 <code>for</code> 想成下面这种写法。这不是编译器展开的全部细节，但能看清所有权往哪里走：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> iterator</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> IntoIterator</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">into_iter</span><span>(</span><span class=z-l-3>names</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">while</span><span class="z-l-2 z-d-8"> let</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>name</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> iterator</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">next</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>关键在第一行。<code>names</code> 的类型是 <code>Vec&lt;String></code>，按值调用 <code>into_iter</code> 会把整个 <code>Vec</code> 的所有权交给迭代器。从这一刻开始，原来的变量 <code>names</code> 就不能再使用了，甚至不需要等到循环执行完。<p>之后每次调用 <code>next()</code>，迭代器会取出一个 <code>String</code>，把它的所有权交给这一轮的 <code>name</code>。这里没有克隆字符串内容。<p>在这个例子中，<code>println!</code> 只是借用 <code>name</code> 来格式化输出。打印结束后，<code>name</code> 仍然持有字符串；这一轮循环结束时，<code>name</code> 被释放，对应的字符串也随之释放。<p>所以，即使循环体只打印，外面的集合仍然已经被移动。Rust 根据你选择的遍历方式处理所有权，不会因为循环体看起来只读取，就自动改成借用。<h3 id=zhi-xiang-kan-yi-bian-jiu-jie-yong-ji-he><a aria-label="Anchor link for: zhi-xiang-kan-yi-bian-jiu-jie-yong-ji-he" class=zola-anchor href=#zhi-xiang-kan-yi-bian-jiu-jie-yong-ji-he>只想看一遍，就借用集合</a></h3><p>如果后面还要用 <code>names</code>，可以在集合前加上 <code>&</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class=z-l-3>names</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">names:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 可以</span></span></code></pre><p>这次循环处理的是 <code>&Vec&lt;String></code>，没有拿走集合。每轮的 <code>name</code> 是 <code>&String</code>，也就是指向集合中某个元素的不可变引用。<p>可以把类型明确写出来观察：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class=z-l-3>names</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> name</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8> =</span><span class=z-l-3> name</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>打印时没有复制字符串，也没有把元素从集合里取走。循环结束后，集合和里面的元素都还在。<p>这个写法也常写成：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> names</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>对于这里的 <code>Vec</code>，<code>&names</code> 和 <code>names.iter()</code> 都是在借用元素进行遍历。只读一遍时，通常不需要为了保留集合而写 <code>names.clone()</code>。<h3 id=xiang-gai-ji-he-li-de-yuan-su-jiu-yong-ke-bian-jie-yong><a aria-label="Anchor link for: xiang-gai-ji-he-li-de-yuan-su-jiu-yong-ke-bian-jie-yong" class=zola-anchor href=#xiang-gai-ji-he-li-de-yuan-su-jiu-yong-ke-bian-jie-yong>想改集合里的元素，就用可变借用</a></h3><p>如果想给每个名字加上感叹号，可以这样写：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> names</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> names</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    name</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">!</span><span class="z-l-12 z-d-5">'</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">names:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> ["Alice!"]</span></span></code></pre><p>这次每轮的 <code>name</code> 是 <code>&mut String</code>，所以修改的是集合里的原字符串。它也可以写成 <code>names.iter_mut()</code>。<p>注意，循环里的 <code>name</code> 不需要声明成 <code>mut name</code>。可变引用本身已经允许修改指向的数据，这和前面 <code>reference</code> 的例子是同一个道理。<p>不过，在这种循环中，不能同时调用 <code>names.push(...)</code>：迭代器正在可变借用集合中的元素，再修改集合结构会产生借用冲突。扩容还可能改变元素所在的内存位置。如果需要新增元素，可以先收集待添加的值，等循环结束后再追加。<p>把三种方式放在一起，区别会更清楚：<table><thead><tr><th>写法<th>每轮拿到的类型（以 <code>Vec&lt;String></code> 为例）<th>循环后还能用原集合吗？<tbody><tr><td><code>for name in names</code><td><code>String</code><td>不能，集合已被移动<tr><td><code>for name in &names</code> 或 <code>names.iter()</code><td><code>&String</code><td>能，元素没有被取走<tr><td><code>for name in &mut names</code> 或 <code>names.iter_mut()</code><td><code>&mut String</code><td>能，元素可能被修改</table><h3 id=na-an-zhi-bian-li-you-shen-me-yong><a aria-label="Anchor link for: na-an-zhi-bian-li-you-shen-me-yong" class=zola-anchor href=#na-an-zhi-bian-li-you-shen-me-yong>那按值遍历有什么用？</a></h3><p>如果集合已经不需要了，或者你想把元素交给另一个地方，按值遍历就很合适：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> names</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Bob</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> selected</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Vec</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> names</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> name</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">starts_with</span><span>(</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">A</span><span class="z-l-12 z-d-5">'</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        selected</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class=z-l-3>name</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">selected:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> ["Alice"]</span></span></code></pre><p>这里把符合条件的字符串直接移动到 <code>selected</code>，不需要克隆内容。被选中的 <code>name</code> 已经移走，不会在这一轮结束时释放；没有选中的字符串则会在对应那一轮结束时释放。<p>即使提前 <code>break</code>，原来的 <code>names</code> 也不会恢复可用：整个集合早已交给迭代器，退出循环时，迭代器会释放尚未取出的元素。<p>还有个常见误会：如果元素是整数，集合是不是就能继续用了？<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> numbers</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> number</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> numbers</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">number</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">numbers:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 仍然是编译错误</span></span></code></pre><p>整数实现了 <code>Copy</code>，但 <code>Vec&lt;i32></code> 没有实现 <code>Copy</code>。被移动的是整个集合，元素能复制并不能阻止这次移动。<p>如果想保留集合，同时让每轮拿到一个整数值，可以用：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> number</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> numbers</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">copied</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> number 是 i32，来自对借用元素的复制</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">number</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>选择遍历方式时，先问自己：后面还要不要这个集合？这一轮需要的是元素本身，还是它的引用？这两个问题通常比“编译器报错后该加什么符号”更容易判断。<h2 id=9-arc-ke-yi-gong-xiang-wei-shen-me-huan-yao-clone><a aria-label="Anchor link for: 9-arc-ke-yi-gong-xiang-wei-shen-me-huan-yao-clone" class=zola-anchor href=#9-arc-ke-yi-gong-xiang-wei-shen-me-huan-yao-clone>9. Arc 可以共享，为什么还要 clone？</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">sync</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Arc</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Arc</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class=z-l-3> a</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 编译错误</span></span></code></pre><p><code>Arc</code> 支持共享，但这个赋值仍然移动了 <code>Arc</code> 本身。需要两个持有者，就要明确克隆句柄：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Arc</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Arc</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>a</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">, </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>为什么这里的克隆不会复制字符串？<code>Arc::clone</code> 增加引用计数，两个指针仍然指向同一份底层数据。最后一个持有者释放时，数据才会释放。<table><thead><tr><th>操作<th>结果<tbody><tr><td><code>String::clone()</code><td>复制字符串内容，得到独立字符串<tr><td><code>Arc::clone(&a)</code><td>增加引用计数，共享底层数据</table><p>这也是项目代码中“先创建，再 clone 给不同组件”的常见原因：每个组件需要持有一个句柄，又必须连接到同一份状态。创建两次通常会得到两份独立状态，效果不同。<p>不过，共享持有不代表能随意修改。需要多个地方共享修改的数据时，常见做法是用 <code>Arc&lt;Mutex&lt;T>></code>，通过锁取得访问能力。<h2 id=liu-ji-dao-ti-shi-shi-neng-bu-neng-shuo-chu-yuan-yin><a aria-label="Anchor link for: liu-ji-dao-ti-shi-shi-neng-bu-neng-shuo-chu-yuan-yin" class=zola-anchor href=#liu-ji-dao-ti-shi-shi-neng-bu-neng-shuo-chu-yuan-yin>留几道题，试试能不能说出原因</a></h2><p>每道题都先判断能否编译，再解释原因。如果不能编译，尝试做最小修改。能把原因说清楚，比只把报错消掉更有用。<h3 id=ti-mu-1-xiang-tong-de-fu-zhi-jie-guo-wei-shen-me-bu-tong><a aria-label="Anchor link for: ti-mu-1-xiang-tong-de-fu-zhi-jie-guo-wei-shen-me-bu-tong" class=zola-anchor href=#ti-mu-1-xiang-tong-de-fu-zhi-jie-guo-wei-shen-me-bu-tong>题目 1：相同的赋值，结果为什么不同？</a></h3><p>考查 <code>Copy</code> 和移动的区别。下面两组代码分别能否编译？<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 100</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class=z-l-3> a</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">, </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> x</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Rust</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> y</span><span class=z-d-8> =</span><span class=z-l-3> x</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">x</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">, </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">y</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><h3 id=ti-mu-2-zhi-suan-chang-du-xu-yao-na-zou-zi-fu-chuan-ma><a aria-label="Anchor link for: ti-mu-2-zhi-suan-chang-du-xu-yao-na-zou-zi-fu-chuan-ma" class=zola-anchor href=#ti-mu-2-zhi-suan-chang-du-xu-yao-na-zou-zi-fu-chuan-ma>题目 2：只算长度，需要拿走字符串吗？</a></h3><p>考查函数签名如何表达借用。修改函数签名和调用方式，让最后一行正常执行，不使用 <code>clone()</code>。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> length</span><span>(</span><span class=z-l-3>text</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> usize</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">len</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> size</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> length</span><span>(</span><span class=z-l-3>text</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">: </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">size</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h3 id=ti-mu-3-suo-you-quan-yi-jing-zhuan-yi-wei-shen-me-bu-neng-push><a aria-label="Anchor link for: ti-mu-3-suo-you-quan-yi-jing-zhuan-yi-wei-shen-me-bu-neng-push" class=zola-anchor href=#ti-mu-3-suo-you-quan-yi-jing-zhuan-yi-wei-shen-me-bu-neng-push>题目 3：所有权已经转移，为什么不能 push？</a></h3><p>考查所有权和可变性的区别。第二行接收了所有权，第三行能否编译？如果不能，应该修改哪里？<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> values</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> values</span><span class=z-d-8> =</span><span class=z-l-3> values</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>values</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-7 z-d-2">4</span><span>)</span><span>;</span></span></code></pre><h3 id=ti-mu-4-yin-yong-bian-liang-mei-xie-mut-neng-xiu-gai-shu-ju-ma><a aria-label="Anchor link for: ti-mu-4-yin-yong-bian-liang-mei-xie-mut-neng-xiu-gai-shu-ju-ma" class=zola-anchor href=#ti-mu-4-yin-yong-bian-liang-mei-xie-mut-neng-xiu-gai-shu-ju-ma>题目 4：引用变量没写 mut，能修改数据吗？</a></h3><p>考查绑定可变性和可变引用的区别。判断这段代码能否编译，并解释 <code>*reference</code> 修改的是谁。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> number</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 10</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> reference</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> number</span><span>;</span></span>
+<span class=giallo-l><span class=z-d-8>*</span><span class=z-l-3>reference</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 20</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">number</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><h3 id=ti-mu-5-zhi-huan-ge-shun-xu-wei-shen-me-jie-guo-bu-tong><a aria-label="Anchor link for: ti-mu-5-zhi-huan-ge-shun-xu-wei-shen-me-jie-guo-bu-tong" class=zola-anchor href=#ti-mu-5-zhi-huan-ge-shun-xu-wei-shen-me-jie-guo-bu-tong>题目 5：只换个顺序，为什么结果不同？</a></h3><p>考查借用的结束位置。下面 A、B 哪段能编译？<p>代码 A：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> reader</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>text</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">reader</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">!</span><span class="z-l-12 z-d-5">'</span><span>)</span><span>;</span></span></code></pre><p>代码 B：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> reader</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>text</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">!</span><span class="z-l-12 z-d-5">'</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">reader</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><h3 id=ti-mu-6-bian-li-jie-shu-hou-huan-yao-yong-ji-he><a aria-label="Anchor link for: ti-mu-6-bian-li-jie-shu-hou-huan-yao-yong-ji-he" class=zola-anchor href=#ti-mu-6-bian-li-jie-shu-hou-huan-yao-yong-ji-he>题目 6：遍历结束后还要用集合</a></h3><p>考查按值遍历和借用遍历。只修改 <code>for</code> 所在的那一行，让最后的输出正常执行。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> words</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> word</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> words</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">word</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">一共有 </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5"> 个单词</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class=z-l-3> words</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">len</span><span>(</span><span>)</span><span>)</span><span>;</span></span></code></pre><h3 id=ti-mu-7-zhi-chi-gong-xiang-de-arc-ye-hui-bei-yi-dong-ma><a aria-label="Anchor link for: ti-mu-7-zhi-chi-gong-xiang-de-arc-ye-hui-bei-yi-dong-ma" class=zola-anchor href=#ti-mu-7-zhi-chi-gong-xiang-de-arc-ye-hui-bei-yi-dong-ma>题目 7：支持共享的 Arc，也会被移动吗？</a></h3><p>考查共享句柄的移动和克隆。修改第二个 <code>let</code>，让两个变量都能使用。修改后，底层有几份字符串数据？<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">sync</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Arc</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> a</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Arc</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> b</span><span class=z-d-8> =</span><span class=z-l-3> a</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>刚开始写 Rust，很容易把解决报错变成试排列组合：加个 <code>&</code>，不行再加 <code>mut</code>，最后加 <code>clone()</code>。暂时编译通过了，下次还是会卡住。<p>下次遇到类似错误，可以先沿着值的使用过程看一遍：它有没有被移动，借出去的引用后面还用不用，当前操作是否需要修改。把这几件事看清楚，编译器的提示也会更容易读懂。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xue-xi-bi-ji/>学习笔记</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/><span class=mr-1.5>‹</span><span>从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261003-rpi-performance/><span>Rust 版 Pi 工作基本完成了，记录下性能对比</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

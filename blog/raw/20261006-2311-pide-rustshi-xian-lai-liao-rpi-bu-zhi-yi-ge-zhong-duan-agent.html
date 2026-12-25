@@ -1,0 +1,502 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Pi 的 Rust 实现来了：rpi，不止一个终端 Agent | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Pi 的 Rust 实现来了：rpi，不止一个终端 Agent" property=og:title><meta content="rpi 用 Rust 重新实现 Pi SDK，提供终端编码助手、可嵌入的运行时和原生扩展，让 Rust 开发者按需组合自己的 Agent。" name=description><meta content="rpi 用 Rust 重新实现 Pi SDK，提供终端编码助手、可嵌入的运行时和原生扩展，让 Rust 开发者按需组合自己的 Agent。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/ rel=canonical><meta content=article property=og:type><meta content=2026-10-01T23:11:04+08:00 property=article:published_time><meta content=Pi property=article:tag><meta content=rpi property=article:tag><meta content=Rust property=article:tag><meta content=Agent property=article:tag><meta content=开源 property=article:tag><meta content=项目发布 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Pi 的 Rust 实现来了：rpi，不止一个终端 Agent" name=twitter:title><meta content="rpi 用 Rust 重新实现 Pi SDK，提供终端编码助手、可嵌入的运行时和原生扩展，让 Rust 开发者按需组合自己的 Agent。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Pi 的 Rust 实现来了：rpi，不止一个终端 Agent",
+  "description": "rpi 用 Rust 重新实现 Pi SDK，提供终端编码助手、可嵌入的运行时和原生扩展，让 Rust 开发者按需组合自己的 Agent。",
+  "url": "https://blog.bigfisharc.cn/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-01T23:11:04+08:00",
+  "dateModified": "2026-10-01T23:11:04+08:00",
+  "keywords": "Pi, rpi, Rust, Agent, 开源, 项目发布",
+  "wordCount": 5303,
+  "timeRequired": "PT13M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Pi 的 Rust 实现来了：rpi，不止一个终端 Agent", "item": "https://blog.bigfisharc.cn/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Pi 的 Rust 实现来了：rpi，不止一个终端 Agent</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-01T23:11:04+08:00>2026年10月1日</time><span class=middot></span><time datetime=PT0H13M0S>13 分钟</time><span class=middot></span><span>5,303 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/pi/>#Pi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/kai-yuan/>#开源</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xiang-mu-fa-bu/>#项目发布</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-jing-you-pi-wei-shen-me-huan-yao-zuo-rust-shi-xian>已经有 Pi，为什么还要做 Rust 实现？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jia-gou-mo-xing-gong-ju-yu-hui-hua-ge-guan-yi-ceng>架构：模型、工具与会话各管一层</a><li class=ps-0.5><a class="no-underline hover:underline" href=#kuo-zhan-ba-zi-ji-de-gong-zuo-liu-jie-jin-lai>扩展：把自己的工作流接进来</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#ren-wu-gui-hua-mu-biao-ji-hua-he-dai-ban-fen-kai-guan-li>任务规划：目标、计划和待办分开管理</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ren-ji-xie-zuo-ba-xu-yao-que-ren-de-jue-ding-jiao-huan-gei-ren>人机协作：把需要确认的决定交还给人</a><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-fen-xi-ding-wei-guan-xi-jian-cha-gai-dong-miao-shu-wei-pai>代码分析：定位关系，检查改动，描述委派</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wang-luo-gong-ju-sou-suo-xian-suo-yue-du-yuan-wen-jie-ru-wai-bu-fu-wu>网络工具：搜索线索、阅读原文、接入外部服务</a><li class=ps-0.5><a class="no-underline hover:underline" href=#guan-ce-yu-jiao-hu-qu-dao-kan-qing-yun-xing-guo-cheng-zeng-jia-shi-yong-ru-kou>观测与交互渠道：看清运行过程，增加使用入口</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xing-neng-you-shi-geng-kuai-qi-dong-geng-qing-de-nei-cun-zhan-yong>性能优势：更快启动，更轻的内存占用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-jing-zai-yong-pi-zhi-de-huan-ma>已经在用 Pi，值得换吗？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#kai-shi-shi-yong-yu-can-yu>开始使用与参与</a></ul></details></nav><section><p>如果你熟悉 Pi，rpi 可以理解为它的 Rust 实现：同样能在终端里读文件、改代码、执行命令，也能作为库嵌入自己的程序。<p><strong>rpi 用 Rust 重新实现 Pi SDK，并在这套运行时之上提供终端 CLI 和原生扩展。</strong> 想直接使用编码助手，可以安装后运行；想构建自己的 Agent，则可以选择需要的模型接入、工具循环和会话管理组件。</p><span id=continue-reading></span><h2 id=yi-jing-you-pi-wei-shen-me-huan-yao-zuo-rust-shi-xian><a aria-label="Anchor link for: yi-jing-you-pi-wei-shen-me-huan-yao-zuo-rust-shi-xian" class=zola-anchor href=#yi-jing-you-pi-wei-shen-me-huan-yao-zuo-rust-shi-xian>已经有 Pi，为什么还要做 Rust 实现？</a></h2><p>Pi 本身就有 SDK。rpi 的目的不是证明 Agent 必须用 Rust 写，而是让这套能力更方便地进入 Rust 应用和工具链。<p>比如，你正在开发一个 Rust 服务，希望它接收任务、调用模型、执行自定义工具，再把进度送到自己的界面。使用 rpi，可以在进程内处理消息、事件和取消，不必把终端程序当成唯一入口。<p>为此，rpi 采用 <strong>library-first</strong> 设计：先提供可独立使用的库，再用同一套库组成 CLI。这带来三个实际收益：<ul><li><strong>按需嵌入</strong>：只要模型与工具循环，就使用 Agent 层；需要保存会话、分支与恢复，再加入运行管理层。<li><strong>复用核心能力</strong>：终端助手和自己的应用使用同一套运行时，不必各写一个工具循环。<li><strong>离线测试流程</strong>：用确定性的模型响应和内存执行环境，验证消息与工具往返，不必每次都请求真实模型。</ul><p>rpi 核心运行时无需 Node，但部分扩展仍依赖外部工具。它也不是 Pi 的接口兼容层：不能默认现有 Pi 扩展安装后就能直接运行。上游归属与 MIT 许可信息保留在项目 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/d73d4c79b6a399c375827b5df812e235c3a3c9ae/NOTICE target=_blank>NOTICE</a> 中：<h2 id=jia-gou-mo-xing-gong-ju-yu-hui-hua-ge-guan-yi-ceng><a aria-label="Anchor link for: jia-gou-mo-xing-gong-ju-yu-hui-hua-ge-guan-yi-ceng" class=zola-anchor href=#jia-gou-mo-xing-gong-ju-yu-hui-hua-ge-guan-yi-ceng>架构：模型、工具与会话各管一层</a></h2><p>rpi 把运行流程分成几层。图中箭头表示职责调用关系，不表示模型和工具同时执行。</p><img alt="rpi 架构：入口、Harness、Agent Loop、模型接入与工具执行" style="width:420px;max-width:100%;height:auto;margin:1.25rem auto;display:block" src=/img/rpi-official/architecture-compact.png width=420><p><em>图：带会话管理的运行路径。只需要核心循环的应用，可以直接使用 Agent 层。</em><ul><li><strong><code>rpi-ai</code>：接入模型。</strong> 统一消息与流式响应，支持 Anthropic、OpenAI-compatible 和自定义网关。<li><strong><code>rpi-agent</code>：驱动循环。</strong> 把模型请求、工具调用和结果反馈串起来，处理事件、队列与取消。模型提出操作，程序实际执行工具。<li><strong><code>rpi-tools</code>：执行操作。</strong> 提供文件与命令工具，并允许替换执行环境。配合 faux 测试 Provider，可以确定性地验证循环。<li><strong><code>rpi-harness</code>：管理运行。</strong> 负责会话持久化、分支、上下文压缩与恢复。最小嵌入式应用可以跳过这一层；恢复不等于所有外部操作都只执行一次。</ul><p>以“读取一个文件并解释内容”为例：用户任务进入循环，模型提出读文件请求，宿主执行工具，把结果加入消息，再请求模型生成回答。你的应用可以订阅这段过程的事件，把“正在读取”“正在生成”等状态显示在自己的界面里。<p>外围由 <code>rpi-tui</code> 和 <code>rpi-cli</code> 提供终端体验，<code>rpi-telemetry</code> 定义遥测合约，<code>rpi-plugin-sdk</code> 与 <code>rpi-extensions</code> 负责插件接口和加载，共组成九个核心 crate。<h2 id=kuo-zhan-ba-zi-ji-de-gong-zuo-liu-jie-jin-lai><a aria-label="Anchor link for: kuo-zhan-ba-zi-ji-de-gong-zuo-liu-jie-jin-lai" class=zola-anchor href=#kuo-zhan-ba-zi-ji-de-gong-zuo-liu-jie-jin-lai>扩展：把自己的工作流接进来</a></h2><p>rpi 原生扩展是 Rust 动态库，通过 C ABI——明确的二进制调用合约——向宿主注册工具、模型接入、命令、事件处理和资源。Skills 与提示词描述工作方法，原生插件则加入实际执行能力。<p>截至 2026 年 10 月 6 日，配套仓库已有 <strong>15 个已发布扩展包</strong>。下面按使用场景逐个介绍，功能以所列发布版本为准。<h3 id=ren-wu-gui-hua-mu-biao-ji-hua-he-dai-ban-fen-kai-guan-li><a aria-label="Anchor link for: ren-wu-gui-hua-mu-biao-ji-hua-he-dai-ban-fen-kai-guan-li" class=zola-anchor href=#ren-wu-gui-hua-mu-biao-ji-hua-he-dai-ban-fen-kai-guan-li>任务规划：目标、计划和待办分开管理</a></h3><p><strong>rpi-todo（0.2.1）——维护具体待办。</strong> 支持新增、查看、完成、删除和清空任务，也可以给任务加标签。默认清单属于当前会话，项目级清单则用于长期积压事项；两者独立保存，避免新会话接手上一段对话的未完成计划。<p><strong>rpi-goal（0.1.6）——保存项目目标。</strong> 用来记录当前要完成什么、推进到哪里，并支持暂停、恢复和归档。目标可以配置轮次或时间预算，耗尽后自动暂停。它关注的是持续目标，todo 关注的是目标下面的一项项工作。<p><strong>rpi-plan-mode（0.1.4）——先探索，再执行。</strong> 进入计划模式后，工具范围收紧到只读探索及计划完成操作，适合先阅读仓库、比较方案。完成的计划写入 <code>.rpi/PLAN.md</code>，再恢复此前的工具集，避免还没理清方案就开始修改文件。<h3 id=ren-ji-xie-zuo-ba-xu-yao-que-ren-de-jue-ding-jiao-huan-gei-ren><a aria-label="Anchor link for: ren-ji-xie-zuo-ba-xu-yao-que-ren-de-jue-ding-jiao-huan-gei-ren" class=zola-anchor href=#ren-ji-xie-zuo-ba-xu-yao-que-ren-de-jue-ding-jiao-huan-gei-ren>人机协作：把需要确认的决定交还给人</a></h3><p><strong>rpi-ask-user（0.1.5）——结构化提问。</strong> 支持选项、自由输入、多选和补充说明，适合确认目标平台、实现方案或操作范围。问题会进入 TUI，等待回答后再返回工具结果；超时或取消会关闭请求。没有交互式 UI 的宿主会明确报错。<p><strong>rpi-permissions（0.1.4）——管理工具权限策略。</strong> 提供规则检查、授权、撤销和列举，拒绝规则优先于允许规则。插件负责给出策略判定，宿主需要在工具执行前接入检查才能强制执行；它不是系统级沙箱，不能把“安装插件”当成权限隔离已经完成。<h3 id=dai-ma-fen-xi-ding-wei-guan-xi-jian-cha-gai-dong-miao-shu-wei-pai><a aria-label="Anchor link for: dai-ma-fen-xi-ding-wei-guan-xi-jian-cha-gai-dong-miao-shu-wei-pai" class=zola-anchor href=#dai-ma-fen-xi-ding-wei-guan-xi-jian-cha-gai-dong-miao-shu-wei-pai>代码分析：定位关系，检查改动，描述委派</a></h3><p><strong>rpi-codegraph（0.1.5）——查询代码关系。</strong> 提供符号搜索、调用者与被调用者、影响范围、相关源码和索引状态查询。它对本地 SQLite 索引做限定范围的查询，不是每次把整个仓库塞进上下文。使用前需要安装外部 CodeGraph CLI，并为项目建立索引。<p><strong>rpi-lens（0.1.4）——执行有限的代码检查。</strong> 可以运行 <code>git diff --check</code>、<code>cargo check</code>、<code>cargo fmt --check</code> 和 Clippy，把诊断结果交给 Agent。工具设有超时和输出上限，不开放任意命令；适合改动后的检查，但不能代替项目自己的测试套件。<p><strong>rpi-subagents（0.1.4）——描述子任务委派。</strong> <code>delegate_task</code> 将任务整理成带角色、轮次和超时限制的委派描述，并限制递归委派。这个发布版不负责启动完整的子 Agent，实际调度由宿主完成；它是多 Agent 工作流的一块接口，不是装上就自动并行工作的调度平台。<h3 id=wang-luo-gong-ju-sou-suo-xian-suo-yue-du-yuan-wen-jie-ru-wai-bu-fu-wu><a aria-label="Anchor link for: wang-luo-gong-ju-sou-suo-xian-suo-yue-du-yuan-wen-jie-ru-wai-bu-fu-wu" class=zola-anchor href=#wang-luo-gong-ju-sou-suo-xian-suo-yue-du-yuan-wen-jie-ru-wai-bu-fu-wu>网络工具：搜索线索、阅读原文、接入外部服务</a></h3><p><strong>rpi-websearch（0.1.4）——查找公开资料。</strong> 使用无需 API key 的搜索来源，返回标题、URL、摘要和来源信息，并在可用时补充 Wikipedia 结果。适合发现文档和参考线索；正文依据仍应通过抓取原文核实，搜索失败也需要处理。<p><strong>rpi-webfetch（0.1.4）——读取网页正文。</strong> 获取公开 HTTP(S) 页面，提取限量可读文本。它限制私有地址、带凭据的 URL 和过大的响应，失败会作为工具结果返回，方便 Agent 换来源，而不是因为一个网址失败就中断整轮工作。<p><strong>rpi-mcp-adapter（0.1.4）——发送 HTTP JSON-RPC 请求。</strong> 注册 <code>mcp_request</code>，可以向指定端点发送方法、参数和请求 ID，并设置超时。这个发布版是 HTTP 传输适配，不是完整的 stdio 或持久连接客户端；要接哪种 MCP 服务，需要先确认其传输方式。<h3 id=guan-ce-yu-jiao-hu-qu-dao-kan-qing-yun-xing-guo-cheng-zeng-jia-shi-yong-ru-kou><a aria-label="Anchor link for: guan-ce-yu-jiao-hu-qu-dao-kan-qing-yun-xing-guo-cheng-zeng-jia-shi-yong-ru-kou" class=zola-anchor href=#guan-ce-yu-jiao-hu-qu-dao-kan-qing-yun-xing-guo-cheng-zeng-jia-shi-yong-ru-kou>观测与交互渠道：看清运行过程，增加使用入口</a></h3><p><strong>rpi-langfuse（0.4.1）——追踪模型与工具执行。</strong> 将会话、模型请求、工具调用、Agent 轮次和压缩过程送到 Langfuse，帮助查看耗时、token 用量和失败位置。也提供手工评分、prompt 版本管理与 trace 查询工具。使用前需要配置 Langfuse 地址和项目凭据。<p><strong>rpi-im-message（0.1.9）——接入飞书/Lark。</strong> 通过长连接接收消息，支持文本、Markdown 和卡片发送；配置后也可把消息交给当前 Agent 自动回复。适合把终端中的工作接入协作渠道，但需要配置应用权限、允许的会话范围及自动回复模型。<p><strong>rpi-voice（0.3.6）——给 TUI 加语音输入和朗读。</strong> 支持按键说话、连续对话和回复朗读，识别结果可先进入编辑框，也可配置为发送。识别可以使用本地 SenseVoice 或兼容接口，朗读使用网络 TTS；自动播报默认关闭，不会安装后立即读出所有内容。<p><strong>rpi-server（0.3.4）——给自己的客户端提供会话服务。</strong> 提供 TCP JSONL / JSON-RPC 接口、会话管理和运行事件订阅，让其他程序可以发送任务并观察进度。它是服务集成层，不是现成 GUI；也不能仅凭相似命令名称，默认与 CLI 内置远程模式完全互换。<p>这些扩展可以围绕一项任务组合。例如，为 Rust 项目修复一个问题：<ol><li><strong>先确认方案</strong>：用 plan-mode 探索仓库、组织计划；存在多个可选方案时，通过 ask-user 请用户决定。<li><strong>定位并推进改动</strong>：用 CodeGraph 查询调用关系、判断影响范围，用 todo 跟踪具体待办。CodeGraph 需要提前建立项目索引。<li><strong>检查并观察结果</strong>：用 lens 执行 Rust 检查，再按项目要求补充测试；需要追查模型请求或工具失败时，接入 Langfuse。</ol><p>这是组合示例，不是安装后自动运行的流水线。任务目标、执行权限和验证命令可以写入项目规则；技能文件组织工作方法，插件提供所需工具。<p>插件需匹配平台与宿主能力，并以当前用户权限运行。插件接口是扩展边界，不是安全沙箱。<h2 id=xing-neng-you-shi-geng-kuai-qi-dong-geng-qing-de-nei-cun-zhan-yong><a aria-label="Anchor link for: xing-neng-you-shi-geng-kuai-qi-dong-geng-qing-de-nei-cun-zhan-yong" class=zola-anchor href=#xing-neng-you-shi-geng-kuai-qi-dong-geng-qing-de-nei-cun-zhan-yong>性能优势：更快启动，更轻的内存占用</a></h2><p>现有基准中，rpi 在<strong>启动速度、就绪内存和长会话重载</strong>上显示出明确优势。下面将启动、重载与工具循环放在一张表中，数值越低越好。Pi 均为 <strong>0.87.1</strong>；rpi 版本按行标注，不能把历史结果换标为当前安装示例中的 0.3.16。<table><thead><tr><th>测试项目<th>rpi 版本<th style=text-align:right>rpi<th style=text-align:right>Pi<tbody><tr><td><code>--version</code> 启动至退出<td>0.3.6<td style=text-align:right>17.5 ms<td style=text-align:right>169.5 ms<tr><td>启动至响应 <code>get_state</code><td>0.3.6<td style=text-align:right>17.7 ms<td style=text-align:right>189.5 ms<tr><td>空会话就绪 RSS<td>0.3.6<td style=text-align:right>12.0 MiB<td style=text-align:right>91.5 MiB<tr><td>重载 100 条历史消息至就绪<td>0.3.15<td style=text-align:right>16.9 ms<td style=text-align:right>194.9 ms<tr><td>重载 1,000 条历史消息至就绪<td>0.3.15<td style=text-align:right>28.8 ms<td style=text-align:right>197.0 ms<tr><td>重载 5,000 条历史消息至就绪<td>0.3.15<td style=text-align:right>81.6 ms<td style=text-align:right>212.5 ms<tr><td>5,000 条消息重载后 RSS<td>0.3.15<td style=text-align:right>50.8 MiB<td style=text-align:right>116.8 MiB<tr><td>连续 20 次工具调用<td>0.3.15<td style=text-align:right>63.1 ms<td style=text-align:right>104.9 ms<tr><td>连续 100 次工具调用<td>0.3.15<td style=text-align:right>378.6 ms<td style=text-align:right>402.7 ms</table><p><strong>测试环境与方法：</strong><ul><li><strong>启动基准</strong>来自 2026 年 9 月 30 日的公开记录：Windows 11 build 26200、x86_64、release 构建、Node v25.9.0。双方使用独立空配置、空工作目录与离线模式；计时丢弃 3 次预热，取 11 次测量中位数。RSS 是进程驻留内存，单独采样 3 次。<li><strong>会话重载与工具循环</strong>实测于 2026 年 10 月 6 日：Windows 11 build 26300、Ryzen 9 7950X、Node v25.9.0。双方使用独立测试配置、无扩展和本地确定性模型端点，不调用云模型。表中这一组计时均丢弃 2 次预热、测 5 次，报告中位数；重载后 RSS 来自单独一次采样，不是峰值内存。</ul><p>会话样本采用双方各自的原生 JSONL 格式，逻辑文本相同：用户与助手交替发言，每条约 1,000 个字符。每次启动前恢复原始样本，操作系统文件缓存未清空；就绪以响应 <code>get_state</code> 为准，随后发出请求，核对模型收到的消息数量和尾部标记。这里测的是已完成会话的重新加载，不含 TUI 渲染、压缩组合与执行中断后的恢复。<p>工具循环在表中列出 20 和 100 次调用两种规模，每次读取同一份 208 字节文件，核对结果成功及模型请求次数，分别对应 21 和 101 次模型请求。计时从提交任务到各自的运行结束通知，不含 CLI 启动。<p>这张表可以得出几项具体结论：<ul><li><strong>启动与内存优势明确。</strong> 公开基准中，Pi 的版本命令启动、RPC 就绪耗时分别约为 rpi 的 9.7 倍、10.7 倍，rpi 就绪 RSS 低约 87%。<li><strong>长会话重载更快、占用更低。</strong> 三个文本会话规模下，rpi 重载耗时均更短；5,000 条消息时，Pi 重载耗时约为 rpi 的 2.6 倍，rpi 就绪 RSS 不到 Pi 的一半。<li><strong>20/100 次工具循环。</strong> 20 次调用时 rpi 耗时少约 40%；100 次调用结果接近，暂不判定稳定领先。</ul><p>工具循环每一轮请求都会携带累积的对话和工具结果，后面的请求处理的历史更多。总耗时还包含模拟模型服务、RPC 事件消费和会话运行开销，并不是一次小文件读取耗时乘以调用次数。目前未拆分各环节耗时，差距原因尚未定位；测试也未包含真实模型生成、项目编译和测试，因此不预测真实编码任务的完成速度。<details style=overflow-wrap:anywhere><summary>基准原文、原始数据与复现脚本（展开查看）</summary> <p>公开启动基准：</p> <p><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/d73d4c79b6a399c375827b5df812e235c3a3c9ae/docs/performance/benchmark-vs-pi.md target=_blank>https://github.com/bigfish1913/pi-rust/blob/d73d4c79b6a399c375827b5df812e235c3a3c9ae/docs/performance/benchmark-vs-pi.md</a></p> <p>会话重载及 20/100 次循环：</p> <p><a rel="noopener noreferrer external" href=https://blog.bigfisharc.cn/benchmarks/rpi-pi-runtime-20261006.json target=_blank>https://blog.bigfisharc.cn/benchmarks/rpi-pi-runtime-20261006.json</a></p> <p>复现脚本：</p> <p><a rel="noopener noreferrer external" href=https://blog.bigfisharc.cn/benchmarks/bench-rpi-pi-runtime.py target=_blank>https://blog.bigfisharc.cn/benchmarks/bench-rpi-pi-runtime.py</a></p></details><h2 id=yi-jing-zai-yong-pi-zhi-de-huan-ma><a aria-label="Anchor link for: yi-jing-zai-yong-pi-zhi-de-huan-ma" class=zola-anchor href=#yi-jing-zai-yong-pi-zhi-de-huan-ma>已经在用 Pi，值得换吗？</a></h2><p>如果现有 Pi 工作流已经满足需求，没有必要仅为更换实现语言而迁移。<p>如果你正在用 Rust 开发产品，希望直接接管工具、运行事件和会话状态，或者编写原生扩展，rpi 提供了另一条集成路径。它的特点是 <strong>Rust 库、CLI 和扩展共享一套核心</strong>，而不是承诺模型回答会更聪明。<p>选择这条路径，也需要管理模型凭据、执行权限、插件依赖和错误处理。rpi 提供运行机制，具体工作流仍由你决定。<h2 id=kai-shi-shi-yong-yu-can-yu><a aria-label="Anchor link for: kai-shi-shi-yong-yu-can-yu" class=zola-anchor href=#kai-shi-shi-yong-yu-can-yu>开始使用与参与</a></h2><p>通过 Cargo 安装：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-cli</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-version</span><span class="z-l-7 z-d-2"> 0.3.16</span></span></code></pre><p>安装后按使用文档配置模型凭据，再运行 <code>rpi</code>。不想从源码编译，也可以下载预编译 CLI。<ul><li>使用文档：<a rel="noopener noreferrer external" href=https://rpi.laofu.online/docs.html target=_blank>https://rpi.laofu.online/docs.html</a><li>预编译发行：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/releases target=_blank>https://github.com/bigfish1913/pi-rust/releases</a></ul><p>需要扩展时，再逐个安装，例如：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-todo</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-version</span><span class="z-l-7 z-d-2"> 0.2.1</span></span></code></pre><p>扩展会在本机编译，需要相应构建环境。开发自己的扩展时，可以通过 <code>rpi dev</code> 编译、监听和热重载，再逐步加入工具或命令。<p>如果你想先了解 SDK，不必立即配置真实模型。运行仓库的最小示例：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">git</span><span class="z-l-12 z-d-5"> clone</span><span class="z-l-12 z-d-5"> https://github.com/bigfish1913/pi-rust.git</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-2">cd</span><span class="z-l-12 z-d-5"> pi-rust</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> run</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> minimal</span></span></code></pre><p>它使用 faux Provider 返回固定文本，展示消息和运行结束事件，不需要模型密钥。先跑通这条路径，再接入真实模型和文件工具，更容易区分控制流程问题与模型服务问题。<p>欢迎试用，也欢迎从一个具体工具、模型接入或扩展开始贡献。遇到问题时，请附上版本和复现步骤，帮助我们定位。<ul><li>官网与文档：<a rel="noopener noreferrer external" href=https://rpi.laofu.online/ target=_blank>https://rpi.laofu.online/</a><li>核心仓库：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>https://github.com/bigfish1913/pi-rust</a><li>扩展仓库：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package target=_blank>https://github.com/pi-rust/rpi-package</a><li>软件包目录：<a rel="noopener noreferrer external" href=https://rpi.laofu.online/packages.html target=_blank>https://rpi.laofu.online/packages.html</a><li>个人博客：<a rel="noopener noreferrer external" href=https://blog.bigfisharc.cn/ target=_blank>https://blog.bigfisharc.cn/</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/pi/>Pi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/kai-yuan/>开源</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xiang-mu-fa-bu/>项目发布</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261003-rpi-performance/><span class=mr-1.5>‹</span><span>Rust 版 Pi 工作基本完成了，记录下性能对比</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/self-host-umami/><span>自建 Umami 给博客做访问统计</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

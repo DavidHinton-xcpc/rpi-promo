@@ -1,0 +1,517 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>rpi 能做什么？从帮你改一张 Excel 开始 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="rpi 能做什么？从帮你改一张 Excel 开始" property=og:title><meta content="先看 rpi 的功能和基本用法，再列出 rpi-office 的 32 个 Office 工具，用一次 Excel 对账走完读取、写入、格式和图表；最后拆开它怎样把工具调用接到 Office.js。" name=description><meta content="先看 rpi 的功能和基本用法，再列出 rpi-office 的 32 个 Office 工具，用一次 Excel 对账走完读取、写入、格式和图表；最后拆开它怎样把工具调用接到 Office.js。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/ rel=canonical><meta content=article property=og:type><meta content=2026-11-23T22:00:00+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=AI property=article:tag><meta content=Excel property=article:tag><meta content=Office property=article:tag><meta content=Rust property=article:tag><meta content=教程 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=f166037ad671ba6bfd13" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=7dd5ab449fa840fc01e2" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=f7a5ead8b9017f28f0c3" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="rpi 能做什么？从帮你改一张 Excel 开始" name=twitter:title><meta content="先看 rpi 的功能和基本用法，再列出 rpi-office 的 32 个 Office 工具，用一次 Excel 对账走完读取、写入、格式和图表；最后拆开它怎样把工具调用接到 Office.js。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "rpi 能做什么？从帮你改一张 Excel 开始",
+  "description": "先看 rpi 的功能和基本用法，再列出 rpi-office 的 32 个 Office 工具，用一次 Excel 对账走完读取、写入、格式和图表；最后拆开它怎样把工具调用接到 Office.js。",
+  "url": "https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-11-23T22:00:00+08:00",
+  "dateModified": "2026-11-23T22:00:00+08:00",
+  "keywords": "rpi, AI, Excel, Office, Rust, 教程",
+  "wordCount": 7576,
+  "timeRequired": "PT18M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "rpi 能做什么？从帮你改一张 Excel 开始", "item": "https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">rpi 能做什么？从帮你改一张 Excel 开始</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-11-23T22:00:00+08:00>2026年11月23日</time><span class=middot></span><time datetime=PT0H18M0S>18 分钟</time><span class=middot></span><span>7,576 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ai/>#AI</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/excel/>#Excel</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/office/>#Office</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jiao-cheng/>#教程</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-neng-zuo-shen-me>rpi 能做什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zen-me-kai-shi-yong>怎么开始用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-office-you-na-xie-gong-neng>rpi-office 有哪些功能</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zen-me-cao-zuo-excel>怎么操作 Excel</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-tiao-diao-yong-luo-zai-shui-shen-shang>这条调用落在谁身上</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-tiao-write-cells-diao-yong-zen-yang-zou-wan>一条 write_cells 调用怎样走完</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-bu-du-wen-jian-zai-xie-hui-qu>为什么不读文件再写回去</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ta-shen-me-shi-hou-bu-gan-huo>它什么时候不干活</a><li class=ps-0.5><a class="no-underline hover:underline" href=#120-miao-dao-liao-excel-ke-neng-huan-zai-xie>120 秒到了，Excel 可能还在写</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-tiao-lian-de-bian-jie>这条链的边界</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yong-bu-yong-ta>用不用它</a><li class=ps-0.5><a class="no-underline hover:underline" href=#can-kao-yu-dai-ma-ru-kou>参考与代码入口</a></ul></details></nav><section><p>rpi 是一个跑在本机的 AI 编程助手。你可以在终端里让它读项目、改代码、跑测试；也可以在浏览器、桌面或手机上看同一份会话。它还能通过扩展接上代码图谱、Office 文档、MCP 工具和子 Agent。<p>这篇先看它能做什么、怎么开始用，再拿“改一张正在打开的 Excel”做例子，拆开 rpi-office 的本地桥。<h2 id=rpi-neng-zuo-shen-me><a aria-label="Anchor link for: rpi-neng-zuo-shen-me" class=zola-anchor href=#rpi-neng-zuo-shen-me>rpi 能做什么</a></h2><p>最常用的几件事：<table><thead><tr><th>你想做的事<th>可以直接说<tbody><tr><td>读项目<td>“这个仓库怎么跑？先读 README 和 Taskfile。”<tr><td>改代码<td>“复现这个失败测试，修掉，再跑一遍回归。”<tr><td>审改动<td>“看看这次 diff 有没有风险，列出影响范围。”<tr><td>查资料<td>“这个 API 的参数是什么意思？”<tr><td>改文档<td>“把预算和实际的差额写到差异表。”<tr><td>派子任务<td>“并行调研这两个模块，再汇总。”</table><p>这些不是六个不同的产品，是同一个 agent 加不同工具。前四类主要用内置的文件、编辑、终端和网页工具；改文档要用 rpi-office 扩展，派子任务要用子 Agent 或 MCP 扩展。<p>入口也不止一个：<ul><li><strong>终端</strong>：<code>rpi</code>，最快的主入口，适合本机开发、SSH、脚本。<li><strong>浏览器</strong>：<code>rpi-web</code>，换一台电脑或手机看项目、会话、工具卡片和 Diff。<li><strong>桌面/手机</strong>：<code>rpi-work</code>，连本机或局域网节点，管理项目、会话、文件。</ul><p>执行仍然在节点上。浏览器和手机不会凭空获得你电脑里的文件。<h2 id=zen-me-kai-shi-yong><a aria-label="Anchor link for: zen-me-kai-shi-yong" class=zola-anchor href=#zen-me-kai-shi-yong>怎么开始用</a></h2><p>在项目目录里直接启动：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-2">cd</span><span class="z-l-12 z-d-5"> your-project</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span></span></code></pre><p>然后像跟人说话一样说任务。只想跑一次、不进入交互界面，用 <code>-p</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">这个项目怎么跑？先读 README 和 Taskfile。</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">跑测试，失败就修。</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>想接着上一次会话，用 <code>-c</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">c</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">刚才那个失败测试现在什么情况？</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>模型和供应商在 <code>~/.rpi/agent/models.json</code> 里配，这里不展开。扩展用 <code>rpi install &lt;name></code> 安装；Office 不是内置能力，先装 <code>rpi-office</code>。<h2 id=rpi-office-you-na-xie-gong-neng><a aria-label="Anchor link for: rpi-office-you-na-xie-gong-neng" class=zola-anchor href=#rpi-office-you-na-xie-gong-neng>rpi-office 有哪些功能</a></h2><p>rpi-office 不是只有一个“写单元格”。它现在有 32 个 Office 工具，加一个跨应用的文档发现工具。<p><strong>Excel（15 个）</strong><ul><li>看结构：工作簿概览、能力探测<li>读：区域读取、全工作簿搜索<li>写：写单元格、填公式、改结构（插删行列，增删改工作表）<li>样式：单元格格式、条件格式、视图设置（网格线、冻结窗格等）<li>分析：图表、公式依赖追踪、公式解释<li>协作/历史：批注、工作簿历史备份</ul><p><strong>Word（11 个）</strong><ul><li>读：文档概览、正文/选区读取、能力探测<li>写：插入文本、查找替换、按块组装（段落/标题/列表/分页）<li>格式：按文本查找并格式化<li>插入：表格、分页、图片、超链接</ul><p><strong>PowerPoint（6 个）</strong><ul><li>读：演示概览、单页文本、能力探测<li>写：加页、加文本框<li>格式：整页文本框格式</ul><p>工具名在目录里长这样：<code>office_excel_get_overview</code>、<code>office_word_insert_table</code>、<code>office_powerpoint_add_slide</code>。你不需要背；模型会根据任务选，TUI 或工具卡片会显示它调了哪个。<h2 id=zen-me-cao-zuo-excel><a aria-label="Anchor link for: zen-me-cao-zuo-excel" class=zola-anchor href=#zen-me-cao-zuo-excel>怎么操作 Excel</a></h2><p>先把两个东西分开：<ol><li><strong>rpi-office 扩展</strong>：在 rpi 进程里起桥、注册工具。装法：<code>rpi install rpi-office</code>。<li><strong>pi-for-office 加载项</strong>：在 Excel/Word/PowerPoint 里执行 Office.js。它不在 rpi-office 仓库里，要单独托管或旁加载。</ol><p>只装扩展，桥能起来，但没有窗格连上，工具不会真正改文档。<p>装好后，在项目目录启动 rpi，按顺序检查：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi</span></span>
+<span class=giallo-l><span>/office status</span></span>
+<span class=giallo-l><span>/office connect</span></span>
+<span class=giallo-l><span>/office-tools</span></span>
+<span class=giallo-l><span>curl http://127.0.0.1:38617/health</span></span></code></pre><p><code>/office status</code> 看桥开没开、哪个应用连上了；<code>/office-tools</code> 看 32 个目录工具加发现工具的激活状态；<code>/health</code> 看桥的协议、目录和 pane 列表。等状态里出现 <code>Excel · "工作簿名" ... N ops</code>，再开始操作。<p>下面是一段示意对话，不是实测输出。模型实际调用的工具名放在每一步后面：<ol><li><strong>列文档</strong>：你说“列出当前打开的 Excel 文档”，它调用 <code>office_list_documents</code>。<li><strong>看结构</strong>：你说“先看预算工作簿的结构”，它调用 <code>office_excel_get_overview</code>。<li><strong>读区域</strong>：你说“把 A1:D20 读出来，公式也带上”，它调用 <code>office_excel_read_range</code>。<li><strong>写数据</strong>：你说“把差额写到 差异!A2；如果已有内容先告诉我”，它调用 <code>office_excel_write_cells</code>。<code>allow_overwrite</code> 默认 false。<li><strong>改格式</strong>：你说“标题行加粗，金额列用千分位”，它调用 <code>office_excel_format_cells</code>。<li><strong>加条件格式</strong>：你说“差额大于 0 标红”，它调用 <code>office_excel_conditional_format</code>。<li><strong>做图</strong>：你说“用月份和差额做柱状图”，它调用 <code>office_excel_charts</code>。<li><strong>不确定能力</strong>：你说“这个宿主支持条件格式吗”，它调用 <code>office_excel_get_capabilities</code>，不要靠猜。</ol><p>几个实际会遇到的点：<ul><li><strong>有多个工作簿时</strong>，说清“写到预算工作簿”，或者先点一下窗口。不指定 <code>document</code> 又没有焦点，桥会报歧义，不会猜。<li><strong>目标区域已有内容时</strong>，<code>allow_overwrite</code> 默认 false。工具会返回 blocked，并把已有内容列出来；你确认后再让它覆盖。<li><strong>写大表</strong>时，结果超过 50,000 字符会被截断；读大范围要拆开，或者用 <code>read_range</code> 分段。<li><strong>120 秒是“不再等”的时限</strong>，不是 Office.js 的硬取消；窗格里的操作可能还在跑。</ul><p>Word 和 PowerPoint 是同一套用法：说“读这份 Word，把旧标题替换掉，再插一个表格”，或者“新建一页，标题写本月结论，下面放三点”。模型会选 <code>office_word_*</code> / <code>office_powerpoint_*</code> 工具。<p>文中没有在真实 Excel 里跑一遍；上面的对话是按源码和测试整理的示意。桥本身在本机做过协议级验证：<code>/office status</code> 从 off 到 listening，<code>/health</code> 返回 200，WebSocket <code>hello</code> 收到 <code>welcome</code>，测试窗格出现在 <code>/office status</code> 里，<code>ping</code> 有 <code>pong</code>，<code>/office close</code> 后端口拒绝连接。没有接真实 Excel 加载项，所以 Office.js 写单元格仍未实测。<p>月底对账这个场景可以这样放回去：预算和实际两个工作簿开着，实际工作簿里有一张空的差异表。你说“把预算和实际的差额写到差异表里，数字保留公式”，模型先看结构、读区域，再写 <code>差异!A2</code>；写入前会检查目标区域有没有旧数据。<h2 id=zhe-tiao-diao-yong-luo-zai-shui-shen-shang><a aria-label="Anchor link for: zhe-tiao-diao-yong-luo-zai-shui-shen-shang" class=zola-anchor href=#zhe-tiao-diao-yong-luo-zai-shui-shen-shang>这条调用落在谁身上</a></h2><p>模型只看见一个工具名和一组参数。它不知道工作簿里有什么，也不碰 Office.js。<p>真正驱动调用的是 rpi 宿主。宿主拿到工具名和参数，调用 rpi-office 扩展注册的 <code>execute</code>，然后反复 <code>poll</code> 等结果。扩展在 rpi 进程里起了一个 WebSocket 服务，也就是文中所说的桥，默认监听 <code>127.0.0.1:38617</code>。窗格那一侧是 Office 加载项：它把 <code>excel.write_cells</code> 映射到 Office.js，读写当前文档，再把文本和 details 发回来。<p>这条链上，决定和执行的职责是分开的。rpi 侧决定调用什么工具、写给哪个文档、结果留多少；加载项决定怎么改、能不能改。桥只做中间那层转发、路由和能力检查。<h2 id=yi-tiao-write-cells-diao-yong-zen-yang-zou-wan><a aria-label="Anchor link for: yi-tiao-write-cells-diao-yong-zen-yang-zou-wan" class=zola-anchor href=#yi-tiao-write-cells-diao-yong-zen-yang-zou-wan>一条 write_cells 调用怎样走完</a></h2><p>假设你要把 <code>[["差旅", 1200], ["办公", 800]]</code> 写到 <code>差异!A2</code>。模型选的工具是 <code>office_excel_write_cells</code>，参数是 <code>start_cell</code>、<code>values</code> 和 <code>allow_overwrite</code>。每个 office 工具还会多一个 <code>document</code> 参数，用来选文档；它由桥加上，转发前会被剥掉。<p>宿主调用 <code>execute</code> 后，扩展在 <code>start_call</code> 里生成一个调用 id，记下 120 秒的截止时间，然后把 <code>(id, host, op, args)</code> 送进桥的命令通道。此时还没有任何 Excel API 被调用。<p>桥收到命令后先做三件事：<ol><li>用 <code>split_target</code> 把 <code>document</code> 从参数里取出来，剩下的参数原样保留。<li>把 <code>op</code> 拼成 <code>excel.write_cells</code>，再用 <code>resolve(host, document)</code> 找到唯一的窗格。<li>检查这个窗格有没有宣告过这个 op。没有就返回错误，不把调用发出去。</ol><p>通过之后，桥构造一帧 <code>tool_call</code> 发给窗格。帧里有五个字段：<code>type</code> 是 <code>tool_call</code>，<code>id</code> 关联调用与结果，<code>tool</code> 是窗格要执行的 <code>excel.write_cells</code>，<code>args</code> 是去掉 <code>document</code> 后的参数，<code>documentId</code> 是这次调用路由到的文档。<p>仓库里的 <code>tests/bridge_interop.rs</code> 用真实 WebSocket 客户端对着真实桥覆盖了 <code>hello → welcome → tool_call → tool_result</code>。下面引用的帧字段和错误文本来自这条测试路径和源码，不是真实 Office 运行记录。<p>桥本身在本机做过一次协议级验证：<code>/office status</code> 从 off 到 listening，<code>/health</code> 返回 200，WebSocket <code>hello</code> 收到 <code>welcome</code>，测试窗格出现在 <code>/office status</code> 里，<code>ping</code> 有 <code>pong</code>，<code>/office close</code> 后端口拒绝连接。没有接真实 Excel 加载项，所以 Office.js 写单元格仍未实测。<p><img alt="rpi-office 工具调用时序：模型、rpi 宿主、扩展桥、Office 加载项与 Office.js 之间的消息往返" decoding=async loading=lazy src=https://assets.bigfisharc.cn/images/rpi-office-local-bridge/tool-call-sequence.png><p><em>图 1：按 rpi-office 0.1.1 与 pi-for-office 协议源码整理的调用顺序，不是运行时 trace。<code>document</code> 在扩展侧被剥离，加载项收到的是 <code>excel.write_cells</code> 和文档 id。点击图片可放大；手机窄屏建议<a rel="noopener noreferrer external" href=https://assets.bigfisharc.cn/diagrams/rpi-office-local-bridge/tool-call-sequence.html target=_blank>打开交互版</a>。</em><p>窗格收到 <code>tool_call</code> 后，在自己的 op 表里查到 <code>excel.write_cells</code>，交给 <code>createWriteCellsTool</code>。真正的 Office.js 操作在加载项里（下面这段是上游 <code>write-cells.ts</code> 的节选）：<pre class="giallo z-l-code z-d-code"><code data-lang=typescript><span class=giallo-l><span class="z-l-2 z-d-8">const</span><span class="z-l-4 z-d-2"> targetRange</span><span class=z-d-8> =</span><span class=z-l-3> sheet</span><span>.</span><span class="z-l-9 z-d-6">getRange</span><span>(</span><span class=z-l-3>rangeAddr</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>targetRange</span><span>.</span><span class="z-l-9 z-d-6">load</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">values,formulas</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">await</span><span class=z-l-3> context</span><span>.</span><span class="z-l-9 z-d-6">sync</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">const</span><span class="z-l-4 z-d-2"> beforeValues</span><span class=z-d-8> =</span><span class=z-l-3> targetRange</span><span>.</span><span class=z-l-3>values</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">const</span><span class="z-l-4 z-d-2"> beforeFormulas</span><span class=z-d-8> =</span><span class=z-l-3> targetRange</span><span>.</span><span class=z-l-3>formulas</span><span>;</span></span></code></pre><p>这段先把目标区域的值和公式读出来。接下来是写保护。<code>allow_overwrite</code> 不传时默认是 false；如果目标区域已经有非空单元格，工具直接返回 blocked，并把已有内容列成表格。比如差异表里还留着上周的数字，它会先把这些数字列出来，让你确认。它不会猜你想覆盖，也不会先写一半再问。<p>确认可以写之后，加载项执行 <code>targetRange.values = padded</code>，同步一次，再读回 <code>values</code> 和 <code>formulas</code> 做校验。公式错误、审计记录和恢复快照都在这一层处理。桥不参与这些判断。<p>最后，窗格发回 <code>tool_result</code>，带上同一个 <code>id</code>、<code>ok</code>、文本和可选的 <code>details</code>。桥只在 pending 表里找这个 id，并且只接受发起调用的那个连接的回答。别的连接拿同一个 id 回结果，会被忽略。结果文本超过 50,000 字符会被截断；<code>details</code> 超过 1 MB 会换成一条截断说明。两者都不会整包塞进模型上下文。<p>扩展的 <code>poll</code> 从通道里取到结果后，把文本包成 <code>content</code>，把 details 原样放回，交给宿主。模型最终看到的是一段文本，外加可选的 details，而不是 Workbook 对象。<h2 id=wei-shen-me-bu-du-wen-jian-zai-xie-hui-qu><a aria-label="Anchor link for: wei-shen-me-bu-du-wen-jian-zai-xie-hui-qu" class=zola-anchor href=#wei-shen-me-bu-du-wen-jian-zai-xie-hui-qu>为什么不读文件再写回去</a></h2><p>预算表和实际表可能都没保存。磁盘上的文件不是当前状态，公式、格式、图表、条件格式、批注、冻结窗格也不容易靠“读文件、改文件、写回去”保住。<p>rpi-office 没走解析 xlsx 的路，也没走 COM 或 AppleScript。这些接口跟平台和 Office 版本绑得很紧，不是每个 Office 宿主都提供同样的能力。它选择让文档留在 Office 里，让加载项用 Office.js 操作当前文档。<p>把桥放在 rpi 进程里，扩展能直接拿到当前会话的工具调用、活动工具集和宿主事件。这样不需要再维护一个守护进程。代价是桥的生命周期跟着会话走：会话退出或插件 reload 时，要把它干净地收掉。<p>这样分工之后，rpi-office 只需要认识一组工具和一条 WebSocket 协议。文档的读写权限、Office.js 的 API 差异、工作簿的当前状态，都留在加载项那一侧。桥只监听本机回环地址：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-8 z-d-10">StdTcpListener</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">bind</span><span>(</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">127.0.0.1</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class=z-l-3> port</span><span>)</span><span>)</span></span></code></pre><p>默认端口是 38617。<code>/office connect</code> 可以换端口；端口被占用时，<code>bind</code> 会直接报错，并提示你先看 <code>/office status</code> 或换一个端口。桥默认是关的（除非用 <code>--office-bridge-autostart</code> 或环境变量显式打开），不会在会话启动时悄悄占住端口。<p>代价在加载项这一侧。它不在 rpi-office 仓库里，需要单独部署或旁加载。Office.js 能做什么，取决于宿主和它暴露的 API。桥把这些差异挡在模型之外，但没有消除它们。<h2 id=ta-shen-me-shi-hou-bu-gan-huo><a aria-label="Anchor link for: ta-shen-me-shi-hou-bu-gan-huo" class=zola-anchor href=#ta-shen-me-shi-hou-bu-gan-huo>它什么时候不干活</a></h2><p>你开着预算和实际两个工作簿，都没聚焦，模型调用 <code>office_excel_write_cells</code> 时没有传 <code>document</code>。桥不会随便挑一个。它会返回类似这样的错误：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>office-bridge: several excel documents are open and none is focused, so "active"</span></span>
+<span class=giallo-l><span>is ambiguous. Open: "预算" (id-1), "实际" (id-2). Focus the document you</span></span>
+<span class=giallo-l><span>mean, or pass document=&lt;name|id>.</span></span></code></pre><p>这次调用在桥里就结束了，不会发出 <code>tool_call</code>，加载项也不会收到任何东西。模型拿到候选列表，可以让你先点一下窗口，或者下一轮带上 <code>document</code>。<p>同名的两个不同文档更严格。即使其中一个正在聚焦，按名字仍然会报“matches several documents”。要选其中一个，只能传 id。两个窗口打开的是同一个文档时，才允许按焦点选。桥把“文档身份”和“窗口”分开处理：同一个文档的多个窗口可以按焦点选，不同文档就算同名也不能猜。<p><code>document</code> 还支持 <code>#name</code> 写法。在带补全槽位的宿主里，输入框打 <code>#</code> 会列出已连文档，同名时自动插入 id。这个选择器在桥里被剥掉，不会进入加载项的参数。<p>工具还会因为版本不匹配而消失。加载项连上来时先发 <code>hello</code>，里面带着 <code>protocolVersion</code>、<code>host</code>、<code>paneId</code>、文档身份，以及它自己能执行的 <code>ops</code>。桥拿这份 <code>ops</code> 去对目录：不认识的、属于别的宿主的、重复的，都会被丢掉。窗格只能缩小自己可执行的集合，不能往目录里加工具名、schema 或描述。<p>工具激活跟着这个状态走：<table><thead><tr><th>状态<th>模型看到的 office 工具<tbody><tr><td>桥关闭<td>一个都没有<tr><td>桥打开，还没有窗格<td>只有 <code>office_list_documents</code><tr><td>窗格连接并宣告 N 个 op<td>这 N 个工具，加发现工具<tr><td>旧版窗格（没有 <code>ops</code>）<td>该宿主对应的 v1 op，加发现工具（三个宿主合计 12 个）</table><p>这张表描述的是代码里的激活规则。2026-11-22 的本机 RPC 测试里，窗格 attach 后 <code>/office-tools</code> 没有自动翻成 on；手动 <code>set_active_tools</code> 可以成功。这个差异还需要在真实 TUI 会话复验，本文不把自动激活写成已验收能力。<p>所以工具“消失”不一定是 bug。你换了加载项、关了桥、或者窗格断线，模型看到的工具就会少掉一块。遇到这种情况，先看 <code>/office status</code> 和 <code>/office-tools</code>，比重新问模型更快。<p><code>welcome</code> 帧还会告诉窗格服务端支持什么：<code>http-health</code>、<code>agent-deltas</code>、<code>client-abort</code>、<code>manual-lifecycle</code>。协议 v3 对 v2 是增量兼容。v2 窗格仍能连，但扩展不会给它发流式增量；<code>welcome</code> 里的 <code>agent-deltas</code> 和 <code>client-abort</code> 是服务端能力声明。<h2 id=120-miao-dao-liao-excel-ke-neng-huan-zai-xie><a aria-label="Anchor link for: 120-miao-dao-liao-excel-ke-neng-huan-zai-xie" class=zola-anchor href=#120-miao-dao-liao-excel-ke-neng-huan-zai-xie>120 秒到了，Excel 可能还在写</a></h2><p>写一张大表时，120 秒这个数字很容易被误解。它不是 Office.js 的硬超时，也不是桥里有一个定时器到点就去杀任务。<p>截止时间记在扩展的 <code>CallDrive</code> 里。宿主反复调用 <code>poll</code> 时，扩展检查当前时间有没有超过 deadline。超了就调用 <code>cancel_call</code>，把 pending 表里的这一项删掉。等待方收到的错误是“tool call timed out after 120s”。如果宿主不再 poll，这个检查也不会发生。<p><code>cancel_call</code> 只做一件事：从 pending 表里移除这次调用，并给等待方一个错误。它不会给窗格发取消帧。也就是说，扩展可以不再等这次调用，窗格里的 Office.js 操作可能还在跑，甚至已经把值写进去了。<p>agent 主动取消也一样。<code>poll</code> 看到取消标记后发一次 <code>cancel_call</code>，返回“tool call aborted by the agent”。窗格没有收到“停止执行”的消息。要请求宿主中止一次正在跑的对话，得用窗格上的 Stop，它走的是另一条路：<code>abort</code> 帧 → 宿主 <code>RuntimeActionId::Abort</code>。这个 abort 是协作式的，晚到的流事件仍可能到达，扩展靠 prompt 绑定把它们过滤掉。<p>窗格断线时，pending 里的调用会立即失败，错误写明是断线还是发送前就断了。窗格重连会拿到新的连接号和新的 <code>hello</code>，旧的 pending 不会复活。<p>连接本身也有时限：新连接 10 秒内必须发 <code>hello</code>，心跳每 5 秒一次，90 秒没有动静的窗格会被关掉。<code>/office close</code> 和会话退出会关闭桥。插件 reload 时，<code>begin_shutdown</code> 先非阻塞地让 hub 退出，<code>finish_shutdown</code> 再 join 线程，保证库被卸载后没有桥代码还在跑。<h2 id=zhe-tiao-lian-de-bian-jie><a aria-label="Anchor link for: zhe-tiao-lian-de-bian-jie" class=zola-anchor href=#zhe-tiao-lian-de-bian-jie>这条链的边界</a></h2><p>它不是沙箱。Office.js 用的是当前用户的 Office 权限，<code>allow_overwrite</code> 只是写保护，不是安全边界。工具调用要不要弹确认，取决于宿主的工具权限配置；rpi-office 自己不做审批。<p>它也没有鉴权。桥只监听 <code>127.0.0.1</code>，但本机其他进程只要能连上这个端口，就能冒充一个窗格，接走工具调用，或者发 <code>user_message</code>。服务端保留了工具目录的权威，窗格不能加工具，但这不等于它能挡住本机的恶意进程。不要把端口转发到局域网或公网，也不要把它当多用户服务。<p>文档内容还是会进模型上下文。加载项返回的文本和 details 会进入模型上下文，最终发给模型供应商。隐私边界在 provider，不在桥。按上游协议，加载项发来的文档 id 是本地哈希，不是原始路径；这能减少标识泄露，但不等于文档内容不出本机。<p>加载项要自己部署。它不在 rpi-office 仓库里，需要单独托管或旁加载；Office.js 的 API 可用性随宿主版本变化。旧版 0.2.x 窗格只能跑对应宿主的 v1 op（三个宿主合计 12 个）。新工具会明确报“requires a newer add-in”，不会静默降级。<p>结果也不会完整返回。超过 50,000 字符的结果会被截断，超过 1 MB 的 details 会被替换成说明。读大表时要拆小范围，或者用 <code>read_range</code> 分段。<h2 id=yong-bu-yong-ta><a aria-label="Anchor link for: yong-bu-yong-ta" class=zola-anchor href=#yong-bu-yong-ta>用不用它</a></h2><p>如果你只是想把 Excel 当数据源，读文件可能更简单。你要改的是屏幕上那张正在编辑的表，而且愿意在本机部署一个加载项，rpi-office 才有意义。它依赖本机、加载项和 Office 的 API，更适合个人工作流和本机环境，不适合无头批处理或多租户服务。<p>rpi 本身则更适合另一类场景：在终端里读项目、改代码、跑测试，或者用浏览器/桌面换个地方看同一份会话。Office 只是它的一个扩展入口。<p>想先看桥有没有起来，可以按这个顺序：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi install rpi-office</span></span>
+<span class=giallo-l><span>/office connect</span></span>
+<span class=giallo-l><span>/office status</span></span>
+<span class=giallo-l><span>/office-tools</span></span>
+<span class=giallo-l><span>curl http://127.0.0.1:38617/health</span></span></code></pre><p><code>/office status</code> 会告诉你端口、已连窗格和每个窗格的 op 数量；<code>/health</code> 会返回 panes、owner 进程和 catalog 版本。看到窗格但工具没出现，先核对它宣告的 <code>ops</code>，再看桥的能力门。<p>源码入口在 <a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/rpi-office-v0.1.1/packages/rpi-office target=_blank>rpi-office 0.1.1</a>：桥的监听和 hub 在 <code>src/server.rs</code>，文档路由在 <code>src/bridge.rs</code>，协议常量在 <code>src/protocol.rs</code>，工具激活在 <code>src/active_tools.rs</code>。加载项侧的 <code>write_cells</code> 在 <a rel="noopener noreferrer external" href=https://github.com/dieuluucanh/pi-for-office/blob/1db5cc586090924407e2d6cecdf80629de536189/packages/add-in/src/tools/write-cells.ts target=_blank>pi-for-office</a>，协议说明在同一个仓库的 <code>packages/protocol/src/protocol.ts</code>。rpi-office 仓库已经迁到 <code>pi-rust/rpi-extension</code>，旧 tag 仍可查。<h2 id=can-kao-yu-dai-ma-ru-kou><a aria-label="Anchor link for: can-kao-yu-dai-ma-ru-kou" class=zola-anchor href=#can-kao-yu-dai-ma-ru-kou>参考与代码入口</a></h2><ul><li>rpi-office 0.1.1 源码：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/rpi-office-v0.1.1/packages/rpi-office target=_blank>https://github.com/pi-rust/rpi-package/tree/rpi-office-v0.1.1/packages/rpi-office</a><li>上游 <code>write_cells</code>：<a rel="noopener noreferrer external" href=https://github.com/dieuluucanh/pi-for-office/blob/1db5cc586090924407e2d6cecdf80629de536189/packages/add-in/src/tools/write-cells.ts target=_blank>https://github.com/dieuluucanh/pi-for-office/blob/1db5cc586090924407e2d6cecdf80629de536189/packages/add-in/src/tools/write-cells.ts</a><li>上游协议说明：<a rel="noopener noreferrer external" href=https://github.com/dieuluucanh/pi-for-office/blob/1db5cc586090924407e2d6cecdf80629de536189/packages/protocol/src/protocol.ts target=_blank>https://github.com/dieuluucanh/pi-for-office/blob/1db5cc586090924407e2d6cecdf80629de536189/packages/protocol/src/protocol.ts</a><li>交互时序图：<a rel="noopener noreferrer external" href=https://assets.bigfisharc.cn/diagrams/rpi-office-local-bridge/tool-call-sequence.html target=_blank>https://assets.bigfisharc.cn/diagrams/rpi-office-local-bridge/tool-call-sequence.html</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ai/>AI</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/excel/>Excel</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/office/>Office</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jiao-cheng/>教程</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/><span class=mr-1.5>‹</span><span>1000 个 Agent 并发，rpi 只用了410.43 MiB 内存</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261122-2345-ru-he-rang-rpishou-lu-ni-de-kuo-zhan/><span>如何让 rpi 收录你的扩展</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=b9ce0e8ce93f0c18c498" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

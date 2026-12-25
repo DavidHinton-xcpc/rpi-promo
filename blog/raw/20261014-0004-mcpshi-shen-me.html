@@ -1,0 +1,626 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用" property=og:title><meta content="从 rpi-mcp-adapter 0.2.1 的当前 Rust 源码出发，跟踪 mcp_list、mcp_call、stdio、Streamable HTTP、连接缓存、超时取消和结果转换的完整调用链。" name=description><meta content="从 rpi-mcp-adapter 0.2.1 的当前 Rust 源码出发，跟踪 mcp_list、mcp_call、stdio、Streamable HTTP、连接缓存、超时取消和结果转换的完整调用链。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/ rel=canonical><meta content=article property=og:type><meta content=2026-10-14T00:04:00+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=Rust property=article:tag><meta content=MCP property=article:tag><meta content=源码分析 property=article:tag><meta content=Agent property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用" name=twitter:title><meta content="从 rpi-mcp-adapter 0.2.1 的当前 Rust 源码出发，跟踪 mcp_list、mcp_call、stdio、Streamable HTTP、连接缓存、超时取消和结果转换的完整调用链。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用",
+  "description": "从 rpi-mcp-adapter 0.2.1 的当前 Rust 源码出发，跟踪 mcp_list、mcp_call、stdio、Streamable HTTP、连接缓存、超时取消和结果转换的完整调用链。",
+  "url": "https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-14T00:04:00+08:00",
+  "dateModified": "2026-10-14T00:04:00+08:00",
+  "keywords": "rpi, Rust, MCP, 源码分析, Agent",
+  "wordCount": 6477,
+  "timeRequired": "PT15M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用", "item": "https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-14T00:04:00+08:00>2026年10月14日</time><span class=middot></span><time datetime=PT0H15M0S>15 分钟</time><span class=middot></span><span>6,477 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/mcp/>#MCP</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/yuan-ma-fen-xi/>#源码分析</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261014-0004-mcpshi-shen-me/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-ba-mcp-xie-yi-ben-shen-jiang-qing-chu>先把 MCP 协议本身讲清楚</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#mcp-de-san-ceng-jiao-se-host-client-server>MCP 的三层角色：Host、Client、Server</a><li class=ps-0.5><a class="no-underline hover:underline" href=#json-rpc-xiao-xi-wei-shen-me-xu-yao-request-id>JSON-RPC 消息为什么需要 request id？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-tiao-mcp-lian-jie-bu-shi-yi-ci-qing-qiu>一条 MCP 连接不是一次请求</a><li class=ps-0.5><a class="no-underline hover:underline" href=#tools-list-fan-hui-de-bu-shi-gong-ju-ming-shu-zu>tools/list 返回的不是“工具名数组”</a><li class=ps-0.5><a class="no-underline hover:underline" href=#tools-call-de-jie-guo-wei-shen-me-you-liang-chong-nei-rong>tools/call 的结果为什么有两种内容？</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-kan-jie-lun-ta-bu-shi-mcp-server-er-shi-mcp-client-ce-gua-pei-qi>先看结论：它不是 MCP Server，而是 MCP Client 侧适配器</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ru-kou-cha-jian-zhu-ce-liao-san-ge-wen-ding-gong-ju>入口：插件注册了三个稳定工具</a><li class=ps-0.5><a class="no-underline hover:underline" href=#pei-zhi-jie-xi-mcpservers-jian-rong-liang-chong-xing-zhuang>配置解析：mcpServers 兼容两种形状</a><li class=ps-0.5><a class="no-underline hover:underline" href=#mcp-call-de-wan-zheng-diao-yong-lian>mcp_call 的完整调用链</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#di-yi-bu-can-shu-yan-zheng>第一步：参数验证</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-er-bu-an-diao-yong-shang-xia-wen-que-ding-lian-jie-key>第二步：按调用上下文确定连接 key</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-san-bu-di-yi-ci-shi-yong-shi-chu-shi-hua>第三步：第一次使用时初始化</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-mei-ci-diao-yong-qian-du-zhong-xin-tools-list>为什么每次调用前都重新 tools/list？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#stdio-san-ge-hou-tai-worker-bao-zheng-guan-dao-bu-zu-sai>stdio：三个后台 worker 保证管道不阻塞</a><li class=ps-0.5><a class="no-underline hover:underline" href=#streamable-http-bu-jin-shi-post-json>Streamable HTTP：不仅是 POST JSON</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chao-shi-qu-xiao-he-shi-bai-hou-de-chu-li>超时、取消和失败后的处理</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jie-guo-ru-he-hui-dao-rpi>结果如何回到 rpi？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ce-shi-ye-bao-lu-liao-ta-zhen-zheng-guan-xin-de-bian-jie>测试也暴露了它真正关心的边界</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-hou-dai-ma-ceng-mian-de-ding-wei>最后：代码层面的定位</a><li class=ps-0.5><a class="no-underline hover:underline" href=#mcp-xie-yi-he-dui-ru-kou>MCP 协议核对入口</a><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-ru-kou>代码入口</a></ul></details></nav><section><p>很多 MCP 文章讲的是“Host、Client、Server”三个概念，但真正接入一个 MCP Server 时，代码要处理的事情远不止发一条 JSON-RPC：配置如何解析？本地进程如何启动？远程 HTTP 会话如何保存？超时后能不能安全退出？工具列表变化后是否重新发现？<p>这篇文章不再从 MCP 规范泛讲，而是直接阅读 <code>rpi-mcp-adapter</code> 的代码，回答一个具体问题：<strong>rpi 是如何把外部 MCP Server 接进自己的工具循环的？</strong><p>本文对应 <code>rpi-packages</code> 中的 <code>rpi-mcp-adapter</code> <strong>0.2.1</strong>，源码范围主要是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>packages/rpi-mcp-adapter/</span></span>
+<span class=giallo-l><span>├── src/lib.rs          插件入口和三个宿主工具</span></span>
+<span class=giallo-l><span>├── src/config.rs       mcpServers 配置解析</span></span>
+<span class=giallo-l><span>├── src/connection.rs   MCP 初始化与 tools 请求构造</span></span>
+<span class=giallo-l><span>├── src/runtime.rs      连接缓存、发现、调用和关闭</span></span>
+<span class=giallo-l><span>├── src/transport.rs    stdio 子进程传输</span></span>
+<span class=giallo-l><span>└── src/http.rs         Streamable HTTP 传输</span></span></code></pre><p>源码仓库：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-mcp-adapter target=_blank>https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-mcp-adapter</a></p><span id=continue-reading></span><h2 id=xian-ba-mcp-xie-yi-ben-shen-jiang-qing-chu><a aria-label="Anchor link for: xian-ba-mcp-xie-yi-ben-shen-jiang-qing-chu" class=zola-anchor href=#xian-ba-mcp-xie-yi-ben-shen-jiang-qing-chu>先把 MCP 协议本身讲清楚</a></h2><p>如果直接从 <code>mcp_call</code> 读起，很容易把 MCP 理解成“给一个 URL 发 <code>tools/call</code>”。这会漏掉适配器真正需要管理的状态。MCP 是一个基于 JSON-RPC 2.0 的、有生命周期和能力协商的客户端—服务端协议；工具只是其中一种能力。<h3 id=mcp-de-san-ceng-jiao-se-host-client-server><a aria-label="Anchor link for: mcp-de-san-ceng-jiao-se-host-client-server" class=zola-anchor href=#mcp-de-san-ceng-jiao-se-host-client-server>MCP 的三层角色：Host、Client、Server</a></h3><p>在本文里，三者的关系是：<table><thead><tr><th>MCP 角色<th>在这条调用链中的实例<th>职责<tbody><tr><td>Host<td>rpi 宿主/Agent<td>持有模型、会话和用户上下文，并向模型暴露 <code>mcp_call</code> 等 rpi 工具<tr><td>MCP Client<td><code>rpi-mcp-adapter</code> 内部的 <code>Session</code><td>为某个 MCP Server 建立一条独立连接，协商能力、发送请求、匹配响应<tr><td>MCP Server<td>Playwright 等外部服务<td>声明工具及 JSON Schema，执行 <code>tools/call</code> 并返回结果</table><p>这里最容易混淆的是：<code>mcp_call</code> 是 <strong>rpi Host 暴露给模型的工具</strong>，不是 MCP 的协议方法；真正发给外部 Server 的方法名是 <code>tools/call</code>。同理，<code>mcp_list</code> 不是 MCP 的 <code>tools/list</code>，它是适配器给 Host 的发现接口，内部才会调用 <code>tools/list</code>。<p>一条完整的数据流是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>用户任务</span></span>
+<span class=giallo-l><span>  → rpi 模型决定调用 mcp_call</span></span>
+<span class=giallo-l><span>  → rpi Plugin ABI 调用适配器</span></span>
+<span class=giallo-l><span>  → MCP Client Session</span></span>
+<span class=giallo-l><span>  → JSON-RPC tools/call</span></span>
+<span class=giallo-l><span>  → 外部 MCP Server 执行工具</span></span>
+<span class=giallo-l><span>  → MCP result</span></span>
+<span class=giallo-l><span>  → 适配器转换为 rpi ToolResult</span></span>
+<span class=giallo-l><span>  → 模型继续推理</span></span></code></pre><p>MCP Server 看不到 rpi 的完整对话。它只收到这一次 MCP 请求以及请求参数；Host 负责决定哪些工具暴露给模型、什么时候调用，以及是否需要用户确认。<h3 id=json-rpc-xiao-xi-wei-shen-me-xu-yao-request-id><a aria-label="Anchor link for: json-rpc-xiao-xi-wei-shen-me-xu-yao-request-id" class=zola-anchor href=#json-rpc-xiao-xi-wei-shen-me-xu-yao-request-id>JSON-RPC 消息为什么需要 request id？</a></h3><p>MCP 的每条消息都是 JSON-RPC 2.0。最小的请求、响应和通知分别是：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> 请求：需要响应，id 用于匹配</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">2</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">method</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">tools/call</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">params</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">browser_tabs</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">arguments</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">action</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">list</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> 响应：必须带回同一个 id</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">2</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">result</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>[</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">text</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>]</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">isError</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2">false</span><span>}</span><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> 通知：没有 id，不等待响应</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">method</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">notifications/initialized</span><span class="z-l-12 z-d-5">"</span><span>}</span></span></code></pre><p><code>id</code> 不是工具名，也不是 MCP session id。适配器可以同时管理多条连接、在 HTTP 中处理 SSE 消息、在 stdio 中遇到 Server 发来的 <code>ping</code>；只有用 request id 匹配，才知道某个响应属于哪个请求。<code>runtime.rs</code> 中的 <code>next_id</code> 就是这一层的请求编号，而 <code>Session</code> 是连接级状态。<p>JSON-RPC 的错误也分两层：<ul><li><strong>协议错误</strong>：响应带 <code>error</code>，例如方法不存在、参数结构不合法或 JSON-RPC 请求失败；<li><strong>工具执行错误</strong>：响应仍然是 <code>result</code>，但结果里 <code>isError: true</code>，例如 API 限流、业务校验失败或工具执行失败。</ul><p><code>connection.rs</code> 先把 JSON-RPC <code>error</code> 转成 Rust 错误，再检查 <code>isError</code>；两者不能混成“只看 HTTP 状态码”。HTTP 200 也可能包含 MCP 工具执行失败。<h3 id=yi-tiao-mcp-lian-jie-bu-shi-yi-ci-qing-qiu><a aria-label="Anchor link for: yi-tiao-mcp-lian-jie-bu-shi-yi-ci-qing-qiu" class=zola-anchor href=#yi-tiao-mcp-lian-jie-bu-shi-yi-ci-qing-qiu>一条 MCP 连接不是一次请求</a></h3><p>MCP 的初始化必须先于正常业务请求：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Client → initialize</span></span>
+<span class=giallo-l><span>Server → InitializeResult</span></span>
+<span class=giallo-l><span>Client → notifications/initialized</span></span>
+<span class=giallo-l><span>Client ↔ tools/list</span></span>
+<span class=giallo-l><span>Client ↔ tools/call</span></span>
+<span class=giallo-l><span>Client → shutdown/断开传输</span></span></code></pre><p><code>initialize</code> 做三件事：协商协议版本、交换能力、交换实现信息。当前适配器发送 <code>2025-06-18</code>，并用 <code>parse_initialize</code> 接受 <code>2024-11-05</code>、<code>2025-03-26</code> 和 <code>2025-06-18</code> 的响应；同时要求 Server 声明 <code>capabilities.tools</code> 和 <code>serverInfo</code>。随后必须发送 <code>notifications/initialized</code>，才能进入正常操作阶段。<p>能力声明不是装饰信息：Server 没有声明 <code>tools</code>，适配器就不会把它当作可调用的工具 Server；Server 声明了 <code>resources</code> 或 <code>prompts</code>，也不代表当前这个适配器已经实现了相应 dispatcher。协议能力、传输能力和本 package 已实现的能力是三件事。<h3 id=tools-list-fan-hui-de-bu-shi-gong-ju-ming-shu-zu><a aria-label="Anchor link for: tools-list-fan-hui-de-bu-shi-gong-ju-ming-shu-zu" class=zola-anchor href=#tools-list-fan-hui-de-bu-shi-gong-ju-ming-shu-zu><code>tools/list</code> 返回的不是“工具名数组”</a></h3><p>MCP 工具描述至少包含三个关键部分：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">browser_tabs</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">description</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">操作浏览器标签页</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">inputSchema</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">object</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">properties</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">action</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">string</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">required</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">action</span><span class="z-l-12 z-d-5">"</span><span>]</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>inputSchema</code> 是给 Client 和模型看的 JSON Schema。它决定模型应该生成怎样的 <code>arguments</code>，但不等于适配器已经替 Server 验证了所有业务规则。<code>rpi-mcp-adapter</code> 在进入外部连接前只要求 <code>arguments</code> 是 object，并限制工具名和超时；具体字段校验仍由 MCP Server 负责。<p><code>tools/list</code> 支持 <code>nextCursor</code> 分页。适配器没有把第一页当成完整列表，而是持续请求下一页，并拒绝重复 cursor。这样处理的原因是工具列表本身也是协议状态：可能很长，也可能随着 Server 状态变化。<h3 id=tools-call-de-jie-guo-wei-shen-me-you-liang-chong-nei-rong><a aria-label="Anchor link for: tools-call-de-jie-guo-wei-shen-me-you-liang-chong-nei-rong" class=zola-anchor href=#tools-call-de-jie-guo-wei-shen-me-you-liang-chong-nei-rong><code>tools/call</code> 的结果为什么有两种内容？</a></h3><p>工具结果通常包含：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">text</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">结果说明</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">image</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">data</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">mimeType</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">image/png</span><span class="z-l-12 z-d-5">"</span><span>}</span></span>
+<span class=giallo-l><span>  ]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">structuredContent</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">count</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 3</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">isError</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> false</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>content</code> 是面向交互的内容块，可以是文本、图片、音频、资源链接或嵌入资源；<code>structuredContent</code> 是结构化 JSON 数据，适合程序继续处理。它们不是二选一：一个工具可以同时返回可展示文本和结构化结果。<p>当前适配器会把文本和图片转换成 rpi 宿主能理解的原生内容，把其他内容转成文本表示，并把原始结果（包括 <code>structuredContent</code>）保留在 details 中。这是一个有损但可追踪的适配边界，不是把 MCP result 原封不动地交给模型。<p>下面再看 <code>rpi-mcp-adapter</code> 如何把这套协议实现成可复用的连接运行时。<h2 id=xian-kan-jie-lun-ta-bu-shi-mcp-server-er-shi-mcp-client-ce-gua-pei-qi><a aria-label="Anchor link for: xian-kan-jie-lun-ta-bu-shi-mcp-server-er-shi-mcp-client-ce-gua-pei-qi" class=zola-anchor href=#xian-kan-jie-lun-ta-bu-shi-mcp-server-er-shi-mcp-client-ce-gua-pei-qi>先看结论：它不是 MCP Server，而是 MCP Client 侧适配器</a></h2><p><code>rpi-mcp-adapter</code> 的 Cargo 描述是：<blockquote><p>Session-scoped stdio and Streamable HTTP MCP adapter for the rpi Rust agent</blockquote><p>它注册的不是一个供其他客户端调用的 MCP endpoint，而是三个 rpi 工具：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>mcp_list       列出配置，或发现某个 MCP Server 的工具</span></span>
+<span class=giallo-l><span>mcp_call       调用已发现的 MCP 工具</span></span>
+<span class=giallo-l><span>mcp_request    发送底层 HTTP JSON-RPC 请求</span></span></code></pre><p>因此调用方向是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi Agent</span></span>
+<span class=giallo-l><span>   │ 调用 rpi 工具</span></span>
+<span class=giallo-l><span>   ▼</span></span>
+<span class=giallo-l><span>rpi-mcp-adapter</span></span>
+<span class=giallo-l><span>   │ 管理连接并发送 MCP JSON-RPC</span></span>
+<span class=giallo-l><span>   ├── stdio → 外部 MCP 子进程</span></span>
+<span class=giallo-l><span>   └── HTTP  → 远程 MCP endpoint</span></span></code></pre><p>这也解释了一个容易误读的地方：虽然代码里有 <code>mcp_list</code> 和 <code>mcp_call</code>，它们不是 MCP 协议中的 <code>tools/list</code> 和 <code>tools/call</code> 本身，而是 rpi 暴露给模型的上一层工具。真正的 MCP 方法由适配器内部构造。<h2 id=ru-kou-cha-jian-zhu-ce-liao-san-ge-wen-ding-gong-ju><a aria-label="Anchor link for: ru-kou-cha-jian-zhu-ce-liao-san-ge-wen-ding-gong-ju" class=zola-anchor href=#ru-kou-cha-jian-zhu-ce-liao-san-ge-wen-ding-gong-ju>入口：插件注册了三个稳定工具</a></h2><p>入口在 <code>src/lib.rs</code>。<code>export_plugin!</code> 回调拿到宿主的 <code>register_tool</code> 后，注册三个工具及其 JSON Schema：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> tools</span><span class=z-d-8> =</span><span> [</span></span>
+<span class=giallo-l><span>    (</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">mcp_request</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-5 z-d-4"> /*</span><span class="z-l-5 z-d-4"> 原始 HTTP JSON-RPC </span><span class="z-l-5 z-d-4">*/</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>    (</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">mcp_call</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> 持久 stdio/HTTP 连接 </span><span class="z-l-5 z-d-4">*/</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>    (</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">mcp_list</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-5 z-d-4">    /*</span><span class="z-l-5 z-d-4"> 配置列表或工具发现 </span><span class="z-l-5 z-d-4">*/</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>]</span><span>;</span></span></code></pre><p>每个工具都使用同一个 ABI 执行模式：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>宿主调用 execute</span></span>
+<span class=giallo-l><span>       │</span></span>
+<span class=giallo-l><span>       ▼</span></span>
+<span class=giallo-l><span>kit::execute(params, free, builder)</span></span>
+<span class=giallo-l><span>       │</span></span>
+<span class=giallo-l><span>       ▼</span></span>
+<span class=giallo-l><span>后台任务执行 runtime / transport</span></span>
+<span class=giallo-l><span>       │</span></span>
+<span class=giallo-l><span>       ├── poll：非阻塞取得进度</span></span>
+<span class=giallo-l><span>       ├── cancel：取消控制信号</span></span>
+<span class=giallo-l><span>       └── destroy：释放 StepHandle</span></span></code></pre><p>这意味着 MCP 的网络或子进程 I/O 不会直接堵住宿主线程。<code>tool_poll</code>、<code>tool_cancel</code> 和 <code>tool_destroy</code> 最终都委托给 <code>kit</code>。<p>插件还注册了 <code>SessionShutdown</code> 事件。宿主卸载扩展或结束会话时，会调用 <code>shutdown_connections()</code>，停止并清理连接，而不是把 MCP 子进程留在后台。<h2 id=pei-zhi-jie-xi-mcpservers-jian-rong-liang-chong-xing-zhuang><a aria-label="Anchor link for: pei-zhi-jie-xi-mcpservers-jian-rong-liang-chong-xing-zhuang" class=zola-anchor href=#pei-zhi-jie-xi-mcpservers-jian-rong-liang-chong-xing-zhuang>配置解析：<code>mcpServers</code> 兼容两种形状</a></h2><p><code>src/config.rs</code> 定义了顶层配置：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">pub</span><span class="z-l-2 z-d-8"> struct</span><span class="z-l-8 z-d-10"> McpConfig</span><span> {</span></span>
+<span class=giallo-l><span>    #</span><span>[</span><span>serde</span><span>(</span><span>default</span><span>,</span><span> rename </span><span class=z-d-8>=</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">mcpServers</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    pub</span><span class=z-l-3> servers</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> BTreeMap</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>,</span><span class="z-l-8 z-d-10"> McpServerConfig</span><span>></span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>每个服务只有两种配置：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">pub</span><span class="z-l-2 z-d-8"> enum</span><span class="z-l-8 z-d-10"> McpServerConfig</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    Stdio</span><span>(</span><span class="z-l-8 z-d-10">StdioServer</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    Http</span><span>(</span><span class="z-l-8 z-d-10">HttpServer</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>一个实际配置可以是：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">mcpServers</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">playwright</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">command</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">node</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">args</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">server.js</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">--extension</span><span class="z-l-12 z-d-5">"</span><span>]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">timeout</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 60</span></span>
+<span class=giallo-l><span>    }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">remote</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">url</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">http://localhost:8931/mcp</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">headers</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span>}</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>解析阶段做了几项边界检查：<ul><li>Server 名称只能包含 ASCII 字母、数字、<code>-</code> 和 <code>_</code>；<li>stdio Server 的 <code>command</code> 不能是空字符串；<li>HTTP Server 的 <code>url</code> 不能是空字符串；<li>默认超时是 60 秒；<li><code>timeoutSeconds</code> 的单次覆盖范围是 1 到 300 秒。</ul><p><code>exposure</code> 会被解析保存，但 README 明确说明，当前稳定 dispatcher 没有实现 Pi 旧版的动态 exposure 模式。也就是说，配置能读进去，不代表每种 exposure 都会改变实际暴露行为。<h2 id=mcp-call-de-wan-zheng-diao-yong-lian><a aria-label="Anchor link for: mcp-call-de-wan-zheng-diao-yong-lian" class=zola-anchor href=#mcp-call-de-wan-zheng-diao-yong-lian><code>mcp_call</code> 的完整调用链</a></h2><p>从宿主工具到远端工具，实际经过了配置、连接缓存、MCP 初始化、工具发现和工具调用多个阶段：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TD</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    T</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi 工具 mcp_call</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> --></span><span class="z-l-3 z-d-10"> V</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">校验 tool</span><span>、</span><span class="z-l-12 z-d-5">arguments</span><span>、</span><span class="z-l-12 z-d-5">timeout</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    V </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> K</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">根据 host session/cwd&lt;br/>配置路径和 Server 名生成 key</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    K </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> C</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">连接已初始化</span><span>？</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">否</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> I</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">创建 stdio 或 HTTP transport&lt;br/>发送 initialize</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    I </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> N</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">校验 protocolVersion</span><span>、</span><span class="z-l-12 z-d-5">tools capability&lt;br/>发送 initialized</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">是</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> L</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">复用连接</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    N </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">tools/list 分页发现</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    L </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> D</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> H</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">目标工具存在</span><span>？</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">否</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">返回错误</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">是</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> X</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">tools/call</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    X </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> R</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">转换 MCP result&lt;br/>回到 rpi 工具循环</span><span class="z-l-13 z-d-8">]</span></span></code></pre><p>这条链说明 <code>mcp_call</code> 不是对远端 URL 直接转发：适配器会先确认连接、协商协议、刷新工具列表，然后才允许调用。<h3 id=di-yi-bu-can-shu-yan-zheng><a aria-label="Anchor link for: di-yi-bu-can-shu-yan-zheng" class=zola-anchor href=#di-yi-bu-can-shu-yan-zheng>第一步：参数验证</a></h3><p><code>runtime::call</code> 先要求 <code>tool</code> 非空且不超过 200 个字符，<code>arguments</code> 必须是 JSON object。数组、字符串或其他 JSON 类型会被拒绝：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> arguments</span><span class=z-d-8> =</span><span class=z-l-3> params</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">get</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">arguments</span><span class="z-l-12 z-d-5">"</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">cloned</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">unwrap_or_else</span><span>(</span><span class=z-d-8>|</span><span class=z-d-8>|</span><span class="z-l-9 z-d-6"> json!</span><span>(</span><span>{</span><span>}</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">if</span><span class=z-d-8> !</span><span class=z-l-3>arguments</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_object</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class="z-l-8 z-d-10"> Err</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">MCP arguments must be an object</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这层检查发生在真正连接 MCP Server 之前，避免把明显非法的参数送入外部进程或网络。<h3 id=di-er-bu-an-diao-yong-shang-xia-wen-que-ding-lian-jie-key><a aria-label="Anchor link for: di-er-bu-an-diao-yong-shang-xia-wen-que-ding-lian-jie-key" class=zola-anchor href=#di-er-bu-an-diao-yong-shang-xia-wen-que-ding-lian-jie-key>第二步：按调用上下文确定连接 key</a></h3><p><code>runtime.rs</code> 的 <code>host_scope</code> 会优先读取宿主注入的 <code>sessionId</code>，没有时再使用规范化后的工作目录，最后退回 <code>library</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>session:&lt;host session id></span></span>
+<span class=giallo-l><span>project:&lt;canonical cwd></span></span>
+<span class=giallo-l><span>library</span></span></code></pre><p>再加上配置文件路径和 Server 名称，形成连接注册表的 key。结果是：同一个宿主会话和同一个 MCP Server 复用连接，不同会话不会意外共享同一条连接。<h3 id=di-san-bu-di-yi-ci-shi-yong-shi-chu-shi-hua><a aria-label="Anchor link for: di-san-bu-di-yi-ci-shi-yong-shi-chu-shi-hua" class=zola-anchor href=#di-san-bu-di-yi-ci-shi-yong-shi-chu-shi-hua>第三步：第一次使用时初始化</a></h3><p>连接状态保存在全局 <code>SESSIONS</code> 注册表中，每个 Entry 有一个可选的 <code>Session</code> 和一个停止控制器。第一次访问时，<code>Session::start</code> 根据配置选择：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">match</span><span class=z-l-3> config</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    McpServerConfig</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">Stdio</span><span>(</span><span class=z-l-3>s</span><span>)</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> StdioTransport</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">start</span><span>(</span><span class=z-d-8>...</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    McpServerConfig</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">Http</span><span>(</span><span class=z-l-3>s</span><span>)</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> HttpTransport</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class=z-d-8>...</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>随后统一走 MCP 初始化：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class=z-l-3>initialize</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">protocolVersion</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">2025-06-18</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">capabilities</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span> {</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">clientInfo</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    "</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi-mcp-adapter</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    "</span><span class="z-l-12 z-d-5">version</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">0.2.1</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>parse_initialize</code> 不只是读取版本。它还要求服务端：<ul><li>返回受支持的协议版本：<code>2024-11-05</code>、<code>2025-03-26</code> 或 <code>2025-06-18</code>；<li>在 capabilities 中声明 <code>tools</code>；<li>提供 <code>serverInfo</code>。</ul><p>如果服务端只提供 Resources 或 Prompts、没有 Tools capability，这个适配器会拒绝初始化。原因不是 MCP 规范不允许这些能力，而是 <code>rpi-mcp-adapter</code> 的稳定 dispatcher 当前只实现工具调用。<p>初始化成功后再发送：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">method</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">notifications/initialized</span><span class="z-l-12 z-d-5">"</span><span>}</span></span></code></pre><p>HTTP 传输还会把协商得到的版本保存下来，后续请求通过 <code>MCP-Protocol-Version</code> 请求头发送。<h2 id=wei-shen-me-mei-ci-diao-yong-qian-du-zhong-xin-tools-list><a aria-label="Anchor link for: wei-shen-me-mei-ci-diao-yong-qian-du-zhong-xin-tools-list" class=zola-anchor href=#wei-shen-me-mei-ci-diao-yong-qian-du-zhong-xin-tools-list>为什么每次调用前都重新 <code>tools/list</code>？</a></h2><p><code>Session::tools</code> 会分页请求 <code>tools/list</code>，最多 100 页、最多 16384 个工具，并拒绝重复的 <code>nextCursor</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> _</span><span class="z-l-2 z-d-8"> in</span><span class="z-l-7 z-d-2"> 0</span><span class=z-d-8>..</span><span class="z-l-7 z-d-2">100</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> result</span><span class=z-d-8> =</span><span class="z-l-2 z-d-2"> self</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">request</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">tools/list</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class=z-l-3> params</span><span>,</span><span class=z-l-3> control</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    tools</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">extend</span><span>(</span><span class="z-l-9 z-d-6">tool_list</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>result</span><span>)</span><span class=z-d-8>?</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 处理 nextCursor，检测重复 cursor</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>runtime::call</code> 每次 <code>mcp_call</code> 都会执行这次发现，然后检查目标工具是否存在，再调用：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">if</span><span class=z-d-8> !</span><span class=z-l-3>tools</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">any</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>t</span><span class=z-d-8>|</span><span class=z-l-3> t</span><span class=z-d-8>.</span><span>name </span><span class=z-d-8>==</span><span class=z-l-3> tool</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class="z-l-8 z-d-10"> Err</span><span>(</span><span class="z-l-9 z-d-6">format!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">MCP server does not expose tool </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">tool:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这带来两个实际效果：<ol><li>Server 的工具列表变化可以被后续调用发现；<li>模型传来的工具名不会被盲目转发。</ol><p>代价是每次工具调用都会多一次 <code>tools/list</code> 往返。代码选择了“发现结果新鲜”而不是本地永久缓存；这也是适配器行为，不能泛化成所有 MCP Client 都必须这样做。<h2 id=stdio-san-ge-hou-tai-worker-bao-zheng-guan-dao-bu-zu-sai><a aria-label="Anchor link for: stdio-san-ge-hou-tai-worker-bao-zheng-guan-dao-bu-zu-sai" class=zola-anchor href=#stdio-san-ge-hou-tai-worker-bao-zheng-guan-dao-bu-zu-sai>stdio：三个后台 worker 保证管道不阻塞</a></h2><p><code>src/transport.rs</code> 的 <code>StdioTransport::start</code> 会启动外部进程，并接管 stdin、stdout、stderr：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>外部 MCP Server</span></span>
+<span class=giallo-l><span>  stdin  ← writer worker</span></span>
+<span class=giallo-l><span>  stdout → reader worker → bounded channel</span></span>
+<span class=giallo-l><span>  stderr → logger worker → 最近 8 KiB</span></span></code></pre><p>三个 worker 分别负责：<ul><li><strong>writer</strong>：从有界队列读取 JSON，写入 stdin 并 flush；<li><strong>reader</strong>：按行读取 stdout，解析 JSON；<li><strong>logger</strong>：读取 stderr，只保留最近 8 KiB，错误时附加到诊断信息。</ul><p><code>bounded_line</code> 不使用无界 <code>read_line</code>，而是分块读取并限制单条消息最大 16 MiB。Server 不换行或发送超大响应时，适配器会报错而不是无限增长内存。<p>reader 还有一个容易忽略的处理：如果读到的是 Server 发来的请求，例如 <code>ping</code>，它不会把这条消息误当成当前调用的响应。<code>client_reply</code> 会自动回复 <code>ping</code>，其他客户端方法返回 <code>-32601 method not supported</code>。<p>响应匹配通过 JSON-RPC request id 完成；不属于当前请求的响应会继续等待，而不是直接交给错误的调用。<h2 id=streamable-http-bu-jin-shi-post-json><a aria-label="Anchor link for: streamable-http-bu-jin-shi-post-json" class=zola-anchor href=#streamable-http-bu-jin-shi-post-json>Streamable HTTP：不仅是 POST JSON</a></h2><p><code>src/http.rs</code> 的 <code>HttpTransport</code> 保存了：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>reqwest Client</span></span>
+<span class=giallo-l><span>当前 MCP URL</span></span>
+<span class=giallo-l><span>Mcp-Session-Id</span></span>
+<span class=giallo-l><span>MCP-Protocol-Version</span></span>
+<span class=giallo-l><span>timeout</span></span></code></pre><p>每次 HTTP 请求默认带：<pre class="giallo z-l-code z-d-code"><code data-lang=http><span class=giallo-l><span class="z-l-10 z-d-3">Accept</span><span class="z-l-2 z-d-8">:</span><span class="z-l-12 z-d-5"> application/json, text/event-stream</span></span></code></pre><p>如果已经通过初始化拿到 session，就继续带上：<pre class="giallo z-l-code z-d-code"><code data-lang=http><span class=giallo-l><span class="z-l-10 z-d-3">Mcp-Session-Id</span><span class="z-l-2 z-d-8">:</span><span class="z-l-12 z-d-5"> ...</span></span>
+<span class=giallo-l><span class="z-l-10 z-d-3">MCP-Protocol-Version</span><span class="z-l-2 z-d-8">:</span><span class="z-l-12 z-d-5"> 2025-06-18</span></span></code></pre><p>返回值支持两种形式：<ul><li><code>application/json</code>：读取完整 JSON-RPC 响应；<li><code>text/event-stream</code>：增量读取 SSE，直到找到匹配 request id 的 JSON-RPC 响应。</ul><p>代码还明确禁止 HTTP 重定向，避免带有认证 header 的请求被转发到另一个 endpoint；URL 不能嵌入用户名和密码，凭据应该通过配置 headers 提供。<p>如果已有 session 的请求返回 404，适配器会认为 MCP HTTP session 已过期，丢弃旧连接，下一次调用重新初始化。它不会自动重放失败的工具调用，因为工具可能已经产生副作用。<h2 id=chao-shi-qu-xiao-he-shi-bai-hou-de-chu-li><a aria-label="Anchor link for: chao-shi-qu-xiao-he-shi-bai-hou-de-chu-li" class=zola-anchor href=#chao-shi-qu-xiao-he-shi-bai-hou-de-chu-li>超时、取消和失败后的处理</a></h2><p><code>Control</code> 和 <code>Deadline</code> 会覆盖多个等待位置：<ul><li>等待连接锁；<li>向 stdio 写入；<li>从 stdout 读取；<li>HTTP 请求；<li>等待 SSE 响应。</ul><p>stdio 超时或取消时，<code>StdioTransport::stop</code> 会停止 writer/reader，杀掉进程树并 join worker。HTTP 取消时会尽力发送 <code>notifications/cancelled</code>。<p>如果一次请求失败，Session 会标记 <code>failed</code>，<code>with_session</code> 在调用结束后丢弃它。下一次调用会重新初始化，而不是复用坏连接。<p>这里有一条重要的设计取舍：<strong>连接会自动重建，但工具调用不会自动重放。</strong> 自动重放可能导致创建两次工单、发送两封邮件或重复写入数据，所以代码选择让上层决定是否重试。<p>连接注册表最多保存 64 个条目。<code>mcp_list</code> 的 <code>action: "close"</code> 可以主动释放某个连接；扩展收到 <code>SessionShutdown</code> 时则释放全部连接。<h2 id=jie-guo-ru-he-hui-dao-rpi><a aria-label="Anchor link for: jie-guo-ru-he-hui-dao-rpi" class=zola-anchor href=#jie-guo-ru-he-hui-dao-rpi>结果如何回到 rpi？</a></h2><p>MCP 工具结果先经过 JSON-RPC 解析：<ul><li>JSON-RPC <code>error</code> 变成适配器错误；<li>MCP <code>result.isError = true</code> 也变成工具错误；<li>成功的文本和图片块转换成 rpi 宿主原生内容；<li>其他内容块获得文本表示；<li>原始 MCP 结果（包括 structured content）保留在 result details 中。</ul><p>因此，<code>rpi-mcp-adapter</code> 的稳定接口不是“把所有 MCP 能力原样暴露给 Agent”。它选择了一个明确的适配边界：<strong>模型通过三个固定的 rpi 工具使用外部 MCP 工具，结果再转换回宿主 ABI。</strong><p>当前没有实现：<ul><li>Resources；<li>Prompts；<li>Sampling；<li>Elicitation；<li>OAuth；<li>动态注册 rpi 工具。</ul><p>这部分限制必须以代码和 README 为准，不能因为 MCP 规范支持某能力，就说这个 package 已经支持。<h2 id=ce-shi-ye-bao-lu-liao-ta-zhen-zheng-guan-xin-de-bian-jie><a aria-label="Anchor link for: ce-shi-ye-bao-lu-liao-ta-zhen-zheng-guan-xin-de-bian-jie" class=zola-anchor href=#ce-shi-ye-bao-lu-liao-ta-zhen-zheng-guan-xin-de-bian-jie>测试也暴露了它真正关心的边界</a></h2><p><code>packages/rpi-mcp-adapter</code> 的测试覆盖的不是“能否发出一条请求”这么简单，还包括：<ul><li>持久 stdio 进程；<li>tools/list 分页；<li>阻塞写入；<li>取消和超时；<li>16 MiB 消息限制；<li>stderr 诊断尾部；<li>HTTP JSON 和 SSE 生命周期；<li>session header 与过期；<li>ping 回复；<li>图片内容；<li>子进程树清理。</ul><p>推荐在源码仓库执行：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> test</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> rpi-mcp-adapter</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> clippy</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> rpi-mcp-adapter</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-all-targets</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">D</span><span class="z-l-12 z-d-5"> warnings</span></span></code></pre><h2 id=zui-hou-dai-ma-ceng-mian-de-ding-wei><a aria-label="Anchor link for: zui-hou-dai-ma-ceng-mian-de-ding-wei" class=zola-anchor href=#zui-hou-dai-ma-ceng-mian-de-ding-wei>最后：代码层面的定位</a></h2><p>从源码看，<code>rpi-mcp-adapter</code> 的定位可以概括成四句话：<ol><li>它是 rpi 的 <strong>MCP Client 适配层</strong>，不是 MCP Server；<li>它把 stdio 和 Streamable HTTP 收敛成同一套初始化、发现和调用流程；<li>它以 host session 和配置身份缓存连接，并对 I/O 设置边界；<li>它只把 MCP Tools 稳定地接入 rpi，其他 MCP 原语目前明确不在范围内。</ol><p>如果你要继续读源码，推荐顺序是：先看 <code>src/lib.rs</code> 的工具注册，再看 <code>src/runtime.rs</code> 的 <code>with_session</code>，然后看 <code>src/connection.rs</code> 的协议消息，最后分别进入 <code>transport.rs</code> 和 <code>http.rs</code>。<h2 id=mcp-xie-yi-he-dui-ru-kou><a aria-label="Anchor link for: mcp-xie-yi-he-dui-ru-kou" class=zola-anchor href=#mcp-xie-yi-he-dui-ru-kou>MCP 协议核对入口</a></h2><p>本文关于 MCP 角色、生命周期、工具发现、工具结果和传输的协议语义，按以下版本文档核对：<ul><li>架构：<a rel="noopener noreferrer external" href=https://modelcontextprotocol.io/specification/2025-06-18/architecture target=_blank>https://modelcontextprotocol.io/specification/2025-06-18/architecture</a><li>生命周期：<a rel="noopener noreferrer external" href=https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle target=_blank>https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle</a><li>传输：<a rel="noopener noreferrer external" href=https://modelcontextprotocol.io/specification/2025-06-18/basic/transports target=_blank>https://modelcontextprotocol.io/specification/2025-06-18/basic/transports</a><li>Tools：<a rel="noopener noreferrer external" href=https://modelcontextprotocol.io/specification/2025-06-18/server/tools target=_blank>https://modelcontextprotocol.io/specification/2025-06-18/server/tools</a></ul><p>这些规范描述的是 MCP 的通用能力；本文关于 <code>rpi-mcp-adapter</code> 的行为，仍以 <code>rpi-mcp-adapter</code> 0.2.1 源码为准。<h2 id=dai-ma-ru-kou><a aria-label="Anchor link for: dai-ma-ru-kou" class=zola-anchor href=#dai-ma-ru-kou>代码入口</a></h2><ul><li>项目说明：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/README.md target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/README.md</a><li>插件入口：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/lib.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/lib.rs</a><li>配置：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/config.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/config.rs</a><li>协议消息：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/connection.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/connection.rs</a><li>连接运行时：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/runtime.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/runtime.rs</a><li>stdio 传输：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/transport.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/transport.rs</a><li>HTTP 传输：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/http.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-mcp-adapter/src/http.rs</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/mcp/>MCP</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/yuan-ma-fen-xi/>源码分析</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie/><span class=mr-1.5>‹</span><span>Jev 到底是什么？一个不聊天、只做判断的模型</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/><span>rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

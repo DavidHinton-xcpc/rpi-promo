@@ -1,0 +1,646 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Rust 生命周期：为什么要有它，实际代码里到底怎么用？ | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Rust 生命周期：为什么要有它，实际代码里到底怎么用？" property=og:title><meta content="从悬垂引用出发，逐步理解 Rust 生命周期的真实使用场景，并对照 C++ 与 Java 看三种语言如何处理引用失效问题。" name=description><meta content="从悬垂引用出发，逐步理解 Rust 生命周期的真实使用场景，并对照 C++ 与 Java 看三种语言如何处理引用失效问题。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/ rel=canonical><meta content=article property=og:type><meta content=2026-10-04T12:17:00+08:00 property=article:published_time><meta content=Rust property=article:tag><meta content=生命周期 property=article:tag><meta content=内存安全 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Rust 生命周期：为什么要有它，实际代码里到底怎么用？" name=twitter:title><meta content="从悬垂引用出发，逐步理解 Rust 生命周期的真实使用场景，并对照 C++ 与 Java 看三种语言如何处理引用失效问题。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Rust 生命周期：为什么要有它，实际代码里到底怎么用？",
+  "description": "从悬垂引用出发，逐步理解 Rust 生命周期的真实使用场景，并对照 C++ 与 Java 看三种语言如何处理引用失效问题。",
+  "url": "https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-04T12:17:00+08:00",
+  "dateModified": "2026-10-04T12:17:00+08:00",
+  "keywords": "Rust, 生命周期, 内存安全",
+  "wordCount": 5277,
+  "timeRequired": "PT13M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Rust 生命周期：为什么要有它，实际代码里到底怎么用？", "item": "https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Rust 生命周期：为什么要有它，实际代码里到底怎么用？</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-04T12:17:00+08:00>2026年10月4日</time><span class=middot></span><time datetime=PT0H13M0S>13 分钟</time><span class=middot></span><span>5,277 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/sheng-ming-zhou-qi/>#生命周期</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/nei-cun-an-quan/>#内存安全</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261004-1217-rustsheng-ming-zhou-qi/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-kan-xuan-chui-yin-yong-shi-shen-me>先看悬垂引用是什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-xu-yao-sheng-ming-zhou-qi>为什么需要生命周期？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#sheng-ming-zhou-qi-bu-shi-rang-bian-liang-huo-de-geng-jiu>生命周期不是让变量活得更久</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-yi-han-shu-fan-hui-shu-ru-de-yi-bu-fen>场景一：函数返回输入的一部分</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-er-duo-ge-shu-ru-fan-hui-qi-zhong-yi-ge>场景二：多个输入，返回其中一个</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-san-jie-gou-ti-bao-cun-jie-yong>场景三：结构体保存借用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-si-zi-fu-chuan-jie-xi-he-qie-pian>场景四：字符串解析和切片</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-wu-die-dai-qi-wei-shen-me-jing-chang-dai-sheng-ming-zhou-qi>场景五：迭代器为什么经常带生命周期</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-liu-fang-fa-zhong-de-sheng-ming-zhou-qi-tong-chang-you-sheng-lue-gui-ze-chu-li>场景六：方法中的生命周期通常由省略规则处理</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-qi-ji-he-kuo-rong-hui-rang-jiu-yin-yong-shi-xiao>场景七：集合扩容会让旧引用失效</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-jing-ba-xian-cheng-he-yi-bu-ren-wu-bu-neng-sui-bian-jie-yong-ju-bu-bian-liang>场景八：线程和异步任务不能随便借用局部变量</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jie-jue-sheng-ming-zhou-qi-wen-ti-de-si-chong-si-lu>解决生命周期问题的四种思路</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#fan-hui-suo-you-quan>返回所有权</a><li class=ps-0.5><a class="no-underline hover:underline" href=#suo-duan-jie-yong-fan-wei>缩短借用范围</a><li class=ps-0.5><a class="no-underline hover:underline" href=#diao-zheng-jie-gou-ti-de-suo-you-quan>调整结构体的所有权</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhuan-yi-huo-gong-xiang-suo-you-quan>转移或共享所有权</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#rust-c-java-ru-he-mian-dui-xuan-chui-yin-yong>Rust、C++、Java 如何面对悬垂引用</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#c-neng-li-jiao-gei-cheng-xu-yuan-feng-xian-ye-liu-gei-cheng-xu-yuan>C++：能力交给程序员，风险也留给程序员</a><li class=ps-0.5><a class="no-underline hover:underline" href=#java-dui-xiang-yin-yong-you-la-ji-hui-shou-qi-tuo-guan>Java：对象引用由垃圾回收器托管</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rust-rang-bian-yi-qi-zheng-ming-jie-yong-guan-xi>Rust：让编译器证明借用关系</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-hou-sheng-ming-zhou-qi-zhen-zheng-yao-jie-jue-de-shi-shen-me>最后：生命周期真正要解决的是什么</a></ul></details></nav><section><p>第一次看到 Rust 的生命周期标注，很多人都会有一个直接反应：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> longest</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span>(</span><span class=z-l-3>x</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>,</span><span class=z-l-3> y</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> x</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">len</span><span>(</span><span>)</span><span> ></span><span class=z-l-3> y</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">len</span><span>(</span><span>)</span><span> {</span><span class=z-l-3> x</span><span> }</span><span class="z-l-13 z-d-8"> else</span><span> {</span><span class=z-l-3> y</span><span> }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里的 <code>'a</code> 到底是什么？它是不是在告诉 Rust，让这两个字符串“活久一点”？如果只是为了让引用活得更久，为什么不让程序自动处理？<p>这个疑问很正常。生命周期不是一种让变量延长寿命的语法，而是在描述一件事：<blockquote><p>这个引用在被使用时，它指向的数据还活着吗？</blockquote><p>如果答案无法确定，程序就可能拿着一个已经失效的地址继续读写。这种引用叫悬垂引用。Rust 选择在编译阶段把它拦下来，而不是等程序运行后偶尔崩溃。<p>真正让人困惑的是：生命周期并不只出现在 <code>fn longest</code> 这种示例里。切片、结构体、迭代器、集合元素、闭包和线程代码里，都可能遇到它。只是有些场景由 Rust 自动推导了，有些场景必须把关系写出来。</p><span id=continue-reading></span><h2 id=xian-kan-xuan-chui-yin-yong-shi-shen-me><a aria-label="Anchor link for: xian-kan-xuan-chui-yin-yong-shi-shen-me" class=zola-anchor href=#xian-kan-xuan-chui-yin-yong-shi-shen-me>先看悬垂引用是什么</a></h2><p>假设用 C++ 写一个返回局部变量引用的函数：<pre class="giallo z-l-code z-d-code"><code data-lang=cpp><span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-2 z-d-8">&</span><span class="z-l-9 z-d-6"> make_number</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span class=z-l-3> number</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 42</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class=z-l-3> number</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>number</code> 是函数里的局部变量。函数返回时，它的生命周期已经结束，返回值却还保存着它的地址。调用方如果继续使用这个引用，就是在访问已经失效的数据。<p>这就是悬垂引用。指针也一样：<pre class="giallo z-l-code z-d-code"><code data-lang=cpp><span class=giallo-l><span class="z-l-2 z-d-8">int</span><span class="z-l-2 z-d-8">*</span><span class="z-l-9 z-d-6"> make_number</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    int</span><span class=z-l-3> number</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 42</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class=z-d-8> &</span><span class=z-l-3>number</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>它危险的地方在于，程序不一定马上崩溃。那块栈内存可能暂时没有被覆盖，所以你偶尔还能读到 42。等其他函数复用了这块空间，结果就可能变成别的数字。如果继续写入，甚至可能覆盖不属于自己的内存。<p>用一句更直观的话说：人已经离开房间了，你手里还拿着房间的旧门牌号，却以为里面仍然是原来那个人。<p>Rust 中对应的代码是：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> make_text</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">static</span><span class="z-l-8 z-d-10"> String</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-d-8>    &</span><span class=z-l-3>text</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>Rust 会拒绝它。<code>'static</code> 要求返回的引用在整个程序运行期间都有效，但 <code>text</code> 在函数返回时就要被销毁，根本无法满足这个要求。<p>这里还有一个容易忽略的细节：即使 <code>String</code> 的字符数据存放在堆上，拥有它的 <code>String</code> 变量仍然会在函数结束时被销毁，并负责释放那块堆内存。引用只是一条临时访问路径，不会因为指向堆内存就自动获得所有权。<h2 id=wei-shen-me-xu-yao-sheng-ming-zhou-qi><a aria-label="Anchor link for: wei-shen-me-xu-yao-sheng-ming-zhou-qi" class=zola-anchor href=#wei-shen-me-xu-yao-sheng-ming-zhou-qi>为什么需要生命周期？</a></h2><p>因为引用本身不拥有数据。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> print_text</span><span>(</span><span class=z-l-3>text</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">String</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>调用 <code>print_text(&value)</code> 时，函数只是临时借用 <code>value</code>。函数可以读取它，但不负责释放它。真正拥有字符串的，还是调用方。<p>既然引用不负责释放数据，就必须有规则保证：引用使用期间，原数据一直存在。这就是生命周期要解决的问题。<p>可以把 Rust 里的三个概念分开记：<ul><li>所有权回答：这份数据归谁？<li>借用回答：谁暂时在使用它？<li>生命周期回答：这个借用最多能持续多久？</ul><p>它们经常一起出现，但不是同一个概念。所有权决定释放时机，借用限制访问方式，生命周期描述引用和被引用数据之间的有效关系。<h2 id=sheng-ming-zhou-qi-bu-shi-rang-bian-liang-huo-de-geng-jiu><a aria-label="Anchor link for: sheng-ming-zhou-qi-bu-shi-rang-bian-liang-huo-de-geng-jiu" class=zola-anchor href=#sheng-ming-zhou-qi-bu-shi-rang-bian-liang-huo-de-geng-jiu>生命周期不是让变量活得更久</a></h2><p>这是最容易误解的一点：生命周期标注不能延长数据的寿命。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> bad</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">static</span><span class="z-l-8 z-d-10"> str</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-d-8>    &</span><span class=z-l-3>text</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>'static</code> 不是“请让 <code>text</code> 永久存在”的命令，而是“返回的引用必须指向永久存在的数据”。局部变量显然不满足这个条件。<p>如果函数要把文字交给调用方，应该返回拥有所有权的 <code>String</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> make_text</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> String</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> make_text</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里所有权从 <code>make_text</code> 转移给调用方。函数结束时不会释放这份数据，调用方最后使用完它，再由 Rust 自动清理。<p>如果返回的是字符串字面量，则可以使用 <code>'static</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> greeting</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">static</span><span class="z-l-8 z-d-10"> str</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    "</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>字符串字面量被编译进程序的只读数据区域，整个程序运行期间都存在。它和返回局部 <code>String</code> 完全不是一回事。<p>到这里可以先得到一个判断标准：如果函数返回的是自己新建的数据，就应该转移所有权；如果函数返回的是输入数据的一部分，才需要继续讨论生命周期。下面这些场景，基本都围绕“返回值或保存的数据来自哪里”展开。<h2 id=chang-jing-yi-han-shu-fan-hui-shu-ru-de-yi-bu-fen><a aria-label="Anchor link for: chang-jing-yi-han-shu-fan-hui-shu-ru-de-yi-bu-fen" class=zola-anchor href=#chang-jing-yi-han-shu-fan-hui-shu-ru-de-yi-bu-fen>场景一：函数返回输入的一部分</a></h2><p>生命周期最常见的使用场景，是函数接收引用，并返回与输入有关的引用。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> first_word</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span>(</span><span class=z-l-3>text</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">split_whitespace</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">next</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">unwrap_or</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">"</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这个函数没有创建新的字符串，只是返回 <code>text</code> 的一部分。返回结果不能比 <code>text</code> 活得更久，所以签名表达了这样的关系：输入 <code>text</code> 还有效，返回的切片才有效。<p>实际调用时，通常不需要手写 <code>'a</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> sentence</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello rust</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> word</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> first_word</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>sentence</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">word</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>生命周期参数写在函数定义里，调用者通常只需要传入借用。编译器会根据实际作用域推导出具体的生命周期。<p>这也是生命周期最值得掌握的地方：它并不是让函数“拥有”输入，而是把输入和输出之间的关系写清楚。<p>单个输入时，关系还比较直观：返回值跟着这个输入走。真正容易让人困惑的，是函数有多个引用参数，返回值可能来自其中任意一个。此时生命周期标注就不只是说明“有借用”，还要说明“返回值受哪些借用共同限制”。<h2 id=chang-jing-er-duo-ge-shu-ru-fan-hui-qi-zhong-yi-ge><a aria-label="Anchor link for: chang-jing-er-duo-ge-shu-ru-fan-hui-qi-zhong-yi-ge" class=zola-anchor href=#chang-jing-er-duo-ge-shu-ru-fan-hui-qi-zhong-yi-ge>场景二：多个输入，返回其中一个</a></h2><p>如果返回值可能来自多个引用，Rust 需要知道它至少受到哪些输入的约束：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> longer</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span>(</span><span class=z-l-3>left</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>,</span><span class=z-l-3> right</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> left</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">len</span><span>(</span><span>)</span><span class=z-d-8> >=</span><span class=z-l-3> right</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">len</span><span>(</span><span>)</span><span> {</span><span class=z-l-3> left</span><span> }</span><span class="z-l-13 z-d-8"> else</span><span> {</span><span class=z-l-3> right</span><span> }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里的 <code>'a</code> 表示返回结果可能借用了 <code>left</code>，也可能借用了 <code>right</code>。因此结果不能比这两个输入中较短的那个活得更久。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> first</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">a</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> result</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        let</span><span class=z-l-3> second</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">longer</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        result</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> longer</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>first</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>second</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">result</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 可以</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> println!("{result}"); // 不允许</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>即使运行时这次确实返回了 <code>first</code>，编译器也不能只根据当前字符串长度做这种推测。函数签名允许返回任意一个参数，所以它必须按最保守的关系处理。<p>函数参数是借用关系最常见的入口，但借用并不一定只停留在函数调用期间。如果我们把这个引用保存进一个结构体，生命周期关系就会从“函数返回值”继续传递到“数据结构本身”。<h2 id=chang-jing-san-jie-gou-ti-bao-cun-jie-yong><a aria-label="Anchor link for: chang-jing-san-jie-gou-ti-bao-cun-jie-yong" class=zola-anchor href=#chang-jing-san-jie-gou-ti-bao-cun-jie-yong>场景三：结构体保存借用</a></h2><p>如果结构体保存一个外部字符串切片，就需要声明生命周期：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> User</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    name</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> name</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> user</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> User</span><span> {</span><span class=z-l-3> name</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class=z-l-3>name</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class=z-l-3> user</span><span class=z-d-8>.</span><span>name</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>User&lt;'a></code> 的含义是：<code>User</code> 里的 <code>name</code> 借用了外部数据，所以 <code>User</code> 不能比 <code>name</code> 活得更久。<p>下面的代码就不成立：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> make_user</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> User</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">static</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> name</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    User</span><span> {</span><span class=z-l-3> name</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class=z-l-3>name</span><span> }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>name</code> 在函数结束时被销毁，返回的 <code>User</code> 却要求在整个程序运行期间有效。Rust 会阻止这个引用逃出函数。<p>如果结构体需要独立存在，应该让它拥有数据：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> User</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    name</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> make_user</span><span>(</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> User</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    User</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        name</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这不是“生命周期写得不对”，而是数据结构的所有权设计不同。借用适合临时视图，拥有 <code>String</code> 适合需要独立保存的数据。<p>结构体这个例子里，数据是否借用，取决于它要活多久。字符串解析时也会遇到同样的选择：解析函数可以返回原文本的一段切片，也可以复制出一份新的字符串。区别不在语法，而在调用方是否需要让结果脱离原始输入独立存在。<h2 id=chang-jing-si-zi-fu-chuan-jie-xi-he-qie-pian><a aria-label="Anchor link for: chang-jing-si-zi-fu-chuan-jie-xi-he-qie-pian" class=zola-anchor href=#chang-jing-si-zi-fu-chuan-jie-xi-he-qie-pian>场景四：字符串解析和切片</a></h2><p>解析配置、命令行参数或协议内容时，经常不需要复制每一段文本，只需要返回原字符串里的切片：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> value_of</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span>(</span><span class=z-l-3>line</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>,</span><span class=z-l-3> key</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Option</span><span>&lt;</span><span class=z-d-8>&</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span> (</span><span class=z-l-3>left</span><span>,</span><span class=z-l-3> right</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> line</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">split_once</span><span>(</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">=</span><span class="z-l-12 z-d-5">'</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> left</span><span class=z-d-8> ==</span><span class=z-l-3> key</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        Some</span><span>(</span><span class=z-l-3>right</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">trim</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>    }</span><span class="z-l-13 z-d-8"> else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        None</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>返回值借用 <code>line</code>，所以调用者必须保证 <code>line</code> 仍然存在：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> line</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">port=8080</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> port</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> value_of</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>line</span><span>,</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">port</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">port:?</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>如果解析结果要被保存很久，或者要脱离原始输入独立存在，就可以改成返回 <code>Option&lt;String></code>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> owned_value</span><span>(</span><span class=z-l-3>line</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>,</span><span class=z-l-3> key</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Option</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span> (</span><span class=z-l-3>left</span><span>,</span><span class=z-l-3> right</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> line</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">split_once</span><span>(</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">=</span><span class="z-l-12 z-d-5">'</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> left</span><span class=z-d-8> ==</span><span class=z-l-3> key</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        Some</span><span>(</span><span class=z-l-3>right</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">trim</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">to_owned</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>    }</span><span class="z-l-13 z-d-8"> else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        None</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>前一种写法减少了复制，后一种写法减少了生命周期关系。两者没有绝对的对错，区别在于结果是否需要独立拥有数据。<p>切片把这个选择表现得很直接：借用原数据，效率高，但不能脱离原数据存在。迭代器只是把同一种关系换了一种形式——它不一定一次返回一个结果，而是持续地从原集合中借用元素。<h2 id=chang-jing-wu-die-dai-qi-wei-shen-me-jing-chang-dai-sheng-ming-zhou-qi><a aria-label="Anchor link for: chang-jing-wu-die-dai-qi-wei-shen-me-jing-chang-dai-sheng-ming-zhou-qi" class=zola-anchor href=#chang-jing-wu-die-dai-qi-wei-shen-me-jing-chang-dai-sheng-ming-zhou-qi>场景五：迭代器为什么经常带生命周期</a></h2><p>迭代器经常不是创建新数据，而是逐个返回原集合里的引用：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> names</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Bob</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> names</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>names.iter()</code> 返回的是借用集合元素的迭代器。这个迭代器不能比 <code>names</code> 活得更久，因为它里面保存的引用都指向 <code>names</code> 的元素。<p>如果写成 <code>into_iter()</code>，则是把元素的所有权交给迭代器：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> names</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-8 z-d-10">String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Alice</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Bob</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> name</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> names</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into_iter</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> names 不能再使用，因为所有权已经被消耗</span></span></code></pre><p>这两个方法的区别，正好体现了借用与所有权的差异：<ul><li><code>iter()</code> 借用元素，原集合仍然存在；<li><code>into_iter()</code> 消耗集合，把元素所有权交给迭代过程；<li><code>iter_mut()</code> 借用元素并允许修改，但修改期间不能同时进行其他冲突借用。</ul><p>当你看到迭代器、切片和集合操作的生命周期报错时，先问一句：我需要的是引用，还是应该把数据移动、复制出来？<p>到这里，生命周期已经出现在函数、结构体、解析结果和迭代器里。但你可能会发现，实际 Rust 代码中经常看不到 <code>'a</code>。这不是生命周期消失了，而是编译器根据一些固定规则把它省略了。理解这些规则，能避免把每个省略的标注都误认为另一套机制。<h2 id=chang-jing-liu-fang-fa-zhong-de-sheng-ming-zhou-qi-tong-chang-you-sheng-lue-gui-ze-chu-li><a aria-label="Anchor link for: chang-jing-liu-fang-fa-zhong-de-sheng-ming-zhou-qi-tong-chang-you-sheng-lue-gui-ze-chu-li" class=zola-anchor href=#chang-jing-liu-fang-fa-zhong-de-sheng-ming-zhou-qi-tong-chang-you-sheng-lue-gui-ze-chu-li>场景六：方法中的生命周期通常由省略规则处理</a></h2><p>很多 Rust 代码明明使用了生命周期，却没有写 <code>'a</code>。例如：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> Text</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    value</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span>'</span><span class="z-l-8 z-d-10">a</span><span class="z-l-8 z-d-10"> str</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">impl</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span class="z-l-8 z-d-10"> Text</span><span>&lt;</span><span>'</span><span class="z-l-8 z-d-10">a</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    fn</span><span class="z-l-9 z-d-6"> value</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        self</span><span class=z-d-8>.</span><span>value</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里的返回引用借用了 <code>self</code>，Rust 可以根据生命周期省略规则自动推断，因此方法签名不需要写完整标注。<p>等价关系可以理解成：返回值的生命周期跟随 <code>&self</code>，不能超过这个 <code>Text</code> 实例本身。也就是说，生命周期不是到处都要显式写，只有当输入和输出之间的关系无法从规则中推断时，才需要把它写出来。<p>常见的省略规律可以先记住两个：<ul><li>每个引用参数都有自己的生命周期；<li>如果只有一个输入引用，返回引用通常跟随它；<li>方法有 <code>&self</code> 时，返回引用通常跟随 <code>self</code>。</ul><p>不必一开始就背完整规则。遇到编译器提示缺少生命周期时，先看函数返回的引用究竟来自哪个输入。<h2 id=chang-jing-qi-ji-he-kuo-rong-hui-rang-jiu-yin-yong-shi-xiao><a aria-label="Anchor link for: chang-jing-qi-ji-he-kuo-rong-hui-rang-jiu-yin-yong-shi-xiao" class=zola-anchor href=#chang-jing-qi-ji-he-kuo-rong-hui-rang-jiu-yin-yong-shi-xiao>场景七：集合扩容会让旧引用失效</a></h2><p>下面的代码不能通过：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> values</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> first</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>values</span><span>[</span><span class="z-l-7 z-d-2">0</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>values</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-7 z-d-2">4</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">first</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p><code>push</code> 可能触发集合扩容，把元素搬到新的内存区域。此时 <code>first</code> 可能指向旧地址。Rust 不允许在 <code>first</code> 仍然有效时修改 <code>values</code>。<p>如果只是想先读完再修改，可以缩短借用范围：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> values</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> vec!</span><span>[</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-7 z-d-2"> 2</span><span>,</span><span class="z-l-7 z-d-2"> 3</span><span>]</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> first</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>values</span><span>[</span><span class="z-l-7 z-d-2">0</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">first</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>values</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-7 z-d-2">4</span><span>)</span><span>;</span></span></code></pre><p>如果确实需要把值保存下来，可以复制整数：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> first</span><span class=z-d-8> =</span><span class=z-l-3> values</span><span>[</span><span class="z-l-7 z-d-2">0</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>values</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-7 z-d-2">4</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">first</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>这里保存的是整数值，不再是集合元素的引用。对 <code>String</code> 等非 <code>Copy</code> 类型，则可以根据需要调用 <code>clone()</code> 或转移所有权。<p>这类报错看起来像“我只是 push 一下，为什么不让我读”，其实编译器是在阻止一个可能失效的元素引用。<p>前面的集合例子发生在同一个线程、同一个函数里，已经能看出借用范围的重要性。如果把引用交给一个可能稍后才执行的线程或异步任务，问题会更明显：当前函数可能已经结束，但任务还没有开始运行。<h2 id=chang-jing-ba-xian-cheng-he-yi-bu-ren-wu-bu-neng-sui-bian-jie-yong-ju-bu-bian-liang><a aria-label="Anchor link for: chang-jing-ba-xian-cheng-he-yi-bu-ren-wu-bu-neng-sui-bian-jie-yong-ju-bu-bian-liang" class=zola-anchor href=#chang-jing-ba-xian-cheng-he-yi-bu-ren-wu-bu-neng-sui-bian-jie-yong-ju-bu-bian-liang>场景八：线程和异步任务不能随便借用局部变量</a></h2><p>线程可能比当前函数活得更久，因此不能把局部变量的普通引用直接交给线程：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span>thread</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> message</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    thread</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">spawn</span><span>(</span><span class=z-d-8>|</span><span class=z-d-8>|</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">message</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这段代码通常不能通过。线程闭包可能在 <code>main</code> 结束之后才运行，而 <code>message</code> 是 <code>main</code> 的局部变量，不能保证一直存在。<p>一种解决办法是把所有权移动给线程：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span>thread</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> message</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> handle</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> thread</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">spawn</span><span>(</span><span class="z-l-2 z-d-8">move</span><span class=z-d-8> |</span><span class=z-d-8>|</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">message</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>    handle</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">join</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">unwrap</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>move</code> 把 <code>message</code> 的所有权转移进闭包。线程不再借用外部局部变量，因此不会留下悬垂引用。<p>异步任务里也有类似情况。一个任务可能被调度到当前函数返回之后才继续运行，保存引用就需要证明被引用数据足够长寿。实际工程中，常见方案是让任务拥有 <code>String</code>、使用 <code>Arc</code> 共享所有权，或者让任务被限制在借用有效的作用域内。<p>从这些场景可以看到，生命周期报错表面上各不相同：有时是返回值，有时是结构体字段，有时是迭代器或线程闭包。但它们最后都在追问同一件事——这份数据在引用使用完之前，谁负责让它继续存在？接下来把这些问题归纳成几种解决路径，会比死记某个报错更有用。<h2 id=jie-jue-sheng-ming-zhou-qi-wen-ti-de-si-chong-si-lu><a aria-label="Anchor link for: jie-jue-sheng-ming-zhou-qi-wen-ti-de-si-chong-si-lu" class=zola-anchor href=#jie-jue-sheng-ming-zhou-qi-wen-ti-de-si-chong-si-lu>解决生命周期问题的四种思路</a></h2><p>遇到生命周期报错时，不要先机械地给所有地方加 <code>'a</code>。通常可以按下面的顺序判断。<h3 id=fan-hui-suo-you-quan><a aria-label="Anchor link for: fan-hui-suo-you-quan" class=zola-anchor href=#fan-hui-suo-you-quan>返回所有权</a></h3><p>如果结果需要独立存在，就返回 <code>String</code>、<code>Vec&lt;T></code> 或自定义拥有数据的结构体：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> build_message</span><span>(</span><span class=z-l-3>name</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> String</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    format!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello, </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">name</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这通常比到处复制引用、强行延长生命周期更清楚。<h3 id=suo-duan-jie-yong-fan-wei><a aria-label="Anchor link for: suo-duan-jie-yong-fan-wei" class=zola-anchor href=#suo-duan-jie-yong-fan-wei>缩短借用范围</a></h3><pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> String</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> view</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>text</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    println!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">view</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_str</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5"> world</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>借用不再使用后，可变借用就可以开始。<h3 id=diao-zheng-jie-gou-ti-de-suo-you-quan><a aria-label="Anchor link for: diao-zheng-jie-gou-ti-de-suo-you-quan" class=zola-anchor href=#diao-zheng-jie-gou-ti-de-suo-you-quan>调整结构体的所有权</a></h3><p>临时视图使用 <code>&str</code>，长期保存使用 <code>String</code>。结构体到底借用还是拥有，往往比生命周期标注本身更值得先想清楚。<h3 id=zhuan-yi-huo-gong-xiang-suo-you-quan><a aria-label="Anchor link for: zhuan-yi-huo-gong-xiang-suo-you-quan" class=zola-anchor href=#zhuan-yi-huo-gong-xiang-suo-you-quan>转移或共享所有权</a></h3><p>跨线程、跨任务或跨较长生命周期保存数据时，可以使用 <code>move</code> 转移所有权，或者用 <code>Arc&lt;T></code> 共享所有权。共享所有权解决的是“谁负责让数据继续存在”，并不意味着可以无约束地修改数据；修改还要配合 <code>Mutex</code>、<code>RwLock</code> 等同步机制。<p>前面讲的是 Rust 如何在自己的类型系统里处理这些关系。要理解这种设计为什么会出现，也可以把同一个问题放回 C++ 和 Java 中看：三种语言都需要处理“引用还能不能继续使用”，只是检查时机和责任分配不同。<h2 id=rust-c-java-ru-he-mian-dui-xuan-chui-yin-yong><a aria-label="Anchor link for: rust-c-java-ru-he-mian-dui-xuan-chui-yin-yong" class=zola-anchor href=#rust-c-java-ru-he-mian-dui-xuan-chui-yin-yong>Rust、C++、Java 如何面对悬垂引用</a></h2><p>三种语言的代码表面上都可能出现“引用”或“指针”，但它们对内存生命周期的处理方式完全不同。<h3 id=c-neng-li-jiao-gei-cheng-xu-yuan-feng-xian-ye-liu-gei-cheng-xu-yuan><a aria-label="Anchor link for: c-neng-li-jiao-gei-cheng-xu-yuan-feng-xian-ye-liu-gei-cheng-xu-yuan" class=zola-anchor href=#c-neng-li-jiao-gei-cheng-xu-yuan-feng-xian-ye-liu-gei-cheng-xu-yuan>C++：能力交给程序员，风险也留给程序员</a></h3><p>C++ 允许直接使用指针、引用和手动管理的内存。下面的代码有悬垂引用风险：<pre class="giallo z-l-code z-d-code"><code data-lang=cpp><span class=giallo-l><span class="z-l-8 z-d-10">std</span><span>::</span><span class="z-l-8 z-d-10">string</span><span class="z-l-2 z-d-8">&</span><span class="z-l-9 z-d-6"> bad</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    std</span><span>::</span><span class="z-l-8 z-d-10">string</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class=z-l-3> text</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>C++ 编译器通常会给出警告，但语言并不会像 Rust 借用检查器那样拒绝所有这类代码。使用者可以通过代码规范、代码审查、智能指针、RAII、静态分析和测试来降低风险，但裸指针和引用仍然可能失效。<p><code>std::string_view</code> 也不会拥有字符串：<pre class="giallo z-l-code z-d-code"><code data-lang=cpp><span class=giallo-l><span class="z-l-8 z-d-10">std</span><span>::</span><span class="z-l-8 z-d-10">string_view</span><span class="z-l-9 z-d-6"> bad_view</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    std</span><span>::</span><span class="z-l-8 z-d-10">string</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class=z-l-3> text</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>返回的 <code>string_view</code> 只是一个指针和长度，函数结束后仍然指向已经销毁的字符串。它性能很好，但使用者必须自己保证原字符串的生命周期。<h3 id=java-dui-xiang-yin-yong-you-la-ji-hui-shou-qi-tuo-guan><a aria-label="Anchor link for: java-dui-xiang-yin-yong-you-la-ji-hui-shou-qi-tuo-guan" class=zola-anchor href=#java-dui-xiang-yin-yong-you-la-ji-hui-shou-qi-tuo-guan>Java：对象引用由垃圾回收器托管</a></h3><p>Java 普通对象引用不是可以做指针加减的裸地址。下面的代码是安全的：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">static</span><span class=z-l-8> String</span><span class="z-l-9 z-d-6"> makeText</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>    String</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> String</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span> text</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>方法结束后，局部变量 <code>text</code> 消失，但返回值仍然指向对象。只要调用方还持有返回值，对象就是可达的，垃圾回收器不会回收它。<p>所以 Java 通常不会出现 C++ 那种“返回局部变量地址”的悬垂引用。它把对象的存活判断交给了运行时垃圾回收机制。<p>这不代表 Java 没有相关风险。<code>null</code> 会导致 <code>NullPointerException</code>，资源可能没有及时关闭，JNI、<code>Unsafe</code> 和直接内存也可能引入更底层的问题。但在普通 Java 对象引用范围内，仍然可达的对象不会被垃圾回收器提前释放。<h3 id=rust-rang-bian-yi-qi-zheng-ming-jie-yong-guan-xi><a aria-label="Anchor link for: rust-rang-bian-yi-qi-zheng-ming-jie-yong-guan-xi" class=zola-anchor href=#rust-rang-bian-yi-qi-zheng-ming-jie-yong-guan-xi>Rust：让编译器证明借用关系</a></h3><p>Rust 不把普通引用当成拥有数据的指针，也不依赖垃圾回收器来判断每次借用是否安全。它通过所有权、借用和生命周期检查：<ul><li>局部数据不能通过引用逃出自己的作用域；<li>引用不能比被引用的数据活得更久；<li>可能导致地址变化的修改，不能和仍然有效的引用同时发生；<li>线程或任务不能直接持有可能提前失效的局部引用。</ul><p>因此，很多 C++ 中“运行时不一定出错”的代码，在 Rust 里会在编译阶段被要求重写。很多 Java 中由垃圾回收器自动维持的对象关系，在 Rust 里则需要明确选择借用、移动、复制或共享所有权。<p>三者并不是简单地谁替谁解决了问题，而是把责任放在了不同位置：C++ 更多交给程序员和工具链，Java 交给运行时，Rust 交给编译器和类型系统。<p>这也解释了为什么同样一句“返回一个引用”，在三种语言里会得到完全不同的结果。回到 Rust 本身，读生命周期报错时，真正需要判断的不是标注写法，而是数据的所有权和使用范围。<h2 id=zui-hou-sheng-ming-zhou-qi-zhen-zheng-yao-jie-jue-de-shi-shen-me><a aria-label="Anchor link for: zui-hou-sheng-ming-zhou-qi-zhen-zheng-yao-jie-jue-de-shi-shen-me" class=zola-anchor href=#zui-hou-sheng-ming-zhou-qi-zhen-zheng-yao-jie-jue-de-shi-shen-me>最后：生命周期真正要解决的是什么</a></h2><p>下次遇到 Rust 生命周期报错，不要先问“怎么把 <code>'a</code> 加上去”。先问四件事：<ol><li>这个引用指向的数据究竟由谁拥有？<li>返回值、结构体或任务是否会比原数据活得更久？<li>我需要的是一个临时视图，还是一份独立的数据？<li>如果数据需要跨线程、跨任务或跨作用域保存，是否应该转移或共享所有权？</ol><p>如果只是临时读取，就借用；如果返回的是输入的一部分，就让返回引用跟随输入；如果结果要独立存在，就返回所有权；如果借用范围过大，就缩短作用域；如果任务可能延后执行，就不要让它随意借用局部变量。<p>生命周期不是一条让变量长生不老的声明。它更像一份使用承诺：在这段时间里，这个引用指向的数据一定还在。Rust 把这份承诺放到编译阶段检查，所以很多原本可能在生产环境里偶发崩溃、难以复现的悬垂引用，会在程序运行之前就被拦下来。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/sheng-ming-zhou-qi/>生命周期</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/nei-cun-an-quan/>内存安全</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/><span class=mr-1.5>‹</span><span>Rust 1.99 更新了什么？一个新手视角的升级前后对比</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/><span>从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

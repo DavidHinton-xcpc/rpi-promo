@@ -1,0 +1,507 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到" property=og:title><meta content="花 5 小时造了一个完整马里奥游戏 这是用 OpenMatrix 自动编排完成的一个真实项目：超级马里奥兄弟 NES 版 1:1 还原。TypeScript + HTML5 Canvas + Web" name=description><meta content="花 5 小时造了一个完整马里奥游戏 这是用 OpenMatrix 自动编排完成的一个真实项目：超级马里奥兄弟 NES 版 1:1 还原。TypeScript + HTML5 Canvas + Web" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/ rel=canonical><meta content=article property=og:type><meta content=2026-04-03T10:12:20+08:00 property=article:published_time><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到" name=twitter:title><meta content="花 5 小时造了一个完整马里奥游戏 这是用 OpenMatrix 自动编排完成的一个真实项目：超级马里奥兄弟 NES 版 1:1 还原。TypeScript + HTML5 Canvas + Web" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到",
+  "description": "花 5 小时造了一个完整马里奥游戏 这是用 OpenMatrix 自动编排完成的一个真实项目：超级马里奥兄弟 NES 版 1:1 还原。TypeScript + HTML5 Canvas + Web",
+  "url": "https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-04-03T10:12:20+08:00",
+  "dateModified": "2026-04-03T10:12:20+08:00",
+  "wordCount": 2122,
+  "timeRequired": "PT5M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到", "item": "https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-04-03T10:12:20+08:00>2026年4月3日</time><span class=middot></span><time datetime=PT0H5M0S>5 分钟</time><span class=middot></span><span>2,122 字</span><span class=middot></span><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20260403-ai-mario-game/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#hua-5-xiao-shi-zao-liao-yi-ge-wan-zheng-ma-li-ao-you-xi>花 5 小时造了一个完整马里奥游戏</a><li class=ps-0.5><a class="no-underline hover:underline" href=#qi-dian-yi-xing-ming-ling>起点：一行命令</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhi-xing-zong-lan>执行总览</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chan-wu-shu-ju>产物数据</a><li class=ps-0.5><a class="no-underline hover:underline" href=#gan-huo-yi-jia-gou-piao-yi-shi-zen-me-fang-zhu-de>干货一：架构漂移是怎么防住的</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#1-jia-gou-xie-zai-plan-md-li-mei-ge-task-du-du>1. 架构写在 plan.md 里，每个 Task 都读</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-context-md-chuan-di-shang-xia-wen>2. context.md 传递上下文</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-du-li-de-dai-ma-shen-cha-jie-duan>3. 独立的代码审查阶段</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#gan-huo-er-ling-wai-bu-zi-yuan-bei-hou-de-she-ji-jue-ce>干货二：零外部资源背后的设计决策</a><li class=ps-0.5><a class="no-underline hover:underline" href=#gan-huo-san-tdd-bu-shi-kou-hao-shi-zhi-xing-shun-xu>干货三：TDD 不是口号，是执行顺序</a><li class=ps-0.5><a class="no-underline hover:underline" href=#cheng-shi-de-zong-jie>诚实的总结</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ni-de-xia-yi-ge-xiang-mu>你的下一个项目</a></ul></details></nav><section><h2 id=hua-5-xiao-shi-zao-liao-yi-ge-wan-zheng-ma-li-ao-you-xi><a aria-label="Anchor link for: hua-5-xiao-shi-zao-liao-yi-ge-wan-zheng-ma-li-ao-you-xi" class=zola-anchor href=#hua-5-xiao-shi-zao-liao-yi-ge-wan-zheng-ma-li-ao-you-xi>花 5 小时造了一个完整马里奥游戏</a></h2><blockquote></blockquote><p>12 个任务，0 个失败，802 个测试，架构零漂移。<p>这是用 OpenMatrix 自动编排完成的一个真实项目：<strong>超级马里奥兄弟 NES 版 1:1 还原</strong>。TypeScript + HTML5 Canvas + Web Audio API，从空目录到 4 个关卡完整可玩，全程 AI 自主执行，无人干预。<p><img alt=screenshot-20260402-224438.png decoding=async loading=lazy src=/img/juejin/ai-mario-game/01.webp><h2 id=qi-dian-yi-xing-ming-ling><a aria-label="Anchor link for: qi-dian-yi-xing-ming-ling" class=zola-anchor href=#qi-dian-yi-xing-ming-ling>起点：一行命令</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">openmatrix</span><span class="z-l-12 z-d-5"> start</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">超级马里奥兄弟 NES 版 1:1 还原</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>OpenMatrix 读完设计文档，拆解为 4 个阶段、12 个任务，质量级别选了最严的 <strong>strict</strong>。然后就没有人工干预了。<h2 id=zhi-xing-zong-lan><a aria-label="Anchor link for: zhi-xing-zong-lan" class=zola-anchor href=#zhi-xing-zong-lan>执行总览</a></h2><table><thead><tr><th>时间节点<th>里程碑<th>测试数<tbody><tr><td>T+0<td>启动，12 任务排队<td>—<tr><td>T+8min<td>Phase 1 完成：GameLoop + EventBus + InputHandler<td>—<tr><td>T+19min<td>Phase 2 完成：物理引擎 + 碰撞检测 + Mario 三态<td>—<tr><td>T+31min<td>Phase 1 测试全绿<td>91<tr><td>T+1h08min<td>Phase 2 测试全绿，覆盖率 95.92%<td>167<tr><td>T+1h52min<td>Phase 3 完成：4 关卡 + 敌人 AI + 道具系统<td>—<tr><td>T+2h01min<td>Phase 4 完成：音效 + 粒子 + 性能优化<td>—<tr><td>T+4h05min<td>全部单元测试通过<td>611<tr><td>T+5h04min<td>集成测试 + E2E + 代码审查，结束<td>802</table><p>实现和测试并行推进 — Phase 2 实现的时候，Phase 1 测试同时在跑。这就是 5 小时做完的原因。<p><img alt=0c6601f5-c848-4b1d-b769-e802ea033370.jpeg decoding=async loading=lazy src=/img/juejin/ai-mario-game/02.webp><h2 id=chan-wu-shu-ju><a aria-label="Anchor link for: chan-wu-shu-ju" class=zola-anchor href=#chan-wu-shu-ju>产物数据</a></h2><table><thead><tr><th>指标<th>数据<tbody><tr><td>源代码<td>30 个文件，~3,900 行 TypeScript<tr><td>测试代码<td>36 个文件，802 个测试（611 单元 + 160 集成 + 31 E2E）<tr><td>语句覆盖率<td>95.92%<tr><td>分支覆盖率<td>91.54%<tr><td>可玩关卡<td>4 个（1-1、1-2、2-1、4-1）<tr><td>外部资源<td><strong>零</strong> — 没有图片文件，没有音频文件</table><p>数字之外，有三点真正值得说的。<h2 id=gan-huo-yi-jia-gou-piao-yi-shi-zen-me-fang-zhu-de><a aria-label="Anchor link for: gan-huo-yi-jia-gou-piao-yi-shi-zen-me-fang-zhu-de" class=zola-anchor href=#gan-huo-yi-jia-gou-piao-yi-shi-zen-me-fang-zhu-de>干货一：架构漂移是怎么防住的</a></h2><p>AI 编程最大的敌人不是写不出代码，而是写着写着就歪了。<p>典型场景：第一个功能写得很漂亮，第二个开始"将就"，到第五个功能，代码已经变成意大利面条。每个单独任务看起来都合理，但整体架构已经面目全非。<p>OpenMatrix 在这个项目中用了三道防线：<h4 id=1-jia-gou-xie-zai-plan-md-li-mei-ge-task-du-du><a aria-label="Anchor link for: 1-jia-gou-xie-zai-plan-md-li-mei-ge-task-du-du" class=zola-anchor href=#1-jia-gou-xie-zai-plan-md-li-mei-ge-task-du-du>1. 架构写在 plan.md 里，每个 Task 都读</a></h4><pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>GameLoop (60FPS) → [InputHandler, LogicLayer, RenderLayer]</span></span>
+<span class=giallo-l><span>LogicLayer: PhysicsEngine + CollisionDetector + Level</span></span>
+<span class=giallo-l><span>RenderLayer: PixelRenderer + TileRenderer + UIRenderer + Camera</span></span></code></pre><p>这不是装饰性文档。每个 Task 开始前，AI 读取 plan.md 中的架构定义，知道自己产出的模块该放在哪一层、通过什么接口与其他层通信。<p>Phase 1 建立 EventBus 后，Phase 2/3/4 全部通过 EventBus 通信，没有出现跨层直接调用。Phase 1 定义的物理常量（<code>gravity: 0.25</code>、<code>terminalVelocity: 6.0</code>、<code>antiTunneling: 16px</code>），被后续所有阶段精确引用，零近似。<h4 id=2-context-md-chuan-di-shang-xia-wen><a aria-label="Anchor link for: 2-context-md-chuan-di-shang-xia-wen" class=zola-anchor href=#2-context-md-chuan-di-shang-xia-wen>2. context.md 传递上下文</a></h4><p>每个 Task 完成时，实现摘要写入 <code>context.md</code>。下一个 Task 先读再写。这不是简单的"记住之前做了什么"——它传递的是<strong>决策和约束</strong>：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>## TASK-001 摘要: GameLoop 60FPS accumulator模式, Canvas 256x240 NES分辨率,</span></span>
+<span class=giallo-l><span>constants.ts含完整物理常量</span></span>
+<span class=giallo-l><span>## TASK-003 摘要: PhysicsEngine半隐式欧拉积分, Mario实体(小/大/火焰状态机)</span></span></code></pre><p>后续 Task 不需要猜"之前那个人用了什么方案"——白纸黑字写在上下文里。<h4 id=3-du-li-de-dai-ma-shen-cha-jie-duan><a aria-label="Anchor link for: 3-du-li-de-dai-ma-shen-cha-jie-duan" class=zola-anchor href=#3-du-li-de-dai-ma-shen-cha-jie-duan>3. 独立的代码审查阶段</a></h4><p>TASK-010 是代码审查，它发现了 <strong>8 个严重问题</strong>：<table><thead><tr><th>问题<th>严重程度<tbody><tr><td>SpatialHash 构建了但没有被查询，碰撞还在用 flat 遍历<td>严重<tr><td>Mario 短跳速度 -2.0，文档要求 -4.5，与 NES 原版不符<td>严重<tr><td>每帧大量临时对象分配（Vector2/AABB/new Set/数组展开），GC 压力大<td>严重<tr><td>瓦片渲染器存在重复实现<td>警告</table><p>这些发现说明两件事：<ul><li><strong>AI 写的代码不完美</strong> — 这很正常<li><strong>但问题被系统性地识别出来了</strong> — 这才是关键</ul><p>没有代码审查，这些问题会一直潜伏。有了审查，每个问题都被记录、分级、可追踪。<h2 id=gan-huo-er-ling-wai-bu-zi-yuan-bei-hou-de-she-ji-jue-ce><a aria-label="Anchor link for: gan-huo-er-ling-wai-bu-zi-yuan-bei-hou-de-she-ji-jue-ce" class=zola-anchor href=#gan-huo-er-ling-wai-bu-zi-yuan-bei-hou-de-she-ji-jue-ce>干货二：零外部资源背后的设计决策</a></h2><p>整个游戏没有任何外部素材文件。像素精灵用 SpriteData 调色板程序化绘制，音效用 Web Audio API 方波合成。<p>这不是炫技。这是约束驱动的结果：<p>原始需求写了"所有图形用 Canvas 绘制像素图，无外部素材文件"和"所有音效用 Web Audio API 程序化合成，无外部音频文件"。OpenMatrix 把这两条当作<strong>硬约束</strong>，不是建议。<p>结果是一个极其干净的项目：30 个 TypeScript 文件 + 4 个关卡 JSON，<code>npm install && npm run dev</code> 就能跑。没有图片 CDN，没有音频加载失败，没有跨域问题。<p>这验证了一个原则：<strong>好的约束产出好的架构</strong>。当你告诉 AI"不能用外部资源"，它反而会设计出更优雅的程序化方案。<h2 id=gan-huo-san-tdd-bu-shi-kou-hao-shi-zhi-xing-shun-xu><a aria-label="Anchor link for: gan-huo-san-tdd-bu-shi-kou-hao-shi-zhi-xing-shun-xu" class=zola-anchor href=#gan-huo-san-tdd-bu-shi-kou-hao-shi-zhi-xing-shun-xu>干货三：TDD 不是口号，是执行顺序</a></h2><p>看 Task 的实际执行顺序：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>TASK-001: Phase 1 实现 → TASK-003: Phase 2 实现（并行）</span></span>
+<span class=giallo-l><span>↓</span></span>
+<span class=giallo-l><span>TASK-002: Phase 1 测试 ← 结果回传 ←┘</span></span>
+<span class=giallo-l><span>↓</span></span>
+<span class=giallo-l><span>TASK-004: Phase 2 测试</span></span></code></pre><p>实现先跑，测试紧随其后。不是"先写完所有代码再补测试"，而是<strong>每个 Phase 独立完成实现+测试闭环</strong>。<p>这意味着 Phase 3 开始写关卡的时候，Phase 1 的 91 个测试已经在守着基础框架了。如果 Phase 3 的代码破坏了 GameLoop 或 EventBus，那 91 个测试会立刻拦住。<p>最终数字：611 个单元测试（覆盖率 95%）+ 160 个集成测试（跨模块协作）+ 31 个 Playwright E2E 测试（浏览器真实运行）。三层防护网。<h2 id=cheng-shi-de-zong-jie><a aria-label="Anchor link for: cheng-shi-de-zong-jie" class=zola-anchor href=#cheng-shi-de-zong-jie>诚实的总结</a></h2><p>这个项目不是完美的。代码审查发现了 SpatialHash 写了没用、短跳速度和文档不一致、GC 压力大等问题。如果这是一个商业项目，这些都需要修复。<p>但这个项目证明了一件事：<strong>给定结构化的执行流程，AI 可以在复杂项目中保持架构一致性，产出远超"凑合能用"的结果。</strong><p>5 小时，3,900 行代码，802 个测试，4 个可玩关卡，架构零漂移。<h2 id=ni-de-xia-yi-ge-xiang-mu><a aria-label="Anchor link for: ni-de-xia-yi-ge-xiang-mu" class=zola-anchor href=#ni-de-xia-yi-ge-xiang-mu>你的下一个项目</a></h2><pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">npx</span><span class="z-l-12 z-d-5"> openmatrix</span><span class="z-l-12 z-d-5"> start</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">你的项目描述</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>OpenMatrix 会自动分析需求、拆解任务、执行并验证。你只需要提供设计文档和质量要求。<p>马里奥项目是一个游戏，但同样的机制适用于任何复杂项目 — API 服务、前端应用、CLI 工具。架构漂移的防护不取决于你在写什么，取决于你用什么流程。<hr><p><em>OpenMatrix 是开源的 AI 原生任务编排框架。了解更多：<a href="https://link.juejin.cn?target=https%3A%2F%2Fgithub.com%2Fbigfish1913%2Fopenmatrix" rel="noopener noreferrer external" target=_blank>GitHub</a> | <a href="https://link.juejin.cn?target=https%3A%2F%2Fmatrix.laofu.online%2F" rel="noopener noreferrer external" target=_blank>文档</a> | <a href="https://link.juejin.cn?target=https%3A%2F%2Fdiscord.gg%2Fopenmatrix" rel="noopener noreferrer external" target=_blank>Discord</a></em></section><hr><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/><span class=mr-1.5>‹</span><span>用 Zola + Linkita 把博客搬到自己的对象存储上</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20240331-network-evolution/><span>从 0-1 聊聊网络的演进</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

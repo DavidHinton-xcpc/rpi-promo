@@ -1,0 +1,295 @@
+[
+ {
+  "file": "2026-04-03_20260403-ai-mario-game.md",
+  "title": "让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到",
+  "key_paras": [
+   "这验证了一个原则：**好的约束产出好的架构**。当你告诉 AI\"不能用外部资源\"，它反而会设计出更优雅的程序化方案。"
+  ]
+ },
+ {
+  "file": "2026-09-28_zola-linkita-rustfs.md",
+  "title": "用 Zola + Linkita 把博客搬到自己的对象存储上",
+  "key_paras": []
+ },
+ {
+  "file": "2026-09-30_self-host-umami.md",
+  "title": "自建 Umami 给博客做访问统计",
+  "key_paras": []
+ },
+ {
+  "file": "2026-10-01_20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent.md",
+  "title": "Pi 的 Rust 实现来了：rpi，不止一个终端 Agent",
+  "key_paras": [
+   "- **按需嵌入**：只要模型与工具循环，就使用 Agent 层；需要保存会话、分支与恢复，再加入运行管理层。 - **复用核心能力**：终端助手和自己的应用使用同一套运行时，不必各写一个工具循环。 - **离线测试流程**：用确定性的模型响应和内存执行环境，验证消息与工具往返，不必每次都请求真实模型。",
+   "- **`rpi-ai`：接入模型。** 统一消息与流式响应，支持 Anthropic、OpenAI-compatible 和自定义网关。 - **`rpi-agent`：驱动循环。** 把模型请求、工具调用和结果反馈串起来，处理事件、队列与取消。模型提出操作，程序实际执行工具。 - **`rpi-tools`：执行操作。** 提供文件与命令工具，并允许替换执行环境。配合 faux 测试 Provider，可以确定性地验证循环。 - **`rpi-harness`：管理运行。** 负责会话持久化、分支、上下文压缩与恢复。最小嵌入式应用可以跳过这一层；恢复不等于所有外部操作都只执行一次。",
+   "rpi 原生扩展是 Rust 动态库，通过 C ABI——明确的二进制调用合约——向宿主注册工具、模型接入、命令、事件处理和资源。Skills 与提示词描述工作方法，原生插件则加入实际执行能力。",
+   "1.  **先确认方案**：用 plan-mode 探索仓库、组织计划；存在多个可选方案时，通过 ask-user 请用户决定。 2.  **定位并推进改动**：用 CodeGraph 查询调用关系、判断影响范围，用 todo 跟踪具体待办。CodeGraph 需要提前建立项目索引。 3.  **检查并观察结果**：用 lens 执行 Rust 检查，再按项目要求补充测试；需要追查模型请求或工具失败时，接入 Langfuse。",
+   "- **启动与内存优势明确。** 公开基准中，Pi 的版本命令启动、RPC 就绪耗时分别约为 rpi 的 9.7 倍、10.7 倍，rpi 就绪 RSS 低约 87%。 - **长会话重载更快、占用更低。** 三个文本会话规模下，rpi 重载耗时均更短；5,000 条消息时，Pi 重载耗时约为 rpi 的 2.6 倍，rpi 就绪 RSS 不到 Pi 的一半。 - **20/100 次工具循环。** 20 次调用时 rpi 耗时少约 40%；100 次调用结果接近，暂不判定稳定领先。",
+   "如果你熟悉 Pi，rpi 可以理解为它的 Rust 实现：同样能在终端里读文件、改代码、执行命令，也能作为库嵌入自己的程序。"
+  ]
+ },
+ {
+  "file": "2026-10-03_20261003-rpi-performance.md",
+  "title": "Rust 版 Pi 工作基本完成了，记录下性能对比",
+  "key_paras": [
+   "启动和内存上的收益，前面的测试已经给了一组结果。代价也有：Rust 的异步接口、共享状态和动态插件都需要仔细处理。把原版代码逐行翻译过来，很多地方并不好用，接口也得跟着重新整理。",
+   "启动时间相差约 **10.7 倍**，rpi 的就绪内存约为 Pi 的 **13%**。安装体积这一项，Pi 还没有算上 Node 运行时。",
+   "扩展方面已经有动态库插件 SDK 和加载器。远程模式也有了，可以在一台机器上跑 Agent，另一端用终端连接。",
+   "**把性能测试往长任务上补。** 下一步值得测的是长会话内存增长、工具循环吞吐、上下文压缩和 TUI 渲染。启动数据已经有了，我也想知道连续用上几个小时以后是什么表现。",
+   "更往后的方向包括执行隔离、编辑器集成，以及是否把多 Agent 编排放进核心运行时。这些需要继续设计，暂时没有确定的交付时间。"
+  ]
+ },
+ {
+  "file": "2026-10-03_20261003-rust-ownership.md",
+  "title": "Rust 所有权：为什么值是我的，我却不能改？",
+  "key_paras": [
+   "为什么要这样规定？如果两个变量都独立负责释放同一块内存，程序就可能重复释放它。Rust 在编译时明确谁负责这份数据。",
+   "为什么不能同时存在？例如，往字符串追加内容可能导致重新分配内存。如果允许保留旧引用再修改，引用就可能失效。Rust 的普通借用规则要求：对于同一份数据，可以同时有多个不可变借用，或者一个可变借用。",
+   "[‹从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写](https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/)[Rust 版 Pi 工作基本完成了，记录下性能对比›](https://blog.bigfisharc.cn/blog/20261003-rpi-performance/)"
+  ]
+ },
+ {
+  "file": "2026-10-04_20261004-1217-rustsheng-ming-zhou-qi.md",
+  "title": "Rust 生命周期：为什么要有它，实际代码里到底怎么用？",
+  "key_paras": [
+   "前面讲的是 Rust 如何在自己的类型系统里处理这些关系。要理解这种设计为什么会出现，也可以把同一个问题放回 C++ 和 Java 中看：三种语言都需要处理“引用还能不能继续使用”，只是检查时机和责任分配不同。",
+   "[‹Rust 1.99 更新了什么？一个新手视角的升级前后对比](https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/)[从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写›](https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/)"
+  ]
+ },
+ {
+  "file": "2026-10-04_20261004-2217-rust1-99geng-xin-liao-shen-me.md",
+  "title": "Rust 1.99 更新了什么？一个新手视角的升级前后对比",
+  "key_paras": [
+   "第二类变化不一定会让每个项目变快。它的价值主要是减少重复代码、避免依赖 nightly，并让代码更容易按照标准库文档维护。`into_parts` 和 `extern \"C\"` 可变参数仍然是 `unsafe`，稳定化不等于使用风险消失。",
+   "顺带稳定了 `set_times_nofollow`，作用于符号链接本身而不是它指向的文件。写构建工具、同步脚本或者做测试时挺常见，现在不用为了这件事去调外部命令。",
+   "这几个例子放在一起，变化其实很朴素：以前需要手动绕路的操作，现在标准库给了一个稳定的方法名。",
+   "- `Box<[T; N]>` 遍历、`retain_back`、`fs::set_times`，解决的是以前缺少稳定入口的问题； - `from_utf8_lossy_owned` 和 `into_parts`，解决的是以前能绕路完成，但代码和内存处理更麻烦的问题。"
+  ]
+ },
+ {
+  "file": "2026-10-04_20261004-rpi-rust-agent-loop-draft.md",
+  "title": "从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写",
+  "key_paras": [
+   "# 从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写",
+   "**中断后能不能恢复？** 本篇的核心循环处理内存上下文。持久化和恢复在 Harness；外部操作已经发生但结果还没保存时，恢复逻辑不能随意重放有副作用的工具。"
+  ]
+ },
+ {
+  "file": "2026-10-05_20261005-1328-langfusebao-wen-jie-xi.md",
+  "title": "如果要给 Agent 搭一套可观测平台，应该从哪里开始？",
+  "key_paras": [
+   "这张图来自自建实例的 rpi 项目。先看运行次数、模型用量和费用，再看 observations 随时间的分布，就能知道这个时间段里有没有任务运行、哪些时段出现了错误。图里的统计只代表截图时选定的时间范围，不是性能测试结论。"
+  ]
+ },
+ {
+  "file": "2026-10-06_20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian.md",
+  "title": "【RPI源码拆解】Agent 源码看不懂？先跟着一条消息走一遍",
+  "key_paras": [
+   "名字多，是因为它们处理的事情不同。输入框不应该负责挑选模型，模型协议适配器也不应该负责清空输入框。下面顺着消息看这些边界。"
+  ]
+ },
+ {
+  "file": "2026-10-07_rust-stackless-future-poll-waker.md",
+  "title": "Rust 无栈协程如何暂停和恢复？从 Future 与 poll 走完一次 HTTP 请求",
+  "key_paras": [
+   "这仍然不是 Tokio 源码。真实执行器还要处理 task 的引用计数、队列、并发唤醒、取消、panic 和内存回收；但它准确表达了“谁调用顶层 `poll`”：不是 HTTP 库，也不是 Future 自己，而是执行器的 worker。",
+   "这是职责层次的示意，不是 reqwest 0.12.28 的稳定内部类型图。不同协议、代理、连接复用状态和功能配置会使其中一些步骤已经完成，或由库内部的其他 Future 组合完成。对本文主线而言，只需要抓住一点：外层 `fetch_data` 不直接保存“网络正在第几次 `read`”的所有细节，而是保存当前的请求或正文子 Future；具体网络进度由这些子 Future 及其内部状态继续持有。",
+   "两者都能让线程去执行其他工作。**无栈的区别在于：等待中的计算不必各自留下一份专属调用栈，执行时才临时使用工作线程的栈。** 它仍需要保存状态、连接和正文缓冲，不能由此推断所有任务都更省内存或执行更快。",
+   "这类转换发生在 rustc 的 MIR coroutine lowering 阶段，之后再生成机器码。下面是根据 rustc 1.94.0、Windows x86-64、未优化构建的 `fetch_data` 编译输出整理的摘录，依赖 reqwest 0.12.28；`rustc` 源码链接用于说明 lowering 实现，不是下面编号和布局的稳定接口。编号与布局只解释本次输出，不是稳定 ABI。",
+   "spawn_local 不要求 Future 满足 Send，但仍有 'static 边界，也需要 LocalSet 或相应本地运行时环境。它不会因为名称里有 local 就允许任务任意借用一个很快退出的栈帧。",
+   "关于这种方案为什么契合 Rust，以及它与线程池、事件驱动和 Go 有栈协程的取舍，见 [《为什么 Rust 的无栈协程是异步 I/O 的技术最优解？》](https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/)。"
+  ]
+ },
+ {
+  "file": "2026-10-07_thread-goroutine-rust-stackless-design.md",
+  "title": "为什么 Rust 的无栈协程是异步 I/O 的技术最优解？",
+  "key_paras": [
+   "这里的“技术最优解”有明确范围：比较的是等待任务的内存占用、可组合性、执行效率、运行时耦合和资源边界。无栈协程省掉的是每个等待任务的专属协程栈，不是 Future 状态、连接和缓冲区本身；它也不是宣称所有负载下都最快。CPU 密集计算、长时间阻塞调用和需要透明暂停的场景，仍然可能适合线程或有栈协程。后文会先解释这些方案分别保存什么，再说明为什么这组取舍在异步 I/O 中占优。",
+   "Rust 早期也支持绿色线程。2014 年的 RFC 0230 提议移除标准库中的统一运行时，理由不是有栈方案“性能不行”，而是原生线程与绿色线程对 I/O、调度和嵌入环境的要求不同；把它们强行塞进一套标准接口，会让普通系统代码承担额外的运行时耦合。",
+   "前面的数字是一个排队模型，用来说明“等待时间会占住工作名额”，不是某个平台的性能测试。实际吞吐量还会受到连接建立、调度、内存、I/O 驱动和请求分布等因素影响。",
+   "这是数量级示例，不是默认配置或实测；两行不能相加，驻留页面位于预留范围内。缩小线程栈可以减少每条线程预留的地址空间，也可能降低实际提交的栈页数量，但它不是免费的优化。栈空间过小，会压缩深层调用、较大的局部变量、递归以及 JNI/原生代码调用所需的余量；一旦超过边界，可能触发栈溢出或让线程直接失败。即使只看内存，线程还要承担线程控制块、线程局部存储、栈保护页和内核线程对象等原生资源，这些成本不会随着 Java 局部变量变少而消失。与此同时，操作系统对可创建线程数、进程地址空间、提交内存和调度对象也有上限。因此，调小栈只能缓解单线程成本，不能把平台线程变成适合承载数万份等待任务的轻量任务。",
+   "大量并发 I/O 的需求仍在。2016 年的 Future 设计选择用可组合的状态对象表示异步计算，尽量接近手写状态机，不强制每层操作都单独分配、入队和调度。2019 年 Rust 1.39 稳定 async/await，再把控制流转换交给编译器。",
+   "Rust 不会让所有普通函数都能透明暂停。异步边界要显式表达，`poll` 要及时返回；如果其中执行同步阻塞或长计算，工作线程仍会被占住。内部状态还可能包含借用，因此需要 Pin 提供地址稳定约束；任务取消则按所有权清理状态，不会撤回已经发出的请求。"
+  ]
+ },
+ {
+  "file": "2026-10-08_20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti.md",
+  "title": "我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体",
+  "key_paras": [
+   "**第四，插件接口不是沙箱。** 如果 Agent 能读写文件或执行命令，它就拥有对应运行环境的能力。飞书群里的任何成员都不应该默认拥有生产环境操作权限。",
+   "这篇文章会分成两层：先用约 100 行代码把 Hermes 式 Agent 的核心循环讲清楚，再告诉你真正接入飞书时为什么不必自己写网关。**代码用来理解原理，扩展用来减少接入成本。**",
+   "这也解释了为什么文章要把“100 行核心代码”和“已有扩展”分开：前者展示 Agent 如何工作，后者解决生产接入中的长连接、队列、会话、重试和消息格式问题。",
+   "- rpi 官网与文档：[https://rpi.laofu.online/](https://rpi.laofu.online/) - rpi 核心仓库：[https://github.com/bigfish1913/pi-rust](https://github.com/bigfish1913/pi-rust) - `rpi-im-message` 扩展：[https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-im-message](https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-im-message) - 飞书开放平台：[https://open.feishu.cn/](https://open.feishu.cn/)"
+  ]
+ },
+ {
+  "file": "2026-10-11_20261011-0903-rpigong-ju-di-tu.md",
+  "title": "rpi 这些扩展到底怎么选？一张工具地图看懂 16 个 Rust 插件",
+  "key_paras": [
+   "这张表有一个容易忽略的边界：**扩展不是一个统一的“大插件”**。`rpi-todo` 保存会话内待办，`rpi-goal` 保存项目目标；`rpi-permissions` 给出权限判定，但仍需要宿主在工具执行前接入检查；`rpi-subagents` 生成委派描述，当前版本并不自动启动完整的子 Agent。",
+   "`rpi-goal` 面向的是“这一阶段要完成什么”，例如“完成插件发布前检查”。目标状态保存在项目的 `.rpi/goals.json`，支持开始、更新、暂停、恢复、完成和归档，也能设置最大轮数或最长时间。",
+   "每条命令都有最多 120 秒的超时，输出也有上限。这样做牺牲了任意命令的灵活性，换来更小的执行面和更可控的上下文大小。它适合改动后的快速体检，但不能代替项目自己的单元测试、集成测试和发布检查。",
+   "当前 README 以 Langfuse v4 的 OTLP/HTTP JSON 传输为边界。使用时需要配置 Langfuse 地址和项目凭据；插件负责采集和上报，不会自动替代评估标准，也不会仅凭记录判断回答是否正确。",
+   "它的边界很重要：插件返回策略判断，宿主仍需要在 `before_tool_call` 钩子中执行这个判断。安装插件本身不等于系统级权限隔离。",
+   "这套扩展的意义不在于数量最多，而在于已经把日常 Agent 工作流拆成了可以独立使用的能力：规划、探索、执行、观测和交互各自有边界。后续如果你发现还有值得补充的原生 Rust 插件，也欢迎继续补充这张清单。"
+  ]
+ },
+ {
+  "file": "2026-10-11_20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong.md",
+  "title": "OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用",
+  "key_paras": [
+   "- **OpenAI 新项目**优先使用 Responses API，尤其是 Agent、工具调用、内置工具和多模态场景。 - **已有 OpenAI 项目**可以继续使用 Chat Completions，不要为了迁移而忽视现有兼容成本。 - **业务代码**使用自己的消息、工具和事件模型。 - **供应商边界**使用官方 SDK 或清晰的 HTTP adapter。 - **纯文本迁移**可以依赖兼容接口快速迁移。 - **Agent、工具调用、多模态和流式场景**优先验证原生协议语义。 - **不兼容的能力**显式暴露或拒绝，不要静默丢失。",
+   "[‹Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里](https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/)[rpi 这些扩展到底怎么选？一张工具地图看懂 16 个 Rust 插件›](https://blog.bigfisharc.cn/blog/20261011-0903-rpigong-ju-di-tu/)"
+  ]
+ },
+ {
+  "file": "2026-10-11_go-rust-http-performance-benchmark.md",
+  "title": "Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里",
+  "key_paras": [
+   "先把结论说窄：在本次 1 个逻辑 CPU、512 MiB 内存的测试环境中，Rust 版本在轻量 HTTP 和 JSON 场景中明显领先；固定 CPU 计算场景则几乎打平。Go 在高连接数下的默认配置会 OOM，但设置 `GOMEMLIMIT=384MiB` 后，15,000 连接可以稳定完成测试，20,000 连接仍然超过延迟目标。",
+   "这些结论只适用于本次实现、依赖、负载和运行环境，不能直接变成“Rust 在所有服务中都比 Go 快”的语言排名。",
+   "## [八、Go 的 OOM 结论，需要放回 GC 配置里看](#ba-go-de-oom-jie-lun-xu-yao-fang-hui-gc-pei-zhi-li-kan)",
+   "Go 和 Rust 做同一个 HTTP 服务，谁能处理更多请求？这次实测的答案不是一句“Rust 更快”就能概括：在 5,000 个连接下，Rust 的固定文本吞吐高 78.2%，JSON 序列化高 85.8%；但把主要工作换成固定 CPU 计算后，两端只差约 1%。连接数继续增加，Go 的默认配置还会先遇到 OOM，而设置内存软上限后，问题又变成延迟超标。",
+   "- 在相同资源和负载下，吞吐与 P99 尾延迟差多少； - JSON 工作是否会放大两套实现的差异； - 更多连接是在提高并发，还是只是在制造排队； - Go 的内存策略改变后，原本的 OOM 结论还是否成立。",
+   "本次测试使用 Tokio 的单线程运行时，并把 Go 的 `GOMAXPROCS` 设置为 1。服务绑定逻辑 CPU 0，资源限制为 1 个 CPU、512 MiB 内存、无 Swap。压测端使用其他 CPU，控制和资源采样也单独安排线程。"
+  ]
+ },
+ {
+  "file": "2026-10-12_20261012-rpi-runtime.md",
+  "title": "如果你想拥有自己的 Agent，为什么值得从 rpi 开始",
+  "key_paras": [
+   "- 给自己的 Rust 服务嵌入 Agent - 构建内部代码助手，而不是把 Agent 当成黑盒命令 - 需要低启动延迟和低常驻内存的本地工具 - 希望用一个二进制快速安装并开始使用 - 需要控制工具执行环境和权限边界 - 计划让多个团队通过插件扩展工具和 Provider - 希望 CLI、后台服务和 SDK 使用同一套 Agent 实现",
+   "- **本地 CLI**：输入命令后很快看到响应，不必为一次小任务等待完整运行时加载。 - **后台任务**：Agent 常驻时占用更少内存，可以把资源留给代码仓库、编译器和模型客户端。 - **多 session**：每个 session 的基础开销更小，更适合并行运行审查、测试和修改任务。",
+   "rpi 没有把插件设计成“把内部 Rust 类型公开出去”。`rpi-plugin-sdk` 是一个独立的 leaf crate，不依赖其他 `rpi-*` crate，使用 `#[repr(C)]` 的 ABI 数据结构、版本协商和边界上的错误处理。",
+   "这种设计让“先用起来”和“深入定制”是两条渐进路径：普通用户从一个二进制和一个命令开始；需要嵌入的开发者再使用 `rpi-agent`、`rpi-ai` 和 `rpi-tools`；需要扩展能力的团队再引入插件 SDK。你不必一开始就理解所有 crate，也不必先搭建完整开发环境。",
+   "``` giallo 宿主 rpi   → 加载 cdylib 插件   → 协商 ABI 版本   → 通过 C ABI 注册工具   → 在边界内传递 JSON 和结果 ```",
+   "`rpi-extensions` 再负责 host 侧的插件加载和异步工具桥接。这样，插件协议和宿主实现之间有一层可以独立讨论、测试和审查的边界。"
+  ]
+ },
+ {
+  "file": "2026-10-14_20261014-0004-acpshi-shen-me.md",
+  "title": "rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent",
+  "key_paras": [
+   "这个 package 的核心设计不是“把 rpi 改写成 Zed 插件”，而是保留 rpi 原有的模型、工具和权限行为，再用一个薄的 ACP stdio 层把它们包装成任何兼容客户端可以启动和观察的外部 Agent。Zed 只是当前仓库中最完整的集成示例。",
+   "能力没有声明，就不能假定支持。比如 Agent 返回 `loadSession: false` 或省略该字段，Client 就不应该调用 `session/load`。同理，`rpi-acp` 当前返回 `image: false`、`audio: false`、`embeddedContext: true`，所以它不能把 ACP 的所有 prompt 内容块都当作 rpi 输入。"
+  ]
+ },
+ {
+  "file": "2026-10-14_20261014-0004-mcpshi-shen-me.md",
+  "title": "rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用",
+  "key_paras": [
+   "## [先看结论：它不是 MCP Server，而是 MCP Client 侧适配器](#xian-kan-jie-lun-ta-bu-shi-mcp-server-er-shi-mcp-client-ce-gua-pei-qi)",
+   "因此，`rpi-mcp-adapter` 的稳定接口不是“把所有 MCP 能力原样暴露给 Agent”。它选择了一个明确的适配边界：**模型通过三个固定的 rpi 工具使用外部 MCP 工具，结果再转换回宿主 ABI。**",
+   "## [入口：插件注册了三个稳定工具](#ru-kou-cha-jian-zhu-ce-liao-san-ge-wen-ding-gong-ju)",
+   "这里有一条重要的设计取舍：**连接会自动重建，但工具调用不会自动重放。** 自动重放可能导致创建两次工单、发送两封邮件或重复写入数据，所以代码选择让上层决定是否重试。",
+   "## [测试也暴露了它真正关心的边界](#ce-shi-ye-bao-lu-liao-ta-zhen-zheng-guan-xin-de-bian-jie)",
+   "1.  它是 rpi 的 **MCP Client 适配层**，不是 MCP Server； 2.  它把 stdio 和 Streamable HTTP 收敛成同一套初始化、发现和调用流程； 3.  它以 host session 和配置身份缓存连接，并对 I/O 设置边界； 4.  它只把 MCP Tools 稳定地接入 rpi，其他 MCP 原语目前明确不在范围内。"
+  ]
+ },
+ {
+  "file": "2026-10-14_20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie.md",
+  "title": "Jev 到底是什么？一个不聊天、只做判断的模型",
+  "key_paras": [
+   "[‹从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的](https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/)[rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用›](https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/)",
+   "传统做法是写规则：命中「扣款两次」「重复扣款」这些关键词就升级。规则便宜、稳定，但用户换个说法——「一笔订单扣了两遍」「为什么金额翻倍了」——就得不断补条件。",
+   "它和传统分类器有交集，但把候选标准和问题描述挪到了调用侧；它和 LLM 的结构化输出都能返回机器可读结果，但 Jev 从设计上就把类型、概率和置信度当作核心接口；它也能参与 Agent 工作流，却不负责完整的规划和工具执行。"
+  ]
+ },
+ {
+  "file": "2026-10-15_20261015-0900-rpicha-jian-abijia-zai-ji-zhi.md",
+  "title": "从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的",
+  "key_paras": [
+   "插件和宿主虽然都用 Rust 编写，但动态库边界不能随意传 `String`、`Vec`、`Option<String>`、`serde_json::Value` 或带 `Drop` 的结构体。两边可能使用不同的 Rust 编译器、不同版本的 SDK，Rust 类型布局和析构约定不应被当作稳定 ABI。",
+   "很多人第一次看到 rpi 的 Rust 插件，会把它理解成“编译出一个动态库，然后让 rpi 找到它”。这句话方向没错，但省略了最关键的部分：动态库如何证明自己是一个 rpi 插件？注册的工具如何跨过 Rust 边界？一次调用结束后，插件里的内存由谁释放？源码目录里的 crate 又是怎样变成项目里的 package 的？",
+   "本文讨论的是 rpi 的原生 ABI 插件机制。由于 ABI、loader 和 package 命令会随仓库版本变化，下面的文件名、符号名和命令都应与所读源码版本一起核对；代码块中明确标注为“示意”的部分，不等于可直接复制运行的最小插件。文章关注一条主线：插件如何从动态库进入注册表，再被会话驱动；不把它扩展成完整的 Rust FFI 教程。",
+   "- 动态库是本机代码，不能把不可信插件当作沙箱； - ABI 变化必须考虑版本、结构体大小和所有权兼容； - 插件崩溃、错误的指针或错误的释放策略可能影响宿主进程； - 需要跨语言、跨机器或独立部署时，MCP 这类进程边界协议更合适； - package 的资源和动态库来自本地项目，登记前应确认源码和构建产物可信。",
+   "当我们从 `helloworld` demo（仓库中的 `echo` 工具）一路看到 package，真正演进的不是“把一个函数变成了安装命令”，而是把同一条 ABI 合约逐层产品化：先让一个 cdylib 能注册，接着让宿主可靠地驱动它，再让项目能够记录、更新和加载它。理解这条链路，也就理解了当前 rpi Rust 插件系统的大部分边界。",
+   "# 从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的"
+  ]
+ },
+ {
+  "file": "2026-10-17_20261017-1810-ba-providerchai-chu-agenthe-xin.md",
+  "title": "Provider 不属于 Agent 核心：rpi 的分层理由与收益",
+  "key_paras": [
+   "rpi 的定位是\"一个运行时，三种用法\"。这个定位决定了它必须把供应商适配做成契约加可替换实现，而不是核心里的分支；决定了协议实现要共享、身份必须独立；决定了凭据只能绑身份；也决定了插件边界要用 C ABI 加 JSON，并自己承担生命周期。",
+   "[rpi](https://github.com/bigfish1913/pi-rust) 是一个 Rust 原生的 coding-agent runtime，加一个建立在它之上的终端 agent。九个 crate 覆盖 provider 适配、可恢复的 agent 循环、工具、会话持久化、终端界面和一套稳定的插件 ABI；同一套代码支持三种用法：装成 `rpi` 命令直接用、作为 `rpi-agent` 库嵌进自己的进程、编译成 cdylib 插件去扩展全局 `rpi` 的每一次会话。",
+   "这个定位带来一个硬约束：**同一份供应商适配代码，既要能在你自己的进程里以库的形式跑，也要能作为一个动态库被别人的 `rpi` 加载。** 如果 provider 是 Agent 核心里的 `match provider { ... }`，第二种用法就不成立——插件没法修改宿主的核心分支。所以 provider 必须被拆成一个契约加若干可替换实现。",
+   "下面按\"定位决定边界 → 每个决策的理由 → 换来的收益与代价 → 还没收敛的地方\"讲一遍。对照的是 pi-rust 提交 `162d0dd`（分支 `feature-stream-porider`）；插件流式 provider 在这个提交里仍属 CHANGELOG 的 `[Unreleased]`，最近发布为 0.3.24。",
+   "## [定位决定边界：什么是核心，什么是边界外](#ding-wei-jue-ding-bian-jie-shen-me-shi-he-xin-shen-me-shi-bian-jie-wai)",
+   "分层的判断标准可以很朴素：**改这个东西，会不会影响所有调用方？** 会，就属于核心；只影响某一个供应商，就属于边界外。"
+  ]
+ },
+ {
+  "file": "2026-10-17_20261017-2305-rust-ffihe-abishi-shen-me-guan-xi.md",
+  "title": "Rust FFI 和 ABI 是什么关系？从一个字段写错的结构体说起",
+  "key_paras": [
+   "动态库没有天然沙箱。插件里的野指针、abort 或其他进程级故障，都可能带走宿主。若要求不可信代码隔离、独立崩溃恢复或跨机器运行，应考虑进程边界，例如通过标准输入输出或 HTTP 交换消息。独立升级本身并不排斥稳定的进程内 ABI，但进程隔离往往能减少共同故障和部署耦合。",
+   "本文先解释这个 `Point`，再看调用约定、符号、内存和失败处理。最后把它们对回上一篇《[从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的](https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/)》中的插件接口。不需要先读上一篇。",
+   "标准库对部分类型给出了明确保证。例如 `Option<extern \"C\" fn()>` 与其中的函数指针具有相同大小、对齐和调用 ABI，`None` 可以用空指针表示。这个保证不适用于 `Option<String>`。即使某种类型有可空表示保证，跨边界时仍须核对其中的参数类型和生命周期。",
+   "同进程的 C ABI 接口适合需要原生互调、接受共同崩溃风险、并且信任所加载代码的场景。插件是否值得留在进程内，还要看调用频率、部署和隔离需求，不能只凭“原生调用快”作决定。",
+   "插件侧编译成 `cdylib`，导出两个函数。`cdylib` 是供其他代码加载、调用的动态库产物，不要求调用方也是 Rust：",
+   "Rust 中，`extern \"C\"` 为函数选择目标平台的 C 调用 ABI；`#[repr(C)]` 为结构体等类型选择 C 表示。它们解决不同的问题，不能互相替代：只给函数加 `extern \"C\"`，不会自动把参数里的 Rust 结构体变成 C 布局。"
+  ]
+ },
+ {
+  "file": "2026-10-17_pareto-performance-cost.md",
+  "title": "DeepSeek 又更新了一个小版本：改了什么，该怎么看？",
+  "key_paras": [
+   "[‹Rust FFI 和 ABI 是什么关系？从一个字段写错的结构体说起](https://blog.bigfisharc.cn/blog/20261017-2305-rust-ffihe-abishi-shen-me-guan-xi/)[Provider 不属于 Agent 核心：rpi 的分层理由与收益›](https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/)",
+   "看版本名，这更像一次沿着现有产品继续打磨的更新。它具体改了什么，为什么值得关注？读完发布文，我认为应该把注意力放在三件事上：**同样的任务能否完成得更好、更快、更省；能否少靠用户指挥，把完整项目做出来；搜索工具开放后，使用方式和账单会有什么变化。**"
+  ]
+ },
+ {
+  "file": "2026-10-18_20261018-1101-ba-coding-agentzuo-cheng-ku-rpijia-gou-li-shi-yu-dui-zhao.md",
+  "title": "把 coding agent 做成库：rpi 的架构、历史与集成取舍",
+  "key_paras": [
+   "[rpi](https://github.com/bigfish1913/pi-rust) 选择先提供运行时库，再在上面构建 CLI。它最初是 Mario Zechner 发起的 [Pi TypeScript SDK](https://github.com/earendil-works/pi) 的 Rust 重新实现，后来发展出自己的执行基础设施和插件的二进制接口（ABI）。本文核心架构以 0.5.0、提交 `e247f58` 为准；仓外工具扩展的例子另参考 `rpi-package` 的 `f43bfc0`。",
+   "前面说的拆分，有的是核心仓库内部的独立库，有的则已经跨出了仓库边界。模型接入能看出这两种拆法的区别：`rpi-ai` 保留 Anthropic Messages、OpenAI Chat Completions、OpenAI Responses 等通用协议和测试用的 Faux；具体厂商的目录、认证声明和请求策略，则可以由独立包提供。",
+   "外移之后仍有公共代码留在核心仓库：`packages/provider-runtime` 下的 `rpi-provider-runtime` 负责把异步 provider 接到插件 ABI，复用流式、取消和请求桥接。它不内置供应商名单，也不解析宿主凭据。图中的九个产品 crate 因而不是整个 workspace 的全部成员，辅助库与示例还在图外。",
+   "rpi 的插件是 Rust `cdylib`，也就是宿主可以动态加载的库。双方虽然都用 Rust，却不能把 `Vec<Message>` 直接当成稳定的跨库接口：编译器和依赖版本可能不同，Rust 原生类型也没有替双方保证这样的 ABI。",
+   "工具侧的外移也有现成例子。独立的 `rpi-package` 仓库里，MCP 连接由 `rpi-mcp-adapter` 管理，网页检索由 `rpi-websearch` 提供；`rpi-codegraph` 启动外部 CodeGraph 服务，向本地索引发出有范围限制的查询，而不是在核心循环里实现索引器。`rpi-todo` 则从当前会话分支的工具结果重建任务状态，分叉后各自演进。这些能力通过扩展接入运行时，不必成为每个嵌入应用的必选依赖。",
+   "兼容性也有明确的拒绝条件。注册时检查 `PluginApi` 的 `abi_version` 和 `struct_size`：版本不匹配就拒绝；版本一致、必需前缀完整时，缺失的可选尾部槽位可以补成 `None`，由插件降级使用。所谓稳定边界，靠的是这些规则，不是新旧版本永远互通。"
+  ]
+ },
+ {
+  "file": "2026-10-19_go-rust-stackless-task-memory.md",
+  "title": "100 万个任务同时等待，Rust 比 Go 少用 86% 内存",
+  "key_paras": [
+   "为了观察这部分等待成本，测试没有接 HTTP、数据库或文件 I/O。每个任务只做三件事：进入等待、被广播唤醒、增加完成计数。"
+  ]
+ },
+ {
+  "file": "2026-10-19_rust-agent-runtime-worth.md",
+  "title": "Rust 重写 Pi：会话启动耗时降 91%，就绪内存少 78%",
+  "key_paras": [
+   "rpi 还有一个与项目设计直接相关的用途：作为库接进 Rust 程序。已有的模型接入、工具循环与会话能力，可以由应用按需组合。对于本来就在 Rust 技术栈里开发产品的人，这也是评估它的一个理由。",
+   "[‹100 万个任务同时等待，Rust 比 Go 少用 86% 内存](https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/)[把 coding agent 做成库：rpi 的架构、历史与集成取舍›](https://blog.bigfisharc.cn/blog/20261018-1101-ba-coding-agentzuo-cheng-ku-rpijia-gou-li-shi-yu-dui-zhao/)",
+   "rpi 是用 Rust 重新实现的 Pi 编码助手，既能作为终端工具运行，也能作为库进入 Rust 应用。这篇只看它已经拿到明确收益的两个环节：**打开已有会话，需要等多久；打开以后，占用多少内存。**",
+   "为避免采样命令干扰计时，内存测试另起进程。加载同一份会话并就绪后，再读取进程 RSS，也就是当时驻留在物理内存中的大小。",
+   "如果应用需要同时运行多个独立 Agent 进程，这类差额就有继续验证的价值。下一步应看目标并发数下的总内存，以及真实任务执行时的峰值，确认能多承载多少工作。",
+   "但作为一次工程结果，三档会话给出的方向一致：**这组版本中，rpi 打开会话更快，就绪时也更省内存。**"
+  ]
+ },
+ {
+  "file": "2026-10-24_20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng.md",
+  "title": "把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区",
+  "key_paras": [
+   "[‹从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合](https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/)[100 万个任务同时等待，Rust 比 Go 少用 86% 内存›](https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/)",
+   "图 1：rpi-web 的关键边界。桌面端直接阅读，手机端可横向拖动查看细节，也可以点击图片打开支持缩放和拖动的交互版；图中关系依据 rpi-web 项目 README 和源码整理，不代表性能测试。",
+   "## [先理解三个原则：为什么它不只是一个网页壳](#xian-li-jie-san-ge-yuan-ze-wei-shen-me-ta-bu-zhi-shi-yi-ge-wang-ye-ke)",
+   "这些命令不是浏览器自己模拟的快捷操作，而是调用同一个会话运行时提供的命令。这样刷新页面或重启服务后，历史仍然以 native session 为准，而不是只依赖浏览器内存。"
+  ]
+ },
+ {
+  "file": "2026-10-25_20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he.md",
+  "title": "从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合",
+  "key_paras": [
+   "你只需要先记住这个结论：rpi 的 loop 把执行控制集中在一条路径上，Cordis 把应用组织拆到服务和作用域里。下面继续看同一个 `edit_file` 动作如何分别走过两种边界。",
+   "本文沿着同一个 `edit_file` 动作，从简单闭环一路看到运行时边界，再讨论各自的优缺点和组合方式。源码事实以 rpi 提交 `27bc919df41cc08846682774b48bd2aa0a33e158`、rpi 0.5.0，以及 deepseek-harness 提交 `47f943859bef60e4160492346772ded9b24f765a`、vendor Cordis 4.0.1、agent-loop `0.1.0-rc.5` 为基线。没有同条件性能测试，本文不把 Rust 和 TypeScript 的语言差异写成吞吐结论。",
+   "`StreamFn` 隔离模型调用，`AgentTool` 隔离工具实现。测试时可以使用 faux provider、内存执行环境和固定工具结果，直接断言消息顺序和文件状态，不必让真实模型决定测试是否走到目标分支。",
+   "# 从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合",
+   "> **rpi Agent Loop 主要负责一次任务怎样向前推进；Cordis 主要负责一个 Agent 应用由哪些服务和插件组成，以及这些部件怎样被注入、替换、隔离和销毁。** > > Cordis 的 `agent-loop` 插件本身确实实现了具体的 Agent 执行循环。因此，准确的比较对象不是“rpi loop 对 Cordis 核心”，而是“rpi-agent loop 对 Cordis 的 agent-loop 插件”，或者比较两套完整 runtime。",
+   "并行工具还体现出两种顺序：工具完成事件可以先报告较快完成的 B，但批次结果回写时仍按模型提出的 A、B 顺序整理。这样，UI 的即时进度和 transcript 的稳定顺序可以同时保留。"
+  ]
+ }
+]

@@ -1,0 +1,632 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>如果要给 Agent 搭一套可观测平台，应该从哪里开始？ | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="如果要给 Agent 搭一套可观测平台，应该从哪里开始？" property=og:title><meta content="如果要给 Agent 搭一套可观测平台，应该记录什么？从 Langfuse v4 的 Trace、Observation 和 OTLP 报文开始拆解。" name=description><meta content="如果要给 Agent 搭一套可观测平台，应该记录什么？从 Langfuse v4 的 Trace、Observation 和 OTLP 报文开始拆解。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/ rel=canonical><meta content=article property=og:type><meta content=2026-10-05T13:28:00+08:00 property=article:published_time><meta content=langfuse property=article:tag><meta content=opentelemetry property=article:tag><meta content=可观测性 property=article:tag><meta content=rpi property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="如果要给 Agent 搭一套可观测平台，应该从哪里开始？" name=twitter:title><meta content="如果要给 Agent 搭一套可观测平台，应该记录什么？从 Langfuse v4 的 Trace、Observation 和 OTLP 报文开始拆解。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "如果要给 Agent 搭一套可观测平台，应该从哪里开始？",
+  "description": "如果要给 Agent 搭一套可观测平台，应该记录什么？从 Langfuse v4 的 Trace、Observation 和 OTLP 报文开始拆解。",
+  "url": "https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-05T13:28:00+08:00",
+  "dateModified": "2026-10-05T13:28:00+08:00",
+  "keywords": "langfuse, opentelemetry, 可观测性, rpi",
+  "wordCount": 8513,
+  "timeRequired": "PT20M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "如果要给 Agent 搭一套可观测平台，应该从哪里开始？", "item": "https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">如果要给 Agent 搭一套可观测平台，应该从哪里开始？</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-05T13:28:00+08:00>2026年10月5日</time><span class=middot></span><time datetime=PT0H20M0S>20 分钟</time><span class=middot></span><span>8,513 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/langfuse/>#langfuse</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/opentelemetry/>#opentelemetry</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ke-guan-ce-xing/>#可观测性</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261005-1328-langfusebao-wen-jie-xi/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#langfuse-shi-shen-me-neng-bang-wo-men-kan-dao-shen-me>Langfuse 是什么，能帮我们看到什么？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-ji-lu-shen-me-yi-ci-ren-wu-he-qi-zhong-de-mei-ge-dong-zuo>先记录什么：一次任务和其中的每个动作</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#dian-kai-yi-tiao-ji-lu-shi-ji-neng-kan-dao-shen-me>点开一条记录，实际能看到什么？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#mo-xing-diao-yong-he-gong-ju-diao-yong-wei-shen-me-yao-qu-fen-lei-xing>模型调用和工具调用，为什么要区分类型？</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#agent-duan-zen-me-cai-ji-zai-dong-zuo-kai-shi-he-jie-shu-shi-liu-xia-ji-lu>Agent 端怎么采集：在动作开始和结束时留下记录</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ba-ji-lu-song-jin-ping-tai-opentelemetry-he-otlp-shi-shen-me>把记录送进平台：OpenTelemetry 和 OTLP 是什么？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-tiao-otlp-trace-bao-wen>一条 OTLP trace 报文</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-ge-generation-span>一个 generation span</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#token-yong-liang-zen-me-ji-huan-cun-ming-zhong-de-bu-fen-bu-yao-suan-liang-bian>Token 用量怎么记：缓存命中的部分不要算两遍</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#dui-zhao-yuan-ma-kan-zhe-liang-bu>对照源码看这两步</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xie-ru-zhi-hou-zen-me-que-ren-ba-tong-yi-tiao-trace-cha-hui-lai>写入之后怎么确认：把同一条 Trace 查回来</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-langfuse-de-zui-xiao-yan-zheng-fang-shi>rpi-langfuse 的最小验证方式</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jie-tong-zhi-hou-xian-yong-ta-hui-da-yi-ge-ju-ti-wen-ti>接通之后，先用它回答一个具体问题</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-hou-bu-yi-ju-yi-you-v3-jie-ru-qian-yi-shi-yao-zhu-yi-shen-me>最后补一句：已有 v3 接入，迁移时要注意什么？</a></ul></details></nav><section><p>假设你让一个编码 Agent“读一下配置文件，再把超时时间改成 30 秒”。它最后回复“已经改好了”，但你打开文件，发现内容没变。<p>问题出在哪一步？模型理解错了要求，工具读错了文件，还是写入失败了？如果只保存用户输入和最终回答，这几个原因很难分辨。<p>给 Agent 做可观测，就是把中间过程也记录下来：每次模型收到了什么、返回了什么，每次工具用了什么参数、执行结果如何，以及每一步花了多长时间。这样出了问题，就能沿着同一次任务往回查，而不是从一堆日志里猜。</p><span id=continue-reading></span><h2 id=langfuse-shi-shen-me-neng-bang-wo-men-kan-dao-shen-me><a aria-label="Anchor link for: langfuse-shi-shen-me-neng-bang-wo-men-kan-dao-shen-me" class=zola-anchor href=#langfuse-shi-shen-me-neng-bang-wo-men-kan-dao-shen-me>Langfuse 是什么，能帮我们看到什么？</a></h2><p><a rel="noopener noreferrer external" href=https://langfuse.com/docs/observability/overview target=_blank>Langfuse</a> 是一个面向大模型应用的开源平台，可以自建，也可以使用它的云服务。这里主要使用它的运行追踪功能：把 Agent 一次任务里的模型调用、工具调用、输入输出、耗时和 token 用量集中展示出来。<p>它不是 Agent 的执行引擎，也不会接上之后就自动知道你的工具做了什么。Agent 端需要在这些动作发生时采集数据，再发送给 Langfuse。平台负责接收、组织和展示这些记录。<p><img alt="自建 Langfuse 项目概览：运行次数、模型费用与观测记录分布" decoding=async loading=lazy src=/img/langfuse-observability/01-overview.png><p>这张图来自自建实例的 rpi 项目。先看运行次数、模型用量和费用，再看 observations 随时间的分布，就能知道这个时间段里有没有任务运行、哪些时段出现了错误。图里的统计只代表截图时选定的时间范围，不是性能测试结论。<p>后面的截图同样来自该实例，截图时界面版本为 <strong>v4.49.0 OSS</strong>。画面裁掉了账号侧栏；工具错误图中的本地绝对路径做了脱敏。<p>沿着前面的例子，我们希望看到这样的过程。下面是示意，不是一次真实运行的截图或测试结果：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>用户：把配置里的超时时间改成 30 秒</span></span>
+<span class=giallo-l><span>  ├── 第一次模型调用：决定读取配置</span></span>
+<span class=giallo-l><span>  ├── 读取文件：记录路径、参数、返回内容</span></span>
+<span class=giallo-l><span>  ├── 第二次模型调用：决定修改配置</span></span>
+<span class=giallo-l><span>  ├── 写入文件：记录修改内容、成功或错误</span></span>
+<span class=giallo-l><span>  └── 最后一次模型调用：生成回复</span></span></code></pre><p>如果写入工具报错，但 Agent 仍然回复“已经改好了”，把工具结果和最后一次模型调用的输入放在一起，就可以继续检查：错误有没有传回模型，模型有没有正确处理它。<p>这些记录能帮助定位问题，但不会自动判断答案是否正确。评估还需要另外定义评分标准、准备评测样例；本文先把运行过程记录完整，不展开评估体系。<p>本文使用 <strong>Langfuse v4，也就是 Langfuse 的第 4 个主要版本</strong>。下面的数据模型和写入配置都以它为背景。版本号只是说明适用环境，不需要先了解旧版才能往下读。<p>本文的接入案例使用 <code>rpi</code>，一个用 Rust 实现的编码 Agent，能够调用模型、读取文件和执行工具。负责把它的运行数据送到 Langfuse 的是 <strong><code>rpi-langfuse</code>，一个用原生 Rust 实现的 rpi 插件</strong>。它不是 Langfuse 服务本身，而是运行在 Agent 一侧的数据采集与上报组件。<p>你不一定使用 rpi，也可以把后面的“模型请求开始、工具调用结束”等位置，对照到自己的 Agent 实现里。<h2 id=xian-ji-lu-shen-me-yi-ci-ren-wu-he-qi-zhong-de-mei-ge-dong-zuo><a aria-label="Anchor link for: xian-ji-lu-shen-me-yi-ci-ren-wu-he-qi-zhong-de-mei-ge-dong-zuo" class=zola-anchor href=#xian-ji-lu-shen-me-yi-ci-ren-wu-he-qi-zhong-de-mei-ge-dong-zuo>先记录什么：一次任务和其中的每个动作</a></h2><p>先用三个概念给上面的过程命名：<ul><li><strong>Trace（追踪记录）</strong>：一段完整的执行过程。本文把 Agent 的一轮运行作为一条 trace。<li><strong>Observation（观测记录）</strong>：过程里的一次具体动作，例如一次模型请求、一次工具执行。<li><strong>Session（会话）</strong>：多轮运行的分组。同一个用户连续发几条消息，可以产生多条 trace，再归入同一个 session。</ul><p>在 Langfuse v4 的数据模型里，一条 trace 可以理解为一组共享同一个 <code>trace_id</code> 的 observations。每条 observation 再通过 <code>parentObservationId</code> 记录它属于哪个上层动作：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>trace_id = t-001</span></span>
+<span class=giallo-l><span>└── agent turn                 span / chain</span></span>
+<span class=giallo-l><span>    ├── call deepseek          generation</span></span>
+<span class=giallo-l><span>    ├── read_file              tool</span></span>
+<span class=giallo-l><span>    └── call deepseek          generation</span></span></code></pre><p>Session 是更外层的分组。比如一个用户连续发送了多轮消息，每轮可以是一条 trace，几条 trace 再通过同一个 <code>session_id</code> 归到同一个会话里。<p>Langfuse 官方文档把 v4 的存储描述成一张 observations 表。每一行是一条 observation，同时带有 trace 级属性的副本：<table><thead><tr><th>observation<th>type<th>trace_id<th>parent<th>trace 级属性<tbody><tr><td>Agent turn<td>SPAN<td><code>t-001</code><td>无<td>session、user、tags<tr><td>模型调用<td>GENERATION<td><code>t-001</code><td>Agent turn<td>session、user、tags<tr><td>工具调用<td>TOOL<td><code>t-001</code><td>Agent turn<td>session、user、tags</table><p>这解释了一个很容易漏掉的细节：如果 <code>session_id</code> 只写在根 span 上，子 observation 那一行可能没有这个值。之后按 session 筛选或聚合时，结果就不完整。<p>所以 rpi-langfuse 在序列化每个 span 时，都会把需要参与筛选的 trace 级属性一起带上，而不是只给根 span 写一份。<h3 id=dian-kai-yi-tiao-ji-lu-shi-ji-neng-kan-dao-shen-me><a aria-label="Anchor link for: dian-kai-yi-tiao-ji-lu-shi-ji-neng-kan-dao-shen-me" class=zola-anchor href=#dian-kai-yi-tiao-ji-lu-shi-ji-neng-kan-dao-shen-me>点开一条记录，实际能看到什么？</a></h3><p><img alt="同一条 Trace 下的调用列表，以及选中模型请求的输入输出" decoding=async loading=lazy src=/img/langfuse-observability/02-generation.png><p>左侧是这轮运行里的模型请求和工具执行，右侧是选中的一次 <code>LLM Call</code>。这个页面把整轮任务的总耗时、总用量，和单次模型请求的耗时、用量分开显示，排查时不要混为一谈。<p>图中这次模型请求的 Input 展示了 <code>todo</code> 工具的返回信息，Output 是模型给出的最终回复。至少可以核对“模型收到的记录里有没有工具结果”以及“它最终怎样回答”。不过，界面里展示的 input 是否包含完整请求上下文，还取决于 Agent 端上报了哪些内容，不能仅凭这一张图断言完整 messages 都已记录。<p><img alt="一次 bash 工具执行失败：命令参数、错误状态和编译器返回信息" decoding=async loading=lazy src=/img/langfuse-observability/03-tool-error.png><p>再选中同一轮运行里的红色 <code>ERROR</code> 记录，就能看到失败的是一次 <code>cargo check</code>：Input 是命令和超时参数，Output 里有 <code>unclosed delimiter</code> 的编译错误，以及退出码 101。<p>这里的 <code>ERROR</code> 表示这一步工具执行失败，不代表整轮任务一定失败。左侧还保留了后续模型和工具动作，可以继续查它是否尝试修复。截图展示的是实际编译错误，与开头“修改超时时间”的假设场景不是同一个任务。<h3 id=mo-xing-diao-yong-he-gong-ju-diao-yong-wei-shen-me-yao-qu-fen-lei-xing><a aria-label="Anchor link for: mo-xing-diao-yong-he-gong-ju-diao-yong-wei-shen-me-yao-qu-fen-lei-xing" class=zola-anchor href=#mo-xing-diao-yong-he-gong-ju-diao-yong-wei-shen-me-yao-qu-fen-lei-xing>模型调用和工具调用，为什么要区分类型？</a></h3><p>耗时相同的两条记录，排查方向可能完全不同：模型调用慢，要看模型响应和 token 数；工具执行慢，要看工具参数和返回结果。类型就是用来说明“这一步在做什么”的。<p>Langfuse 可以用下面三类描述这些动作：<ul><li><code>span</code>：Agent 一轮运行、工作流或普通操作<li><code>generation</code>：一次 LLM 请求<li><code>tool</code>：一次工具调用</ul><p>但类型由上报端指定，并不是名字里有 <code>Tool:</code> 就自动变成 <code>tool</code>。本次截图的数据来自 <code>rpi-langfuse 0.4.1</code>，工具记录实际按 <code>span</code> 上报；前面的 <code>TOOL</code> 表格是类型划分示意，不是对截图实际枚举值的抄录。验证接入时，工具名称和 observation 类型都需要核对。<p>Langfuse 还支持 <code>event</code>、<code>embedding</code>、<code>agent</code>、<code>chain</code>、<code>retriever</code>、<code>guardrail</code>、<code>evaluator</code> 等类型。通过 OTLP 上报时，类型写在 <code>langfuse.observation.type</code> 属性里；读回 v2 API 时通常显示为大写枚举，例如 <code>GENERATION</code>。<h2 id=agent-duan-zen-me-cai-ji-zai-dong-zuo-kai-shi-he-jie-shu-shi-liu-xia-ji-lu><a aria-label="Anchor link for: agent-duan-zen-me-cai-ji-zai-dong-zuo-kai-shi-he-jie-shu-shi-liu-xia-ji-lu" class=zola-anchor href=#agent-duan-zen-me-cai-ji-zai-dong-zuo-kai-shi-he-jie-shu-shi-liu-xia-ji-lu>Agent 端怎么采集：在动作开始和结束时留下记录</a></h2><p>记录不会凭空出现在平台里。要在 Agent 一轮运行开始、模型请求开始和结束、工具执行开始和结束这些位置采集。<p>在这个案例里，采集工作由 <code>rpi-langfuse</code> 插件负责。rpi 在运行过程中提供模型请求、工具调用等生命周期事件，插件在这些事件发生时记录输入、输出和时间，再把记录组织好，发送给 Langfuse。<p>可以把三者的分工理解为：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi：执行 Agent 任务</span></span>
+<span class=giallo-l><span>  ↓ 生命周期事件</span></span>
+<span class=giallo-l><span>rpi-langfuse：用原生 Rust 实现的插件，负责采集和上报</span></span>
+<span class=giallo-l><span>  ↓ 运行记录</span></span>
+<span class=giallo-l><span>Langfuse：接收、组织和展示观测数据</span></span></code></pre><p>插件内部用 span 保存一次操作的记录：开始时记下输入和开始时间，结束时补上输出、结束时间，以及模型调用的 token 用量。记录完成后，再转换成 OTLP 报文导出。<strong>Span 是 OpenTelemetry 对一次操作记录的称呼</strong>；发送到 Langfuse 后，它对应一条 observation。<p>大致对应关系如下：<table><thead><tr><th>rpi 生命周期<th>Langfuse observation<th>记录内容<tbody><tr><td><code>BeforeAgentStart</code><td>根 span<td>prompt、session、Agent 名称<tr><td><code>BeforeProviderRequest</code><td>generation<td>模型、messages、参数<tr><td><code>AfterProviderResponse</code><td>generation 收尾<td>output、token usage、TTFT<tr><td><code>ToolCall</code><td>tool<td>工具名、参数、调用开始时间<tr><td><code>ToolResult</code><td>tool 收尾<td>返回值、错误、结束时间<tr><td><code>MessageEnd</code><td>根 span 收尾<td>整轮执行的结束时间</table><p>实现上，扩展里有一个 span 缓冲区：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Agent 开始</span></span>
+<span class=giallo-l><span>  └── 创建根 span</span></span>
+<span class=giallo-l><span>      ├── 模型请求开始：创建 generation</span></span>
+<span class=giallo-l><span>      ├── 模型响应回来：补 output 和 usage</span></span>
+<span class=giallo-l><span>      ├── 工具调用：创建 tool</span></span>
+<span class=giallo-l><span>      ├── 工具返回：补 output 并结束 tool</span></span>
+<span class=giallo-l><span>      └── 本轮结束：结束根 span</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>只导出已经结束的 span</span></span></code></pre><p>这里有两个实际考虑。<p>第一，模型的 input 在请求开始时就有了，但 output 和 usage 要等响应回来才知道。过早发送，会得到一条没有结束时间、没有输出的 generation。<p>第二，Agent 可能在一轮里调用多个工具。工具 span 不能脱离当前的 <code>trace_id</code>，否则 Langfuse 里会出现几条互相无关的 trace。<p>因此扩展内部先维护完整的 span 记录，等它具备起止时间后，再转换成 OTLP 的 span。这个转换发生在导出时，trace 名称、session、tags 和 metadata 也在这里统一补到每个 observation 上。<h2 id=ba-ji-lu-song-jin-ping-tai-opentelemetry-he-otlp-shi-shen-me><a aria-label="Anchor link for: ba-ji-lu-song-jin-ping-tai-opentelemetry-he-otlp-shi-shen-me" class=zola-anchor href=#ba-ji-lu-song-jin-ping-tai-opentelemetry-he-otlp-shi-shen-me>把记录送进平台：OpenTelemetry 和 OTLP 是什么？</a></h2><p>现在有了运行记录，接下来需要约定发送格式。<strong>OpenTelemetry</strong> 是一套采集和传输观测数据的标准及工具；<strong>OTLP</strong> 是它用于传输这些数据的协议。可以简单理解为：Agent 不用自己发明一套报文，而是按约定的格式发送 span，让平台能够识别。<p>Langfuse 支持这种写入方式。Python 和 JavaScript/TypeScript 应用可以优先使用官方 SDK；本文的 Rust 扩展直接发送 OTLP JSON，所以后面会拆开看请求体。OTLP 并非 v4 才出现的能力，这里说明的是使用它写入 v4 数据路径的配置。<p>以下操作假定你已经有一个可访问的 Langfuse v4 实例，并拿到了项目的 public key 和 secret key。自建服务器的安装步骤不在本文范围内；先把一条运行记录接通，再扩展到所有模型和工具调用。<p>写入和读取路径如下：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi-langfuse</span></span>
+<span class=giallo-l><span>    │</span></span>
+<span class=giallo-l><span>    │ OTLP/HTTP JSON</span></span>
+<span class=giallo-l><span>    ▼</span></span>
+<span class=giallo-l><span>POST /api/public/otel/v1/traces</span></span>
+<span class=giallo-l><span>    │</span></span>
+<span class=giallo-l><span>    ▼</span></span>
+<span class=giallo-l><span>Langfuse v4 observations</span></span>
+<span class=giallo-l><span>    │</span></span>
+<span class=giallo-l><span>    ├── GET /api/public/v2/observations</span></span>
+<span class=giallo-l><span>    └── GET /api/public/v2/metrics</span></span></code></pre><p>请求头至少需要这些：<pre class="giallo z-l-code z-d-code"><code data-lang=http><span class=giallo-l><span class="z-l-10 z-d-3">Authorization</span><span class="z-l-2 z-d-8">:</span><span class="z-l-12 z-d-5"> Basic &lt;base64(public-key:secret-key)></span></span>
+<span class=giallo-l><span class="z-l-10 z-d-3">Content-Type</span><span class="z-l-2 z-d-8">:</span><span class="z-l-12 z-d-5"> application/json</span></span>
+<span class=giallo-l><span class="z-l-10 z-d-3">x-langfuse-ingestion-version</span><span class="z-l-2 z-d-8">:</span><span class="z-l-12 z-d-5"> 4</span></span></code></pre><p>Basic Auth 的内容就是 public key 和 secret key，中间用冒号连接：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-2">echo</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">n</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">pk-lf-xxx:sk-lf-xxx</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> |</span><span class="z-l-9 z-d-10"> base64</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">w</span><span class="z-l-7 z-d-2"> 0</span></span></code></pre><p><code>x-langfuse-ingestion-version: 4</code> 很重要。直接使用 OTLP exporter 时，如果没有这个 header，数据可能进入兼容旧版本的路径，v2 读取接口不会马上看到数据。官方文档对延迟上限在不同页面有 10 分钟和 15 分钟两种表述，所以排查时不要把具体分钟数当成 SLA，先检查 header 是否真的被代理转发。<p>OTLP 端点支持 HTTP JSON 和 protobuf，也支持 gzip；目前不支持 gRPC。rpi-langfuse 使用的是 JSON，原因很简单：调试时可以直接抓请求体看报文。<h2 id=yi-tiao-otlp-trace-bao-wen><a aria-label="Anchor link for: yi-tiao-otlp-trace-bao-wen" class=zola-anchor href=#yi-tiao-otlp-trace-bao-wen>一条 OTLP trace 报文</a></h2><p>OTLP 的外层结构不是 Langfuse 专属格式，而是 OpenTelemetry 的 <code>ExportTraceServiceRequest</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">resourceSpans</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">resource</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">attributes</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>          {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">service.name</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>          {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">telemetry.sdk.language</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rust</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span></span>
+<span class=giallo-l><span>        ]</span></span>
+<span class=giallo-l><span>      }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">scopeSpans</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>        {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">          "</span><span class="z-l-6 z-d-3">scope</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi-langfuse</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">version</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">0.4.1</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">          "</span><span class="z-l-6 z-d-3">spans</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>            {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">...</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">这里放具体 span</span><span class="z-l-12 z-d-5">"</span><span>}</span></span>
+<span class=giallo-l><span>          ]</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span>      ]</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>三层的职责可以简单记成：<ul><li><code>resource</code>：哪个服务产生了数据，例如 <code>service.name = rpi</code><li><code>scope</code>：哪个埋点库产生了数据，例如 <code>rpi-langfuse</code><li><code>spans</code>：具体发生了什么</ul><p>真正和 Langfuse observation 对应的是 <code>spans</code> 里的对象。<h3 id=yi-ge-generation-span><a aria-label="Anchor link for: yi-ge-generation-span" class=zola-anchor href=#yi-ge-generation-span>一个 generation span</a></h3><p>下面是删减后的模型调用报文：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">traceId</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">4bf92f3577b34da6a3ce929d0e0e4736</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">spanId</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">00f067aa0ba902b7</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">parentSpanId</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">a3ce929d0e0e4736</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">LLM Call</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">kind</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 1</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">startTimeUnixNano</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">1791177524742000000</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">endTimeUnixNano</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">1791177530901000000</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">attributes</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.type</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">generation</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.model.name</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">deepseek-v4.1-flash</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.model.parameters</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">temperature</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:0.7}</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.input</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">[{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">role</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">user</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">,</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">content</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}]</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.output</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">content</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.usage_details.input</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">intValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">2929</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.observation.usage_details.output</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">intValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">374</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.trace.name</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi Turn</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span>    {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">key</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">langfuse.session.id</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">value</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">session-001</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里最值得注意的是四件事。<h4 id=id-shi-w3c-ge-shi><a aria-label="Anchor link for: id-shi-w3c-ge-shi" class=zola-anchor href=#id-shi-w3c-ge-shi>ID 是 W3C 格式</a></h4><p><code>traceId</code> 必须是 32 位小写十六进制字符串，<code>spanId</code> 是 16 位小写十六进制字符串。像 <code>obs-0000000000000001</code> 这样的自造 ID 不能直接拿来当 OTLP ID。<p><code>parentSpanId</code> 为空表示物理根 span。它只决定物理父子关系。Langfuse v2 还有一个 <code>isRootObservation</code>，表示语义上的 application root，不能把这两个概念混为一谈。<h4 id=shi-jian-shi-na-miao-er-qie-json-li-tong-chang-shi-zi-fu-chuan><a aria-label="Anchor link for: shi-jian-shi-na-miao-er-qie-json-li-tong-chang-shi-zi-fu-chuan" class=zola-anchor href=#shi-jian-shi-na-miao-er-qie-json-li-tong-chang-shi-zi-fu-chuan>时间是纳秒，而且 JSON 里通常是字符串</a></h4><p><code>startTimeUnixNano</code> 和 <code>endTimeUnixNano</code> 是 Unix 纳秒时间。在 OTLP JSON 映射中，64 位整数通常序列化成字符串。<p>Langfuse 对缺失或无法解析的时间会做补齐，但这只是在避免整条请求失败：如果只传了一端，另一端可能被复制，最后得到零时长 observation。rpi-langfuse 会在导出前检查每个 span 的起止时间。<h4 id=jie-gou-hua-shu-ru-yao-xian-zhuan-cheng-zi-fu-chuan><a aria-label="Anchor link for: jie-gou-hua-shu-ru-yao-xian-zhuan-cheng-zi-fu-chuan" class=zola-anchor href=#jie-gou-hua-shu-ru-yao-xian-zhuan-cheng-zi-fu-chuan>结构化输入要先转成字符串</a></h4><p>OTLP span attribute 是带类型标签的标量值：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stringValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span>}</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">intValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">123</span><span class="z-l-12 z-d-5">"</span><span>}</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">doubleValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 0.5</span><span>}</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">boolValue</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span><span>}</span></span></code></pre><p>它不是一个可以直接塞任意 JSON 对象的字段。因此 <code>input</code>、<code>output</code>、<code>model.parameters</code> 和 <code>usage_details</code> 在报文里通常是 JSON 字符串，Langfuse 再按自己的字段映射处理。<h4 id=langfuse-de-shu-xing-ming-jue-ding-shu-ju-qu-na><a aria-label="Anchor link for: langfuse-de-shu-xing-ming-jue-ding-shu-ju-qu-na" class=zola-anchor href=#langfuse-de-shu-xing-ming-jue-ding-shu-ju-qu-na>Langfuse 的属性名决定数据去哪</a></h4><p>最常用的属性可以这样对照：<table><thead><tr><th>Langfuse 字段<th>OTLP 属性<tbody><tr><td>observation type<td><code>langfuse.observation.type</code><tr><td>observation input<td><code>langfuse.observation.input</code><tr><td>observation output<td><code>langfuse.observation.output</code><tr><td>model<td><code>langfuse.observation.model.name</code><tr><td>model parameters<td><code>langfuse.observation.model.parameters</code><tr><td>token usage<td><code>langfuse.observation.usage_details</code><tr><td>trace name<td><code>langfuse.trace.name</code><tr><td>user<td><code>langfuse.user.id</code><tr><td>session<td><code>langfuse.session.id</code><tr><td>release<td><code>langfuse.release</code><tr><td>version<td><code>langfuse.version</code><tr><td>trace metadata<td><code>langfuse.trace.metadata.&lt;key></code></table><p>trace 级属性要在每个需要筛选或聚合的 span 上重复写入。rpi-langfuse 的做法类似这样：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> span</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> spans</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    span</span><span class=z-d-8>.</span><span>attributes</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-9 z-d-6">attr_str</span><span>(</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">langfuse.trace.name</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class=z-d-8>        &</span><span class=z-l-3>trace</span><span class=z-d-8>.</span><span>name</span><span>,</span></span>
+<span class=giallo-l><span>    )</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class="z-l-2 z-d-8"> let</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>session_id</span><span>)</span><span class=z-d-8> =</span><span class=z-d-8> &</span><span class=z-l-3>trace</span><span class=z-d-8>.</span><span>session_id </span><span>{</span></span>
+<span class=giallo-l><span class=z-l-3>        span</span><span class=z-d-8>.</span><span>attributes</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-9 z-d-6">attr_str</span><span>(</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">            "</span><span class="z-l-12 z-d-5">langfuse.session.id</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>            session_id</span><span>,</span></span>
+<span class=giallo-l><span>        )</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span> (</span><span class=z-l-3>key</span><span>,</span><span class=z-l-3> value</span><span>)</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class=z-l-3>trace</span><span class=z-d-8>.</span><span>metadata </span><span>{</span></span>
+<span class=giallo-l><span class=z-l-3>        span</span><span class=z-d-8>.</span><span>attributes</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class="z-l-9 z-d-6">attr_str</span><span>(</span></span>
+<span class=giallo-l><span class=z-d-8>            &</span><span class="z-l-9 z-d-6">format!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">langfuse.trace.metadata.</span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">key</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>            value</span><span>,</span></span>
+<span class=giallo-l><span>        )</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>如果只是把普通的 <code>http.method</code> 直接放进 span，它会落到 <code>metadata.attributes</code> 这类 catch-all 位置，能查看，但不一定能作为 Langfuse metadata 的一级字段筛选。需要筛选的字段，显式使用 <code>langfuse.trace.metadata.&lt;key></code>。<h2 id=token-yong-liang-zen-me-ji-huan-cun-ming-zhong-de-bu-fen-bu-yao-suan-liang-bian><a aria-label="Anchor link for: token-yong-liang-zen-me-ji-huan-cun-ming-zhong-de-bu-fen-bu-yao-suan-liang-bian" class=zola-anchor href=#token-yong-liang-zen-me-ji-huan-cun-ming-zhong-de-bu-fen-bu-yao-suan-liang-bian>Token 用量怎么记：缓存命中的部分不要算两遍</a></h2><p>模型响应里的 <strong>usage，就是这次请求的用量统计</strong>。Token 可以先理解为模型处理文本的计量单位；输入和输出用量能帮助我们判断一次请求处理了多少内容，也是计算费用的依据之一。<p>这里容易弄混的是：有些供应商返回的“输入总数”已经包含了“命中缓存的输入数”。缓存命中表示一部分输入复用了缓存，不是又多处理了一份独立输入。供应商可能对普通输入和缓存输入采用不同价格，所以记录时需要把它们分开。<p>用一个小例子看：输入总共 100 个 token，其中 80 个命中缓存，那么没有命中缓存的输入就是 20 个。如果把 100 和 80 当作两项互不重叠的输入用量相加，就变成了 180，重复算了缓存的部分。<p>对应到下面这组示例数据，假定供应商的输入总数包含缓存命中量，而且没有缓存写入用量：<table><thead><tr><th>供应商返回的字段<th>数值<th>含义<tbody><tr><td><code>prompt_tokens</code><td>17903<td>全部输入 token，包含缓存命中的部分<tr><td><code>cached_tokens</code><td>17817<td>输入总数里命中缓存的部分<tr><td><code>completion_tokens</code><td>188<td>模型输出 token</table><p>所以未命中缓存的输入是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>17903 - 17817 = 86</span></span></code></pre><p>插件最终上报的分类用量是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>input                   = 86     # 未命中缓存的输入</span></span>
+<span class=giallo-l><span>cache_read_input_tokens = 17817  # 命中缓存的输入</span></span>
+<span class=giallo-l><span>output                  = 188    # 模型输出</span></span></code></pre><p>前两项相加仍然是 17903，而不是 35720。这就是原先“互斥桶”想表达的意思：<strong>每个 token 只归到一个类别里，不要让一个类别既包含总数，又和它的子项重复相加。</strong><p>这里还要分清 rpi 和插件的职责。对当前源码里的 OpenAI Completions 适配器来说，<strong>rpi 先处理供应商字段</strong>：从 <code>prompt_tokens</code> 扣除缓存读取和缓存写入用量，得到内部 <code>Usage.input</code>；<strong><code>rpi-langfuse</code> 再把这些已分类的用量转换成 Langfuse 字段</strong>。不是插件收到 <code>prompt_tokens</code> 后重新扣一次，否则又会少算。<p>不同供应商的字段含义可能不同，不能照着这个减法套所有响应。排查时先确认供应商的输入数是否包含缓存，再检查适配器和插件有没有重复拆分。费用还取决于模型价格配置或上报的成本数据，token 数正确不等于费用配置也一定正确。<h3 id=dui-zhao-yuan-ma-kan-zhe-liang-bu><a aria-label="Anchor link for: dui-zhao-yuan-ma-kan-zhe-liang-bu" class=zola-anchor href=#dui-zhao-yuan-ma-kan-zhe-liang-bu>对照源码看这两步</a></h3><ul><li><strong>rpi 主项目</strong>：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>bigfish1913/pi-rust</a>。用量解析示例在 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/main/crates/rpi-ai/src/providers/openai_completions.rs target=_blank><code>crates/rpi-ai/src/providers/openai_completions.rs</code></a> 的 <code>parse_usage</code>，可以看到 <code>input = (prompt_tokens - cache_read - cache_write).max(0)</code>。<li><strong>rpi-langfuse 插件</strong>：位于 <a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-langfuse target=_blank>pi-rust/rpi-package 的 <code>packages/rpi-langfuse</code></a>。实现入口为 <a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-langfuse/src/lib.rs target=_blank><code>packages/rpi-langfuse/src/lib.rs</code></a>：<code>parse_usage</code> 读取 rpi 的内部用量，<code>build_usage_details</code> 构造分类字段，<code>build_cost_details</code> 构造成本字段。</ul><p>以上函数关系对照了本次本地源码；链接指向 <code>main</code>，后续代码和行号可能变化，因此以函数名定位。<h2 id=xie-ru-zhi-hou-zen-me-que-ren-ba-tong-yi-tiao-trace-cha-hui-lai><a aria-label="Anchor link for: xie-ru-zhi-hou-zen-me-que-ren-ba-tong-yi-tiao-trace-cha-hui-lai" class=zola-anchor href=#xie-ru-zhi-hou-zen-me-que-ren-ba-tong-yi-tiao-trace-cha-hui-lai>写入之后怎么确认：把同一条 Trace 查回来</a></h2><p>写入成功不代表每个字段都放对了。可以先在界面检查这轮运行是否出现、模型和工具是否挂在同一个任务下，再用 observations API 核对具体字段。<p>这里的 <strong>v2 是读取 API 的版本号，不是 Langfuse 服务器的版本号</strong>。Langfuse v4 的这条查询路径仍然叫 <code>/api/public/v2/observations</code>。<p>下面的域名、密钥、trace ID 和时间区间都需要换成自己的值：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">curl</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">G</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">u</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">pk-lf-xxx:sk-lf-xxx</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">https://langfuse.example.com/api/public/v2/observations</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-data-urlencode</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">traceId=4bf92f3577b34da6a3ce929d0e0e4736</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-data-urlencode</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">fields=core,basic,io,usage,model,trace_context</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-data-urlencode</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">fromStartTime=2026-10-05T00:00:00Z</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-data-urlencode</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">toStartTime=2026-10-06T00:00:00Z</span><span class="z-l-12 z-d-5">"</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-data-urlencode</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">limit=100</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>v2 返回的是 observation 行，不是一个完整的 trace 对象。要还原一条 trace，需要按 <code>traceId</code> 把这些行重新组织起来。<p>常用字段组如下：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>core          id、traceId、startTime、endTime、parentObservationId、type</span></span>
+<span class=giallo-l><span>basic         name、level、userId、sessionId、isRootObservation</span></span>
+<span class=giallo-l><span>io            input、output</span></span>
+<span class=giallo-l><span>model         model、modelParameters</span></span>
+<span class=giallo-l><span>usage         usageDetails、costDetails</span></span>
+<span class=giallo-l><span>metrics       latency、timeToFirstToken</span></span>
+<span class=giallo-l><span>trace_context tags、release、traceName</span></span></code></pre><p>没有请求的字段组通常不会出现在响应里，不是返回 <code>null</code>。所以想验证 tags、release 或 trace name，记得加上 <code>trace_context</code>。<h2 id=rpi-langfuse-de-zui-xiao-yan-zheng-fang-shi><a aria-label="Anchor link for: rpi-langfuse-de-zui-xiao-yan-zheng-fang-shi" class=zola-anchor href=#rpi-langfuse-de-zui-xiao-yan-zheng-fang-shi>rpi-langfuse 的最小验证方式</a></h2><p>部署好扩展后，先跑一轮很小的任务，例如让 Agent 读取一个不含敏感信息的测试文件。用这条测试 trace 确认四件事：<ol><li>OTLP 端点返回成功。<li>v2 observations API 能按 <code>traceId</code> 查到 observation。<li><code>parentSpanId</code> 和起止时间符合预期。<li>model、input、output、usage 以及 session 等属性出现在正确的 observation 上。</ol><p>排查顺序也按这个来：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>HTTP 4xx / 401</span></span>
+<span class=giallo-l><span>  └── 查 URL、Basic Auth、header</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>HTTP 200 但查不到</span></span>
+<span class=giallo-l><span>  └── 查 x-langfuse-ingestion-version: 4</span></span>
+<span class=giallo-l><span>  └── 查 fromStartTime / toStartTime</span></span>
+<span class=giallo-l><span>  └── 查是不是读了旧 API</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>能查到但结构不对</span></span>
+<span class=giallo-l><span>  └── 查 traceId / spanId 格式</span></span>
+<span class=giallo-l><span>  └── 查 parentSpanId</span></span>
+<span class=giallo-l><span>  └── 查 observation.type</span></span>
+<span class=giallo-l><span>  └── 查 input/output 是否是字符串</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>数据重复或成本偏高</span></span>
+<span class=giallo-l><span>  └── 查是否同时发送了 legacy 和 OTLP</span></span>
+<span class=giallo-l><span>  └── 查 usage 桶是否重叠</span></span></code></pre><h2 id=jie-tong-zhi-hou-xian-yong-ta-hui-da-yi-ge-ju-ti-wen-ti><a aria-label="Anchor link for: jie-tong-zhi-hou-xian-yong-ta-hui-da-yi-ge-ju-ti-wen-ti" class=zola-anchor href=#jie-tong-zhi-hou-xian-yong-ta-hui-da-yi-ge-ju-ti-wen-ti>接通之后，先用它回答一个具体问题</a></h2><p>回到开头那个“回复改好了，文件却没变”的例子。接通观测链路后，先找到对应的一轮运行，再依次检查工具参数、工具返回值和后续模型输入。这些记录能帮我们缩小排查范围，而不是直接宣判模型或工具有问题。<p>Langfuse 负责接收和展示记录，Agent 端仍然需要负责把数据采集完整：<ul><li>在 Agent 生命周期里正确划分根 span、generation 和 tool。<li>维护 <code>trace_id</code>、<code>span_id</code>、<code>parent_span_id</code> 的关系。<li>在导出前补齐 trace 属性、输入输出、时间和 usage。</ul><p>把这三层分开后，报文就没那么神秘了：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Agent 生命周期</span></span>
+<span class=giallo-l><span>    ↓</span></span>
+<span class=giallo-l><span>rpi-langfuse 内部 span</span></span>
+<span class=giallo-l><span>    ↓</span></span>
+<span class=giallo-l><span>OTLP ExportTraceServiceRequest</span></span>
+<span class=giallo-l><span>    ↓</span></span>
+<span class=giallo-l><span>Langfuse observation rows</span></span>
+<span class=giallo-l><span>    ↓</span></span>
+<span class=giallo-l><span>v2 observations / metrics</span></span></code></pre><p>接入前还要留意数据边界：模型输入和工具输出可能包含源代码、个人信息或凭据。先确定哪些字段允许上报，做脱敏或截断，再扩大采集范围。可观测不等于把所有原始数据毫无保留地上传。<p>第一次接入不必追求大而全。先让一轮任务中的模型调用和工具调用出现在同一条 trace 下，能看清输入、输出、耗时和错误，就已经有了排查下一次问题的起点。<h2 id=zui-hou-bu-yi-ju-yi-you-v3-jie-ru-qian-yi-shi-yao-zhu-yi-shen-me><a aria-label="Anchor link for: zui-hou-bu-yi-ju-yi-you-v3-jie-ru-qian-yi-shi-yao-zhu-yi-shen-me" class=zola-anchor href=#zui-hou-bu-yi-ju-yi-you-v3-jie-ru-qian-yi-shi-yao-zhu-yi-shen-me>最后补一句：已有 v3 接入，迁移时要注意什么？</a></h2><p>如果是第一次接入，按前面的 v4 路径验证即可，不必先研究旧接口。<p>如果已有 Langfuse v3 的接入代码，则要检查它使用哪条写入路径。OTLP 在 v3 时就已经受到支持，不能把区别简单理解成“v3 只能发事件，v4 才能发 span”。这里需要迁移的是 <code>rpi-langfuse</code> 原先使用的 legacy ingestion 路径：向 <code>/api/public/ingestion</code> 发送 <code>trace-create</code>、<code>generation-create</code>、<code>generation-update</code> 等事件。<p>原稿记录的接入错误就是发生在这条旧路径上：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>400 Event type "trace-create" is not accepted by /api/public/ingestion</span></span>
+<span class=giallo-l><span>    when LANGFUSE_MIGRATION_V4_WRITE_MODE is events_only</span></span></code></pre><p>这条响应说明，在该实例的 <code>events_only</code> 迁移配置下，这个端点不接受 <code>trace-create</code>。它不是“为什么所有人都该用 OTLP”的论据，也不是理解 Langfuse 的起点。对应的处理是检查旧接入代码，改用前面介绍的 OTLP 写入方式，并验证新路径的数据和字段，避免无意中双写。<hr><p><strong>版本边界</strong>：本文以 Langfuse v4 的 OTLP 写入配置为背景。服务端版本、SDK 版本和 URL 中的 API 版本号不是同一回事；旧接口的兼容行为还受实例迁移配置影响，部署时以当前文档和实际响应为准。<code>rpi-langfuse</code> 的事件名称及实现行为沿用原稿提供的项目素材，本次没有重新校验对应源码版本。<p><strong>参考资料</strong>：<ul><li><a rel="noopener noreferrer external" href=https://langfuse.com/docs/observability/overview target=_blank>Langfuse：可观测性与运行追踪概览</a><li><a rel="noopener noreferrer external" href=https://langfuse.com/integrations/native/opentelemetry target=_blank>Langfuse：OpenTelemetry 集成</a><li><a rel="noopener noreferrer external" href=https://langfuse.com/docs/observability/data-model target=_blank>Langfuse：Observability Data Model</a><li><a rel="noopener noreferrer external" href=https://langfuse.com/docs/api-and-data-platform/features/public-api target=_blank>Langfuse：Public API</a><li><a rel="noopener noreferrer external" href=https://langfuse.com/integrations/native/opentelemetry/migration-to-v4 target=_blank>Langfuse：迁移到 v4 的自定义 ingestion</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/langfuse/>langfuse</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/opentelemetry/>opentelemetry</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ke-guan-ce-xing/>可观测性</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian/><span class=mr-1.5>‹</span><span>【RPI源码拆解】Agent 源码看不懂？先跟着一条消息走一遍</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/><span>Rust 1.99 更新了什么？一个新手视角的升级前后对比</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

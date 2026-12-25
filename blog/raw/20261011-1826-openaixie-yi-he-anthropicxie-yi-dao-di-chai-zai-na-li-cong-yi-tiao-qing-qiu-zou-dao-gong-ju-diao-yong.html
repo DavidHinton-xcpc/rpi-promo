@@ -1,0 +1,761 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用" property=og:title><meta content="从 OpenAI Chat Completions、Responses、Embeddings 与 Anthropic Messages 四类接口出发，对照消息、响应、工具、流式事件和向量化，解释它们的协议边界与适配方式。" name=description><meta content="从 OpenAI Chat Completions、Responses、Embeddings 与 Anthropic Messages 四类接口出发，对照消息、响应、工具、流式事件和向量化，解释它们的协议边界与适配方式。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/ rel=canonical><meta content=article property=og:type><meta content=2026-10-11T18:26:29+08:00 property=article:published_time><meta content=OpenAI property=article:tag><meta content=Anthropic property=article:tag><meta content=LLM property=article:tag><meta content=Agent property=article:tag><meta content=API property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用" name=twitter:title><meta content="从 OpenAI Chat Completions、Responses、Embeddings 与 Anthropic Messages 四类接口出发，对照消息、响应、工具、流式事件和向量化，解释它们的协议边界与适配方式。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用",
+  "description": "从 OpenAI Chat Completions、Responses、Embeddings 与 Anthropic Messages 四类接口出发，对照消息、响应、工具、流式事件和向量化，解释它们的协议边界与适配方式。",
+  "url": "https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-11T18:26:29+08:00",
+  "dateModified": "2026-10-11T18:26:29+08:00",
+  "keywords": "OpenAI, Anthropic, LLM, Agent, API",
+  "wordCount": 9451,
+  "timeRequired": "PT22M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用", "item": "https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-11T18:26:29+08:00>2026年10月11日</time><span class=middot></span><time datetime=PT0H22M0S>22 分钟</time><span class=middot></span><span>9,451 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/openai/>#OpenAI</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/anthropic/>#Anthropic</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/llm/>#LLM</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/api/>#API</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-jian-li-yi-ge-zheng-que-de-fen-ceng-mo-xing>先建立一个正确的分层模型</a><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-de-san-lei-jie-kou-responses-chat-completions-yu-embeddings>OpenAI 的三类接口：Responses、Chat Completions 与 Embeddings</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#chat-completions-jian-rong-xing-geng-qiang-de-xiao-xi-jie-kou>Chat Completions：兼容性更强的消息接口</a><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-responses-xin-xiang-mu-you-xian-kao-lu-de-xiang-ying-jie-kou>OpenAI Responses：新项目优先考虑的响应接口</a><li class=ps-0.5><a class="no-underline hover:underline" href=#embeddings-xiang-liang-jie-kou-bu-shi-liao-tian-jie-kou>Embeddings：向量接口，不是聊天接口</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#tong-yi-ge-ren-wu-liang-ge-qing-qiu-chang-shen-me-yang>同一个任务，两个请求长什么样</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-responses-api>OpenAI Responses API</a><li class=ps-0.5><a class="no-underline hover:underline" href=#anthropic-messages>Anthropic Messages</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-zhong-yao-de-chai-yi-jiao-se-mo-xing-bu-tong-nei-rong-mo-xing-ye-bu-tong>最重要的差异：角色模型不同，内容模型也不同</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-geng-xiang-xiao-xi-jiao-se-ke-xuan-zi-duan>OpenAI 更像“消息角色 + 可选字段”</a><li class=ps-0.5><a class="no-underline hover:underline" href=#anthropic-geng-xiang-jiao-se-xiao-xi-nei-rong-kuai-shu-zu>Anthropic 更像“角色消息 + 内容块数组”</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#gong-ju-diao-yong-mo-xing-ti-yi-cheng-xu-zhi-xing-jie-guo-zai-hui-chuan>工具调用：模型提议，程序执行，结果再回传</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-responses-de-hui-chuan-xing-shi>OpenAI Responses 的回传形式</a><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-chat-completions-de-hui-chuan-xing-shi-jian-rong-ge-shi>OpenAI Chat Completions 的回传形式（兼容格式）</a><li class=ps-0.5><a class="no-underline hover:underline" href=#anthropic-de-hui-chuan-xing-shi>Anthropic 的回传形式</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#liu-shi-xiang-ying-tong-yi-ge-sse-wai-ke-li-mian-de-shi-jian-bu-tong>流式响应：同一个 SSE 外壳，里面的事件不同</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-responses-de-dian-xing-si-lu>OpenAI Responses 的典型思路</a><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-chat-completions-de-dian-xing-si-lu-jian-rong-ge-shi>OpenAI Chat Completions 的典型思路（兼容格式）</a><li class=ps-0.5><a class="no-underline hover:underline" href=#anthropic-de-dian-xing-si-lu>Anthropic 的典型思路</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xi-tong-ti-shi-he-shang-xia-wen-guan-li-bu-neng-zhi-zuo-zi-duan-ban-yun>系统提示和上下文管理，不能只做字段搬运</a><li class=ps-0.5><a class="no-underline hover:underline" href=#duo-mo-tai-xiao-xi-zi-fu-chuan-zhi-shi-zui-xiao-gong-fen-mu>多模态消息：字符串只是最小公分母</a><li class=ps-0.5><a class="no-underline hover:underline" href=#openai-jian-rong-jie-kou-dao-di-shi-shen-me>OpenAI 兼容接口到底是什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#she-ji-gua-pei-qi-shi-tui-jian-san-ceng-er-bu-shi-liang-ge-da-fen-zhi>设计适配器时，推荐三层而不是两个大分支</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#ye-wu-ceng-zhi-biao-da-yi-tu>业务层只表达意图</a><li class=ps-0.5><a class="no-underline hover:underline" href=#gua-pei-qi-fu-ze-you-sun-zhuan-huan>适配器负责有损转换</a><li class=ps-0.5><a class="no-underline hover:underline" href=#neng-li-ju-zhen-bi-yi-ge-bu-er-zhi-geng-you-yong>能力矩阵比一个布尔值更有用</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-chang-jian-de-liu-ge-cuo-wu>最常见的六个错误</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#1-zhi-ti-huan-url-he-mo-xing-ming>1. 只替换 URL 和模型名</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-ba-content-yong-yuan-dang-zi-fu-chuan>2. 把 content 永远当字符串</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-ba-mo-xing-fan-hui-de-gong-ju-diao-yong-dang-cheng-gong-ju-jie-guo>3. 把模型返回的工具调用当成工具结果</a><li class=ps-0.5><a class="no-underline hover:underline" href=#4-wang-ji-bao-cun-yuan-shi-assistant-gong-ju-xiao-xi>4. 忘记保存原始 assistant 工具消息</a><li class=ps-0.5><a class="no-underline hover:underline" href=#5-liu-shi-shou-dao-ban-jie-json-jiu-zhi-xing-gong-ju>5. 流式收到半截 JSON 就执行工具</a><li class=ps-0.5><a class="no-underline hover:underline" href=#6-ba-gong-ying-shang-zhuan-shu-zi-duan-wei-zhuang-cheng-tong-yong-zi-duan>6. 把供应商专属字段伪装成通用字段</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-tao-zui-di-xian-du-de-gua-pei-qi-ce-shi>一套最低限度的适配器测试</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-hou-gai-xuan-na-tao-xie-yi>最后：该选哪套协议</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#guan-fang-wen-dang>官方文档</a></ul></ul></details></nav><section><p>你把模型供应商从 OpenAI 换成 Anthropic，最初通常只改一个 <code>base_url</code> 和一个 <code>model</code>。真正接入工具调用、流式输出和多模态之后，问题就出现了：同样叫 <code>messages</code> 的字段，为什么内容结构不一样？OpenAI 返回 <code>tool_calls</code>，Anthropic 返回 <code>tool_use</code>，它们能不能直接互换？<p>答案是：<strong>它们解决的是同一个问题，但不是同一个协议。</strong> 本文真正比较的主线，是 OpenAI Responses API、OpenAI Chat Completions 和 Anthropic Messages API；这里的“OpenAI 协议”不是一套统一标准。Embeddings 只在后文作为向量接口边界说明，不参与工具调用闭环。<p>更准确地说，OpenAI 和 Anthropic 都提供了基于 HTTP、JSON 和流式事件的模型 API；社区常说的“OpenAI 协议”“Anthropic 协议”，通常是对各自 API 请求、响应和事件约定的简称，而不是一个由双方共同维护的网络标准。<p>本文用一条任务贯穿对比：<blockquote><p>用户问：“帮我查询北京今天的天气，如果需要调用天气工具就调用它，然后给我一句简短建议。”</blockquote><p>文章不只比较 OpenAI <strong>Responses API</strong> 和 Anthropic <strong>Messages API</strong>。OpenAI 至少要分清三类接口：Responses、Chat Completions 和 Embeddings。本文按新项目优先使用 Responses 来组织示例；Chat Completions 主要用于维护已有代码、兼容现有网关，或明确依赖其 <code>messages</code> / <code>choices</code> 结构的场景。Embeddings 则负责把文本转换成向量，不能因为它们都使用 JSON 就把它们当成同一种“聊天协议”。<p>本文的主线仍然是一次工具调用，但会以 OpenAI Responses 与 Anthropic Messages 为主对照，再解释 Chat Completions 的兼容差异和 Embeddings 的独立边界。OpenAI Responses API 使用自己的 input、output item、response event 和工具模型，不能把 Chat Completions 的字段机械套过去。官方入口：<ul><li>OpenAI Responses：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/api-reference/responses target=_blank>https://platform.openai.com/docs/api-reference/responses</a><li>OpenAI Chat Completions：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/api-reference/chat target=_blank>https://platform.openai.com/docs/api-reference/chat</a><li>OpenAI Embeddings：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/api-reference/embeddings target=_blank>https://platform.openai.com/docs/api-reference/embeddings</a><li>Anthropic Messages：<a rel="noopener noreferrer external" href=https://docs.anthropic.com/en/api/messages target=_blank>https://docs.anthropic.com/en/api/messages</a></ul><span id=continue-reading></span><h2 id=xian-jian-li-yi-ge-zheng-que-de-fen-ceng-mo-xing><a aria-label="Anchor link for: xian-jian-li-yi-ge-zheng-que-de-fen-ceng-mo-xing" class=zola-anchor href=#xian-jian-li-yi-ge-zheng-que-de-fen-ceng-mo-xing>先建立一个正确的分层模型</a></h2><p>一次模型调用至少有四层：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>你的 Agent 业务代码</span></span>
+<span class=giallo-l><span>        ↓  把内部消息转换成供应商格式</span></span>
+<span class=giallo-l><span>OpenAI Responses / Anthropic Messages</span></span>
+<span class=giallo-l><span>        ↓  HTTPS + JSON，请求和响应</span></span>
+<span class=giallo-l><span>供应商的生成模型服务</span></span>
+<span class=giallo-l><span>        ↓</span></span>
+<span class=giallo-l><span>文本、工具调用、图片内容、流式事件</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>Chat Completions 是另一种 OpenAI 生成接口，主要承担兼容与迁移场景。</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>文档检索链路另行使用 Embeddings API：</span></span>
+<span class=giallo-l><span>文本 → 向量 → 向量数据库 → 检索结果 → 生成接口</span></span></code></pre><p>这里容易混淆三件事：<table><thead><tr><th>名称<th>它解决的问题<th>例子<tbody><tr><td>API 协议约定<td>请求和响应字段怎么组织<td><code>messages</code>、<code>input</code>、<code>tool_calls</code><tr><td>向量接口约定<td>文本如何变成可检索的向量<td><code>input</code>、<code>model</code>、<code>embedding</code><tr><td>传输方式<td>数据怎样到达服务端<td>HTTPS、JSON、SSE 流式响应<tr><td>Agent Loop<td>工具调用后如何继续任务<td>模型请求 → 执行工具 → 把结果发回模型</table><p>模型不会直接读取你的数据库，也不会真的执行本地函数。模型只能返回一段文字或结构化的工具调用意图；真正执行工具的是你的程序。两套协议的差异，主要发生在“如何描述消息”和“如何表达这个意图”这两个位置。<h2 id=openai-de-san-lei-jie-kou-responses-chat-completions-yu-embeddings><a aria-label="Anchor link for: openai-de-san-lei-jie-kou-responses-chat-completions-yu-embeddings" class=zola-anchor href=#openai-de-san-lei-jie-kou-responses-chat-completions-yu-embeddings>OpenAI 的三类接口：Responses、Chat Completions 与 Embeddings</a></h2><p>这三个名字经常同时出现在 SDK 里，但职责完全不同。对于新写的 OpenAI Agent 或多工具应用，可以优先从 Responses API 开始；Chat Completions 仍然有大量存量用户和兼容层，不能当作已经消失的接口。<table><thead><tr><th>接口<th>输入模型<th>输出模型<th>典型用途<tbody><tr><td>Responses<td><code>input</code>，也可以带消息和内容块<td><code>output[]</code>，由多个 output item 组成<td>新项目、工具、内置工具和更丰富的响应事件<tr><td>Chat Completions<td><code>messages</code><td><code>choices[].message</code> 或流式 <code>choices[].delta</code><td>存量对话、兼容网关、已有 Agent<tr><td>Embeddings<td>一段或多段文本<td><code>data[].embedding</code> 向量数组<td>语义搜索、RAG、聚类、相似度计算</table><h3 id=chat-completions-jian-rong-xing-geng-qiang-de-xiao-xi-jie-kou><a aria-label="Anchor link for: chat-completions-jian-rong-xing-geng-qiang-de-xiao-xi-jie-kou" class=zola-anchor href=#chat-completions-jian-rong-xing-geng-qiang-de-xiao-xi-jie-kou>Chat Completions：兼容性更强的消息接口</a></h3><p>Chat Completions 的核心是 <code>messages</code>。调用方把 system、user、assistant 和 tool 消息整理成一段对话历史，模型返回一个或多个 choice。它的典型读取路径是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>response.choices[0].message.content</span></span>
+<span class=giallo-l><span>response.choices[0].message.tool_calls</span></span></code></pre><p>Chat Completions 仍适合大量已有的聊天和 Agent 代码，也适合需要兼容 OpenAI 风格 <code>/v1/chat/completions</code> 网关的场景。但对于新项目，不应因为旧 SDK 示例很多就默认选择它。它的消息角色和返回结构不能代表 Responses API 的 item 结构。<h3 id=openai-responses-xin-xiang-mu-you-xian-kao-lu-de-xiang-ying-jie-kou><a aria-label="Anchor link for: openai-responses-xin-xiang-mu-you-xian-kao-lu-de-xiang-ying-jie-kou" class=zola-anchor href=#openai-responses-xin-xiang-mu-you-xian-kao-lu-de-xiang-ying-jie-kou>OpenAI Responses：新项目优先考虑的响应接口</a></h3><p>Responses API 更像一个统一的响应容器。本文用它代表 OpenAI 新项目的一种组织方式，而不是把“Responses 优先”当成所有项目都必须遵守的规则。简化后的请求可以写成：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">model</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">gpt-4.1</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">instructions</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">你是一个简洁的天气助手。</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">input</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">查询北京今天的天气，并给我一句建议。</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">tools</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">function</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">description</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">查询指定城市的天气</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">parameters</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">object</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">properties</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">city</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">string</span><span class="z-l-12 z-d-5">"</span><span> }</span><span> }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">required</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">city</span><span class="z-l-12 z-d-5">"</span><span>]</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>Responses 的结果不是 Chat Completions 的 <code>choices[0].message</code>，而是 <code>output</code> 中的 item。例如，文本输出可以是 <code>type: "message"</code> 的内容，函数调用则是 <code>type: "function_call"</code> 的 item。工具执行后，程序再把 <code>function_call_output</code> 作为后续输入交给模型。SDK 提供的 <code>output_text</code> 是便捷读取方式，不应当被误认为底层响应只有一个字符串。<p>因此，Chat Completions 和 Responses 至少有这些差异：<table><thead><tr><th>语义<th>Chat Completions<th>Responses<tbody><tr><td>主要输入<td><code>messages</code><td><code>input</code>，另有 <code>instructions</code> 等字段<tr><td>文本读取<td><code>choices[].message.content</code><td><code>output</code> 中的 message content，SDK 可读 <code>output_text</code><tr><td>函数调用<td><code>message.tool_calls[]</code><td><code>output</code> 中的 <code>function_call</code> item<tr><td>工具结果<td><code>role: "tool"</code> + <code>tool_call_id</code><td><code>function_call_output</code> 输入项，对应调用 ID<tr><td>流式模型<td>completion chunk<td>response / output item 事件</table><p>这也是为什么适配器不能只写一个 <code>OpenAIAdapter</code>，然后默认 Chat 和 Responses 共用一套序列化代码。正确做法是先统一成内部的 <code>AssistantTurn</code>、<code>ToolCall</code> 和 <code>ToolResult</code>，再分别实现 Chat adapter 与 Responses adapter。<h3 id=embeddings-xiang-liang-jie-kou-bu-shi-liao-tian-jie-kou><a aria-label="Anchor link for: embeddings-xiang-liang-jie-kou-bu-shi-liao-tian-jie-kou" class=zola-anchor href=#embeddings-xiang-liang-jie-kou-bu-shi-liao-tian-jie-kou>Embeddings：向量接口，不是聊天接口</a></h3><p>Embeddings 解决的问题不是“让模型回答什么”，而是把输入文本映射成固定维度的浮点数向量。典型请求是：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">model</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">text-embedding-3-small</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">input</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    "</span><span class="z-l-12 z-d-5">北京今天会下雨吗？</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">    "</span><span class="z-l-12 z-d-5">北京今日天气预报</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  ]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">encoding_format</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">float</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>响应的核心结构是：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">object</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">list</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">data</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">object</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">embedding</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">index</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 0</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">embedding</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-7 z-d-2">0.0123</span><span>,</span><span class="z-l-7 z-d-2"> -0.0456</span><span>,</span><span class="z-l-7 z-d-2"> 0.0789</span><span>]</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">model</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">text-embedding-3-small</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">usage</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">prompt_tokens</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 12</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">total_tokens</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 12</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>实际向量会有更高维度，上面的数组只是示意。Embedding 的数据流通常是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>原始文档</span></span>
+<span class=giallo-l><span>  → 切分 chunk</span></span>
+<span class=giallo-l><span>  → 调用 Embeddings API</span></span>
+<span class=giallo-l><span>  → 得到向量</span></span>
+<span class=giallo-l><span>  → 写入向量数据库</span></span>
+<span class=giallo-l><span>  → 查询文本也向量化</span></span>
+<span class=giallo-l><span>  → 计算相似度并取回文档</span></span>
+<span class=giallo-l><span>  → 再交给 Chat 或 Responses 生成答案</span></span></code></pre><p>它和 Chat、Responses 的边界很重要：<ul><li>Embeddings 没有 <code>messages</code>、<code>tool_calls</code> 或对话历史。<li>Embeddings 不会生成自然语言答案，也不会执行工具。<li>Embeddings 通常不走 SSE 文本流，而是一次返回向量结果。<li>建库和查询必须使用兼容的 embedding 模型、预处理方式和向量维度。<li>换 embedding 模型后，旧向量通常不能直接与新向量混用，需要重新生成索引。<li>向量接口的成功，只说明向量生成成功，不说明 RAG 的召回质量或最终回答正确。</ul><p>Anthropic 的 Messages API 是生成式消息接口；Anthropic 官方 API 并没有一个可以直接等同于 OpenAI <code>/v1/embeddings</code> 的通用 Embeddings endpoint。需要使用 Anthropic 模型做生成、另一个供应商做向量化时，Embedding provider 应在架构中单独抽象，而不是假设每个 LLM provider 都同时提供向量服务。<h2 id=tong-yi-ge-ren-wu-liang-ge-qing-qiu-chang-shen-me-yang><a aria-label="Anchor link for: tong-yi-ge-ren-wu-liang-ge-qing-qiu-chang-shen-me-yang" class=zola-anchor href=#tong-yi-ge-ren-wu-liang-ge-qing-qiu-chang-shen-me-yang>同一个任务，两个请求长什么样</a></h2><h3 id=openai-responses-api><a aria-label="Anchor link for: openai-responses-api" class=zola-anchor href=#openai-responses-api>OpenAI Responses API</a></h3><p>下面用新项目优先的 Responses API 表达天气查询。字段删去了鉴权、超时和其他可选参数，只保留理解协议所需的部分：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">model</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">gpt-4.1</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">instructions</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">你是一个简洁的天气助手。</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">input</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">查询北京今天的天气，并给我一句建议。</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">tools</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">function</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">description</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">查询指定城市的天气</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">parameters</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">object</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">properties</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">          "</span><span class="z-l-6 z-d-3">city</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">string</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">description</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">城市名</span><span class="z-l-12 z-d-5">"</span><span> }</span></span>
+<span class=giallo-l><span>        }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">required</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">city</span><span class="z-l-12 z-d-5">"</span><span>]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">additionalProperties</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> false</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">tool_choice</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">auto</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>Responses API 的典型结构是：<ul><li><code>instructions</code> 承担系统级指令，<code>input</code> 承担本轮输入或消息内容。<li>工具定义直接位于 <code>tools</code> 数组中，函数工具使用 <code>name</code>、<code>description</code> 和 <code>parameters</code>。<li>模型返回的是 <code>output</code> item，而不是 Chat Completions 的 <code>choices[].message</code>。<li>模型发起函数调用时，响应中通常会有 <code>type: "function_call"</code> 的 output item。<li>程序执行完工具后，用 <code>function_call_output</code> 输入项把结果关联回原调用。</ul><h3 id=anthropic-messages><a aria-label="Anchor link for: anthropic-messages" class=zola-anchor href=#anthropic-messages>Anthropic Messages</a></h3><p>Anthropic Messages API 的请求表达相似任务时，结构更偏向“消息由内容块组成”：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">model</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">claude-sonnet-4-5</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">max_tokens</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 1024</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">system</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">你是一个简洁的天气助手。</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">messages</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">user</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">查询北京今天的天气，并给我一句建议。</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">tools</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">description</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">查询指定城市的天气</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">input_schema</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">object</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">properties</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">          "</span><span class="z-l-6 z-d-3">city</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">string</span><span class="z-l-12 z-d-5">"</span><span> }</span></span>
+<span class=giallo-l><span>        }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">required</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">city</span><span class="z-l-12 z-d-5">"</span><span>]</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>Anthropic 的关键特点是：<ul><li><code>system</code> 通常是顶层字段，而不是 <code>messages</code> 中一个 <code>role: "system"</code> 的元素。<li>一条消息的 <code>content</code> 可以是字符串，也可以是内容块数组。<li>工具定义直接包含 <code>name</code>、<code>description</code> 和 <code>input_schema</code>。<li>模型发起工具调用时，assistant 的 <code>content</code> 中会出现 <code>type: "tool_use"</code> 的内容块。<li>程序返回工具结果时，通常继续发送一条 <code>role: "user"</code> 的消息，其中包含 <code>type: "tool_result"</code> 内容块。</ul><p>因此，Responses 和 Anthropic Messages 虽然语义对应，却不能直接复制字段：<table><thead><tr><th>语义<th>OpenAI Responses<th>Anthropic Messages<tbody><tr><td>系统提示<td><code>instructions</code><td>顶层 <code>system</code><tr><td>本轮输入<td><code>input</code><td><code>messages[].content</code><tr><td>工具名称<td><code>name</code><td><code>name</code><tr><td>工具参数 Schema<td><code>parameters</code><td><code>input_schema</code><tr><td>模型发起调用<td><code>output[]</code> 中的 <code>function_call</code><td><code>assistant.content[]</code> 中的 <code>tool_use</code><tr><td>调用参数<td><code>arguments</code>，通常是 JSON 字符串<td><code>input</code>，通常已经是对象<tr><td>调用 ID<td><code>call_id</code><td><code>tool_use.id</code><tr><td>工具结果<td><code>function_call_output</code> 输入项<td><code>role: user</code> + <code>tool_result</code> 内容块</table><h2 id=zui-zhong-yao-de-chai-yi-jiao-se-mo-xing-bu-tong-nei-rong-mo-xing-ye-bu-tong><a aria-label="Anchor link for: zui-zhong-yao-de-chai-yi-jiao-se-mo-xing-bu-tong-nei-rong-mo-xing-ye-bu-tong" class=zola-anchor href=#zui-zhong-yao-de-chai-yi-jiao-se-mo-xing-bu-tong-nei-rong-mo-xing-ye-bu-tong>最重要的差异：角色模型不同，内容模型也不同</a></h2><h3 id=openai-geng-xiang-xiao-xi-jiao-se-ke-xuan-zi-duan><a aria-label="Anchor link for: openai-geng-xiang-xiao-xi-jiao-se-ke-xuan-zi-duan" class=zola-anchor href=#openai-geng-xiang-xiao-xi-jiao-se-ke-xuan-zi-duan>OpenAI 更像“消息角色 + 可选字段”</a></h3><p>在 Chat Completions 中，开发者通常先看消息的 <code>role</code>，再根据角色读取字段：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">assistant</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">我先查询一下。</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">tool_calls</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">call_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">function</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">function</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">arguments</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">city</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">北京</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>注意两个细节：<ol><li><code>content</code> 可能为空，但 <code>tool_calls</code> 不为空。不能用“没有文本”判断模型没有返回内容。<li><code>arguments</code> 经常是 JSON 字符串。解析失败、流式拼接不完整、模型输出非法 JSON，都需要由适配层处理。</ol><h3 id=anthropic-geng-xiang-jiao-se-xiao-xi-nei-rong-kuai-shu-zu><a aria-label="Anchor link for: anthropic-geng-xiang-jiao-se-xiao-xi-nei-rong-kuai-shu-zu" class=zola-anchor href=#anthropic-geng-xiang-jiao-se-xiao-xi-nei-rong-kuai-shu-zu>Anthropic 更像“角色消息 + 内容块数组”</a></h3><p>Anthropic 的 assistant 消息可能是这样：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">assistant</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">text</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">我先查询一下。</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>    }</span><span>,</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">tool_use</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">toolu_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">input</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">city</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">北京</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这套结构的好处是文本、图片、工具调用和其他内容可以放在同一条消息中；代价是调用方不能只写一个 <code>message.content</code> 字符串处理所有情况。<p>工程上不要把 Anthropic 的 <code>content</code> 强行压扁成字符串，也不要把 OpenAI 的 <code>tool_calls</code> 假设成普通文本。适配器应该先把供应商响应转换成自己的中间表示：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> AssistantTurn</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    text</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Option</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>></span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    tool_calls</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">ToolCall</span><span>></span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    stop_reason</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> StopReason</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> ToolCall</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    id</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    name</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    arguments</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> JsonValue</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>供应商字段只在边界层出现，Agent Loop 只认识 <code>AssistantTurn</code>。这比在业务代码里到处写 <code>if openai ... else anthropic ...</code> 更容易维护。<h2 id=gong-ju-diao-yong-mo-xing-ti-yi-cheng-xu-zhi-xing-jie-guo-zai-hui-chuan><a aria-label="Anchor link for: gong-ju-diao-yong-mo-xing-ti-yi-cheng-xu-zhi-xing-jie-guo-zai-hui-chuan" class=zola-anchor href=#gong-ju-diao-yong-mo-xing-ti-yi-cheng-xu-zhi-xing-jie-guo-zai-hui-chuan>工具调用：模型提议，程序执行，结果再回传</a></h2><p>两套协议都遵循同一个闭环：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">sequenceDiagram</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> U</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 用户</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> A</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> Agent 程序</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> M</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 模型 API</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> T</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 工具</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    U</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 查询北京天气</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">M</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 消息 + 工具定义</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> tool call: get_weather(city=北京)</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">T</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 执行本地或远程函数</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    T</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 返回温度、天气和更新时间</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">M</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 原 assistant 调用 + tool result</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 最终文字回答</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">U</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 今天北京……</span></span></code></pre><h3 id=openai-responses-de-hui-chuan-xing-shi><a aria-label="Anchor link for: openai-responses-de-hui-chuan-xing-shi" class=zola-anchor href=#openai-responses-de-hui-chuan-xing-shi>OpenAI Responses 的回传形式</a></h3><p>Responses 不把工具结果包装成 <code>role: "tool"</code> 消息，而是把它作为下一次输入中的 <code>function_call_output</code> item，并通过 <code>call_id</code> 关联原来的函数调用：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>[</span></span>
+<span class=giallo-l><span>  {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">function_call_output</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">call_id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">call_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">output</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">temperature</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:18,</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">condition</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">晴</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>]</span></span></code></pre><p>如果使用 <code>previous_response_id</code> 维持响应链，还需要按照 Responses API 的规则传递前一响应关系；如果自行保存完整历史，则应保留函数调用 item 和对应结果。<h3 id=openai-chat-completions-de-hui-chuan-xing-shi-jian-rong-ge-shi><a aria-label="Anchor link for: openai-chat-completions-de-hui-chuan-xing-shi-jian-rong-ge-shi" class=zola-anchor href=#openai-chat-completions-de-hui-chuan-xing-shi-jian-rong-ge-shi>OpenAI Chat Completions 的回传形式（兼容格式）</a></h3><p>程序拿到 <code>tool_calls</code> 后，需要保留 assistant 的工具调用消息，再追加工具结果：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>[</span></span>
+<span class=giallo-l><span>  {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">assistant</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> null</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">tool_calls</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>      {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">call_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">function</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">function</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">          "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">          "</span><span class="z-l-6 z-d-3">arguments</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">city</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">北京</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    ]</span></span>
+<span class=giallo-l><span>  }</span><span>,</span></span>
+<span class=giallo-l><span>  {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">tool</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">tool_call_id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">call_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">temperature</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:18,</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">condition</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">晴</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>]</span></span></code></pre><h3 id=anthropic-de-hui-chuan-xing-shi><a aria-label="Anchor link for: anthropic-de-hui-chuan-xing-shi" class=zola-anchor href=#anthropic-de-hui-chuan-xing-shi>Anthropic 的回传形式</a></h3><p>Anthropic 要把模型原样返回的 <code>tool_use</code> 内容放进 assistant 消息，然后用 user 消息携带 <code>tool_result</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>[</span></span>
+<span class=giallo-l><span>  {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">assistant</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>      {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">tool_use</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">toolu_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">get_weather</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">input</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3"> "</span><span class="z-l-6 z-d-3">city</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">北京</span><span class="z-l-12 z-d-5">"</span><span> }</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    ]</span></span>
+<span class=giallo-l><span>  }</span><span>,</span></span>
+<span class=giallo-l><span>  {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">role</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">user</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>      {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">tool_result</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">tool_use_id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">toolu_123</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">{</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">temperature</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:18,</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">condition</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">:</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">晴</span><span class="z-l-17 z-d-8">\"</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    ]</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>]</span></span></code></pre><p>这里最容易出错的不是字段名，而是<strong>消息历史的完整性</strong>：<ul><li>不要只保存工具结果，丢掉模型原来的工具调用。<li>不要用数组下标匹配工具调用，要使用调用 ID。<li>一次 assistant 消息可能包含多个工具调用，程序应决定串行还是并行执行。<li>工具失败也要回传结构化错误，而不是让 Agent Loop 永久等待。<li>工具结果进入上下文后，模型才有机会生成最终回答；工具本身不会替模型完成总结。</ul><h2 id=liu-shi-xiang-ying-tong-yi-ge-sse-wai-ke-li-mian-de-shi-jian-bu-tong><a aria-label="Anchor link for: liu-shi-xiang-ying-tong-yi-ge-sse-wai-ke-li-mian-de-shi-jian-bu-tong" class=zola-anchor href=#liu-shi-xiang-ying-tong-yi-ge-sse-wai-ke-li-mian-de-shi-jian-bu-tong>流式响应：同一个 SSE 外壳，里面的事件不同</a></h2><p>流式输出一般通过 Server-Sent Events，也就是 SSE 返回一系列事件。很多 SDK 把它包装成迭代器，但底层事件仍然不是同一套。<h3 id=openai-responses-de-dian-xing-si-lu><a aria-label="Anchor link for: openai-responses-de-dian-xing-si-lu" class=zola-anchor href=#openai-responses-de-dian-xing-si-lu>OpenAI Responses 的典型思路</a></h3><p>Responses 流式返回 response 和 output item 生命周期事件。文本、函数调用开始、函数参数增量和响应结束，分别由不同类型的 response event 表达。不要把它当成 Chat Completions 的 <code>choices[].delta</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>response.created</span></span>
+<span class=giallo-l><span>response.output_item.added</span></span>
+<span class=giallo-l><span>response.output_text.delta</span></span>
+<span class=giallo-l><span>response.function_call_arguments.delta</span></span>
+<span class=giallo-l><span>response.function_call_arguments.done</span></span>
+<span class=giallo-l><span>response.output_item.done</span></span>
+<span class=giallo-l><span>response.completed</span></span></code></pre><p>函数参数同样可能分多次到达。必须按 <code>call_id</code> 累积参数，等参数完成后再解析和校验，不能收到第一段 JSON 就执行工具。<h3 id=openai-chat-completions-de-dian-xing-si-lu-jian-rong-ge-shi><a aria-label="Anchor link for: openai-chat-completions-de-dian-xing-si-lu-jian-rong-ge-shi" class=zola-anchor href=#openai-chat-completions-de-dian-xing-si-lu-jian-rong-ge-shi>OpenAI Chat Completions 的典型思路（兼容格式）</a></h3><p>OpenAI Chat Completions 流式返回的是一系列 <code>chat.completion.chunk</code>。文本增量通常在：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">choices</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span></span>
+<span class=giallo-l><span>    {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">delta</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">        "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">北京今天</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>      }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  ]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>工具调用也会被拆成增量片段。尤其是 <code>function.arguments</code> 可能分多次到达：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>"{\"city\":"</span></span>
+<span class=giallo-l><span>"\"北京\"}"</span></span></code></pre><p>所以不能收到第一段就执行工具。正确做法是按 <code>tool_call</code> 的索引或 ID 累积名称和参数，等确认调用结束后再解析 JSON。<h3 id=anthropic-de-dian-xing-si-lu><a aria-label="Anchor link for: anthropic-de-dian-xing-si-lu" class=zola-anchor href=#anthropic-de-dian-xing-si-lu>Anthropic 的典型思路</a></h3><p>Anthropic 流式事件更明确地区分消息和内容块生命周期，常见事件包括：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>message_start</span></span>
+<span class=giallo-l><span>content_block_start</span></span>
+<span class=giallo-l><span>content_block_delta</span></span>
+<span class=giallo-l><span>content_block_stop</span></span>
+<span class=giallo-l><span>message_delta</span></span>
+<span class=giallo-l><span>message_stop</span></span></code></pre><p>文本增量和工具输入增量分别出现在内容块事件中。工具输入通常需要将多个 <code>input_json_delta</code> 片段拼起来，等内容块结束后再解析。<p>两套流式事件的设计差异可以概括成：<table><thead><tr><th>需求<th>OpenAI Responses<th>OpenAI Chat Completions<th>Anthropic Messages<tbody><tr><td>文本增量<td>response output text 事件<td><code>choices[].delta.content</code><td><code>content_block_delta</code> 中的文本增量<tr><td>工具增量<td>function call arguments 事件<td><code>delta.tool_calls</code><td><code>input_json_delta</code> 等内容块事件<tr><td>结束判断<td><code>response.completed</code> 等 response 事件<td><code>finish_reason</code> 或 <code>[DONE]</code><td><code>message_stop</code>、内容块结束等事件<tr><td>解析策略<td>依赖 response event、item 和 call ID<td>依赖 choice、index 和字段增量<td>依赖消息、内容块和事件类型</table><p>适配层最好不要向上层暴露原始 SSE 事件，而是统一成类似下面的事件：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>TextDelta("北京今天")</span></span>
+<span class=giallo-l><span>ToolCallStarted(id, name)</span></span>
+<span class=giallo-l><span>ToolArgumentsDelta(id, "{\"city\":")</span></span>
+<span class=giallo-l><span>ToolCallFinished(id)</span></span>
+<span class=giallo-l><span>Usage(input_tokens, output_tokens)</span></span>
+<span class=giallo-l><span>TurnFinished(reason)</span></span></code></pre><p>这样 UI 只负责显示文本，Agent Loop 只负责等待 <code>ToolCallFinished</code> 后执行工具，不需要知道某个供应商叫它 <code>content_block_stop</code> 还是 <code>[DONE]</code>。<h2 id=xi-tong-ti-shi-he-shang-xia-wen-guan-li-bu-neng-zhi-zuo-zi-duan-ban-yun><a aria-label="Anchor link for: xi-tong-ti-shi-he-shang-xia-wen-guan-li-bu-neng-zhi-zuo-zi-duan-ban-yun" class=zola-anchor href=#xi-tong-ti-shi-he-shang-xia-wen-guan-li-bu-neng-zhi-zuo-zi-duan-ban-yun>系统提示和上下文管理，不能只做字段搬运</a></h2><p>两套 API 都支持系统级指令，但位置不同只是表面问题，更深的问题是：你的内部上下文模型必须先把“系统指令”和“对话消息”分开。<p>推荐的内部结构是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>RequestContext</span></span>
+<span class=giallo-l><span>├── system_instructions: Vec&lt;TextOrBlock></span></span>
+<span class=giallo-l><span>├── messages: Vec&lt;UserOrAssistantMessage></span></span>
+<span class=giallo-l><span>├── tools: Vec&lt;ToolDefinition></span></span>
+<span class=giallo-l><span>├── generation: GenerationOptions</span></span>
+<span class=giallo-l><span>└── metadata: RequestMetadata</span></span></code></pre><p>发送到 OpenAI Chat Completions 时，可以把系统指令转换成 <code>messages</code> 中的 <code>system</code> 消息；发送到 OpenAI Responses 时通常对应顶层 <code>instructions</code>；发送到 Anthropic 时则对应顶层 <code>system</code>。如果内部结构一开始就把 system 当作普通 user/assistant 消息，后面会遇到这些问题：<ul><li>不同供应商对 system 消息位置的要求不同。<li>压缩上下文时，不应把系统指令和普通历史一起随意删掉。<li>多段系统指令可能需要合并、分块或加入缓存控制信息。<li>某些供应商专属参数不能无损迁移，应该在 provider options 中单独保存。</ul><p>同理，<code>temperature</code>、最大输出 token、停止原因、缓存、思维过程、引用和供应商扩展，也不能假设两边具有完全相同的含义。适配器的目标应是保留<strong>业务真正需要的语义</strong>，而不是制造一个看起来字段完全对齐的假统一接口。<h2 id=duo-mo-tai-xiao-xi-zi-fu-chuan-zhi-shi-zui-xiao-gong-fen-mu><a aria-label="Anchor link for: duo-mo-tai-xiao-xi-zi-fu-chuan-zhi-shi-zui-xiao-gong-fen-mu" class=zola-anchor href=#duo-mo-tai-xiao-xi-zi-fu-chuan-zhi-shi-zui-xiao-gong-fen-mu>多模态消息：字符串只是最小公分母</a></h2><p>OpenAI 和 Anthropic 都可以在消息中表达图片等内容，但内容块的类型和字段并不相同。一个跨供应商的内部消息至少应区分：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Text("请描述这张图片")</span></span>
+<span class=giallo-l><span>ImageUrl("https://...")</span></span>
+<span class=giallo-l><span>ImageBytes(mime="image/png", data=...)</span></span>
+<span class=giallo-l><span>ToolResult(...)</span></span></code></pre><p>然后分别转换：<ul><li>OpenAI 侧转换为它支持的文本和图片内容对象。<li>Anthropic 侧转换为对应的 <code>text</code>、<code>image</code> 等内容块。</ul><p>不要把图片 URL 当成普通文本拼进 prompt。这样模型可能只看到一串地址，而不是图片内容；也不要默认所有供应商、模型和账号配置都支持相同的图片格式、尺寸和来源方式。多模态能力必须以具体模型和官方文档为准。<h2 id=openai-jian-rong-jie-kou-dao-di-shi-shen-me><a aria-label="Anchor link for: openai-jian-rong-jie-kou-dao-di-shi-shen-me" class=zola-anchor href=#openai-jian-rong-jie-kou-dao-di-shi-shen-me>OpenAI 兼容接口到底是什么</a></h2><p>很多本地模型服务、代理网关和第三方平台会说“兼容 OpenAI API”。通常它们指的是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>客户端使用 OpenAI SDK</span></span>
+<span class=giallo-l><span>        ↓ 修改 base_url、api_key 或 model</span></span>
+<span class=giallo-l><span>第三方服务接收 /v1/chat/completions 风格请求</span></span></code></pre><p>这提供了很好的迁移入口，但“兼容”至少有三个等级：<ol><li><strong>请求格式兼容</strong>：能接受 <code>messages</code>、<code>model</code>、<code>tools</code>。<li><strong>响应格式兼容</strong>：返回 <code>choices</code>、<code>message</code>、<code>usage</code>，并支持流式 chunk。<li><strong>语义兼容</strong>：工具调用、并行调用、停止原因、JSON Schema、视觉输入和错误行为都足够接近。</ol><p>很多服务只做到前两级。普通文本聊天可能正常，遇到工具调用就暴露差异。例如：<ul><li>工具参数被返回成文本，而不是 <code>tool_calls</code>。<li>流式响应缺少完整的 tool call index。<li><code>finish_reason</code> 的取值和 OpenAI 不一致。<li><code>response_format</code> 被忽略或只支持部分 JSON Schema。<li><code>usage</code> 只在流结束时返回，甚至不返回。</ul><p>因此，把 <code>base_url</code> 换掉只能证明 HTTP 请求发出去了，不能证明 Agent 能可靠运行。至少要用文本、图片、单工具、多工具、工具失败和流式工具参数做一组兼容性测试。<p>Anthropic 也提供了面向 OpenAI SDK 的兼容路径，但官方兼容说明明确提醒：兼容层适合迁移和测试，并不意味着 OpenAI 与 Anthropic 的所有能力和语义完全等价。需要 Anthropic 特有能力时，应直接使用 Anthropic API 或官方 SDK。参考：Anthropic OpenAI SDK compatibility：<a rel="noopener noreferrer external" href=https://docs.anthropic.com/en/api/openai-sdk target=_blank>https://docs.anthropic.com/en/api/openai-sdk</a>。<h2 id=she-ji-gua-pei-qi-shi-tui-jian-san-ceng-er-bu-shi-liang-ge-da-fen-zhi><a aria-label="Anchor link for: she-ji-gua-pei-qi-shi-tui-jian-san-ceng-er-bu-shi-liang-ge-da-fen-zhi" class=zola-anchor href=#she-ji-gua-pei-qi-shi-tui-jian-san-ceng-er-bu-shi-liang-ge-da-fen-zhi>设计适配器时，推荐三层而不是两个大分支</a></h2><p>一个可维护的实现可以拆成三层：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>第一层：业务消息模型</span></span>
+<span class=giallo-l><span>  UserMessage / AssistantTurn / ToolResult / Image</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>第二层：规范化 Agent 事件</span></span>
+<span class=giallo-l><span>  TextDelta / ToolCall / Usage / Error / TurnFinished</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>第三层：供应商适配器</span></span>
+<span class=giallo-l><span>  OpenAIChatAdapter / AnthropicMessagesAdapter</span></span></code></pre><h3 id=ye-wu-ceng-zhi-biao-da-yi-tu><a aria-label="Anchor link for: ye-wu-ceng-zhi-biao-da-yi-tu" class=zola-anchor href=#ye-wu-ceng-zhi-biao-da-yi-tu>业务层只表达意图</a></h3><p>业务层说“这里有一个工具，名字是 <code>get_weather</code>，参数是这个 JSON Schema”，不关心它应该放在 <code>function.parameters</code> 还是 <code>input_schema</code>。<h3 id=gua-pei-qi-fu-ze-you-sun-zhuan-huan><a aria-label="Anchor link for: gua-pei-qi-fu-ze-you-sun-zhuan-huan" class=zola-anchor href=#gua-pei-qi-fu-ze-you-sun-zhuan-huan>适配器负责有损转换</a></h3><p>适配器要明确记录哪些字段可以转换，哪些字段只能降级或拒绝：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>内部 system 指令        → OpenAI Chat 的 `messages[].role=system`</span></span>
+<span class=giallo-l><span>                         → OpenAI Responses 的 `instructions`</span></span>
+<span class=giallo-l><span>                         → Anthropic top-level `system`</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>内部 ToolCall           → tool_calls + function.arguments</span></span>
+<span class=giallo-l><span>                         → tool_use + input</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>内部 ToolResult         → role=tool</span></span>
+<span class=giallo-l><span>                         → role=user + tool_result</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>内部 stop 条件          → provider-specific 参数</span></span></code></pre><p>如果某个功能没有可靠映射，不要静默丢弃。可以采用三种策略：<ul><li>能安全降级就降级，并记录 warning。<li>不能保证语义时返回“不支持该能力”。<li>业务强依赖时，在能力协商阶段直接拒绝请求。</ul><h3 id=neng-li-ju-zhen-bi-yi-ge-bu-er-zhi-geng-you-yong><a aria-label="Anchor link for: neng-li-ju-zhen-bi-yi-ge-bu-er-zhi-geng-you-yong" class=zola-anchor href=#neng-li-ju-zhen-bi-yi-ge-bu-er-zhi-geng-you-yong>能力矩阵比一个布尔值更有用</a></h3><p>不要只有一个 <code>supports_tools: true</code>。更实用的是：<table><thead><tr><th>能力<th>OpenAI Chat<th>Anthropic Messages<th>适配器需要关注<tbody><tr><td>文本输入输出<td>支持<td>支持<td>基本路径<tr><td>工具调用<td>支持<td>支持<td>调用 ID、参数格式、回传角色<tr><td>流式文本<td>支持<td>支持<td>事件归一化<tr><td>流式工具参数<td>支持<td>支持<td>增量拼接和结束判断<tr><td>图片输入<td>依模型而定<td>依模型而定<td>MIME、来源、大小限制<tr><td>JSON 结构化输出<td>依模型和接口而定<td>依模型和接口而定<td>不要只看字段名<tr><td>推理/思维相关字段<td>依接口和模型而定<td>依接口和模型而定<td>不要把内部推理当普通文本</table><h2 id=zui-chang-jian-de-liu-ge-cuo-wu><a aria-label="Anchor link for: zui-chang-jian-de-liu-ge-cuo-wu" class=zola-anchor href=#zui-chang-jian-de-liu-ge-cuo-wu>最常见的六个错误</a></h2><h3 id=1-zhi-ti-huan-url-he-mo-xing-ming><a aria-label="Anchor link for: 1-zhi-ti-huan-url-he-mo-xing-ming" class=zola-anchor href=#1-zhi-ti-huan-url-he-mo-xing-ming>1. 只替换 URL 和模型名</a></h3><p>这只适用于最简单的纯文本请求。涉及工具和流式响应时，还要改请求序列化、响应解析和工具结果回传。<h3 id=2-ba-content-yong-yuan-dang-zi-fu-chuan><a aria-label="Anchor link for: 2-ba-content-yong-yuan-dang-zi-fu-chuan" class=zola-anchor href=#2-ba-content-yong-yuan-dang-zi-fu-chuan>2. 把 <code>content</code> 永远当字符串</a></h3><p>Anthropic 的 <code>content</code> 可以是内容块数组；OpenAI 的 assistant 消息也可能同时包含文本和工具调用。正确做法是先解析成内部内容列表。<h3 id=3-ba-mo-xing-fan-hui-de-gong-ju-diao-yong-dang-cheng-gong-ju-jie-guo><a aria-label="Anchor link for: 3-ba-mo-xing-fan-hui-de-gong-ju-diao-yong-dang-cheng-gong-ju-jie-guo" class=zola-anchor href=#3-ba-mo-xing-fan-hui-de-gong-ju-diao-yong-dang-cheng-gong-ju-jie-guo>3. 把模型返回的工具调用当成工具结果</a></h3><p><code>tool_use</code> 或 <code>tool_calls</code> 只是模型提出的调用。你的程序必须验证工具名、校验参数、执行函数、限制权限，再把结果回传。<h3 id=4-wang-ji-bao-cun-yuan-shi-assistant-gong-ju-xiao-xi><a aria-label="Anchor link for: 4-wang-ji-bao-cun-yuan-shi-assistant-gong-ju-xiao-xi" class=zola-anchor href=#4-wang-ji-bao-cun-yuan-shi-assistant-gong-ju-xiao-xi>4. 忘记保存原始 assistant 工具消息</a></h3><p>下一次请求不仅需要工具结果，还需要让模型看到“自己刚刚调用了什么”。缺少这条历史，供应商可能拒绝请求，也可能让模型失去上下文。<h3 id=5-liu-shi-shou-dao-ban-jie-json-jiu-zhi-xing-gong-ju><a aria-label="Anchor link for: 5-liu-shi-shou-dao-ban-jie-json-jiu-zhi-xing-gong-ju" class=zola-anchor href=#5-liu-shi-shou-dao-ban-jie-json-jiu-zhi-xing-gong-ju>5. 流式收到半截 JSON 就执行工具</a></h3><p>工具参数可能跨多个事件到达。必须按调用 ID 累积，确认结束，解析并校验后再执行。<h3 id=6-ba-gong-ying-shang-zhuan-shu-zi-duan-wei-zhuang-cheng-tong-yong-zi-duan><a aria-label="Anchor link for: 6-ba-gong-ying-shang-zhuan-shu-zi-duan-wei-zhuang-cheng-tong-yong-zi-duan" class=zola-anchor href=#6-ba-gong-ying-shang-zhuan-shu-zi-duan-wei-zhuang-cheng-tong-yong-zi-duan>6. 把供应商专属字段伪装成通用字段</a></h3><p>例如缓存、引用、推理摘要、服务等级、预测输出或特定响应事件，都可能没有一一对应关系。通用层只应暴露已经定义清楚、跨供应商确实成立的语义。<h2 id=yi-tao-zui-di-xian-du-de-gua-pei-qi-ce-shi><a aria-label="Anchor link for: yi-tao-zui-di-xian-du-de-gua-pei-qi-ce-shi" class=zola-anchor href=#yi-tao-zui-di-xian-du-de-gua-pei-qi-ce-shi>一套最低限度的适配器测试</a></h2><p>如果你正在实现网关、模型路由器或 Agent 框架，建议至少覆盖这些用例：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>T1  纯文本：system + user → 最终文本</span></span>
+<span class=giallo-l><span>T2  空文本工具调用：assistant 只返回工具调用</span></span>
+<span class=giallo-l><span>T3  文本 + 工具调用：同一 assistant 消息同时包含两者</span></span>
+<span class=giallo-l><span>T4  单工具结果：成功回传后生成最终答案</span></span>
+<span class=giallo-l><span>T5  工具异常：超时、参数错误、业务错误能回传</span></span>
+<span class=giallo-l><span>T6  并行工具：一次返回两个调用，ID 不串线</span></span>
+<span class=giallo-l><span>T7  流式文本：增量拼接后的文本与非流式一致</span></span>
+<span class=giallo-l><span>T8  流式工具：参数分片后得到合法 JSON</span></span>
+<span class=giallo-l><span>T9  多模态：图片内容没有被错误降级成 URL 文本</span></span>
+<span class=giallo-l><span>T10 向量化：输入顺序、向量维度和 index 能正确对应</span></span>
+<span class=giallo-l><span>T11 取消与重试：取消后不重复执行不可幂等工具</span></span></code></pre><p>测试断言不要只看 HTTP 状态码。至少还要检查：<ul><li>规范化后的文本是否正确。<li>工具名和参数是否保持不变。<li>工具调用 ID 是否能够闭环。<li>stop reason 是否被正确转换。<li>token usage 是否在支持时被记录。<li>流式和非流式是否最终得到等价的 Agent 状态。</ul><h2 id=zui-hou-gai-xuan-na-tao-xie-yi><a aria-label="Anchor link for: zui-hou-gai-xuan-na-tao-xie-yi" class=zola-anchor href=#zui-hou-gai-xuan-na-tao-xie-yi>最后：该选哪套协议</a></h2><p>如果你只做 OpenAI 新项目，本文建议优先从 Responses API 开始；如果是在维护已有 Chat Completions 代码、对接固定的 OpenAI-compatible 网关，继续使用 Chat Completions 也完全合理。如果你只做 Anthropic 模型，也不需要为了“统一”先套一层 OpenAI 格式。这里的“优先”是针对本文示例和新项目起点的工程建议，不是要求所有存量项目迁移。<p>如果你要同时接入多个供应商，建议采用下面的判断：<ul><li><strong>OpenAI 新项目</strong>优先使用 Responses API，尤其是 Agent、工具调用、内置工具和多模态场景。<li><strong>已有 OpenAI 项目</strong>可以继续使用 Chat Completions，不要为了迁移而忽视现有兼容成本。<li><strong>业务代码</strong>使用自己的消息、工具和事件模型。<li><strong>供应商边界</strong>使用官方 SDK 或清晰的 HTTP adapter。<li><strong>纯文本迁移</strong>可以依赖兼容接口快速迁移。<li><strong>Agent、工具调用、多模态和流式场景</strong>优先验证原生协议语义。<li><strong>不兼容的能力</strong>显式暴露或拒绝，不要静默丢失。</ul><p>OpenAI Chat Completions、Responses 和 Anthropic Messages 的共同点，是都把生成式模型接入封装成“输入进、结构化响应出”；Embeddings 则是另一条“文本进、向量出”的接口链路。真正的差异在于它们如何建模消息、内容块、响应 item、工具生命周期、流式事件和向量结果。<p>理解这层差异之后，“换一个模型供应商”就不再是改 URL 的运气题，而会变成一个可以测试、可以降级、可以维护的适配问题。<h3 id=guan-fang-wen-dang><a aria-label="Anchor link for: guan-fang-wen-dang" class=zola-anchor href=#guan-fang-wen-dang>官方文档</a></h3><ul><li>OpenAI Responses API：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/api-reference/responses target=_blank>https://platform.openai.com/docs/api-reference/responses</a><li>OpenAI Chat Completions：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/api-reference/chat target=_blank>https://platform.openai.com/docs/api-reference/chat</a><li>OpenAI Embeddings：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/api-reference/embeddings target=_blank>https://platform.openai.com/docs/api-reference/embeddings</a><li>OpenAI Function calling：<a rel="noopener noreferrer external" href=https://platform.openai.com/docs/guides/function-calling target=_blank>https://platform.openai.com/docs/guides/function-calling</a><li>Anthropic Messages API：<a rel="noopener noreferrer external" href=https://docs.anthropic.com/en/api/messages target=_blank>https://docs.anthropic.com/en/api/messages</a><li>Anthropic Tool use：<a rel="noopener noreferrer external" href=https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/overview target=_blank>https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/overview</a><li>Anthropic Streaming：<a rel="noopener noreferrer external" href=https://docs.anthropic.com/en/api/messages-streaming target=_blank>https://docs.anthropic.com/en/api/messages-streaming</a><li>Anthropic OpenAI SDK compatibility：<a rel="noopener noreferrer external" href=https://docs.anthropic.com/en/api/openai-sdk target=_blank>https://docs.anthropic.com/en/api/openai-sdk</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/openai/>OpenAI</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/anthropic/>Anthropic</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/llm/>LLM</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/api/>API</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/><span class=mr-1.5>‹</span><span>Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261011-0903-rpigong-ju-di-tu/><span>rpi 这些扩展到底怎么选？一张工具地图看懂 16 个 Rust 插件</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

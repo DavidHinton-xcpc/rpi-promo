@@ -1,0 +1,1172 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>手写一个简单的 JVM（一）：解析 Class 文件 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="手写一个简单的 JVM（一）：解析 Class 文件" property=og:title><meta content="从 javap 的输出出发，对照 JVM 规范逐个字段拆解 Class 文件的二进制结构：magic、常量池、访问标记、字段与方法表，并用 Java 代码解析出来。" name=description><meta content="从 javap 的输出出发，对照 JVM 规范逐个字段拆解 Class 文件的二进制结构：magic、常量池、访问标记、字段与方法表，并用 Java 代码解析出来。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/jvm-class-file/ property=og:url><link href=https://blog.bigfisharc.cn/blog/jvm-class-file/ rel=canonical><meta content=article property=og:type><meta content=2020-06-05T10:00:00+08:00 property=article:published_time><meta content=JVM property=article:tag><meta content=Java property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="手写一个简单的 JVM（一）：解析 Class 文件" name=twitter:title><meta content="从 javap 的输出出发，对照 JVM 规范逐个字段拆解 Class 文件的二进制结构：magic、常量池、访问标记、字段与方法表，并用 Java 代码解析出来。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "手写一个简单的 JVM（一）：解析 Class 文件",
+  "description": "从 javap 的输出出发，对照 JVM 规范逐个字段拆解 Class 文件的二进制结构：magic、常量池、访问标记、字段与方法表，并用 Java 代码解析出来。",
+  "url": "https://blog.bigfisharc.cn/blog/jvm-class-file/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/jvm-class-file/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2020-06-05T10:00:00+08:00",
+  "dateModified": "2020-06-05T10:00:00+08:00",
+  "keywords": "JVM, Java",
+  "wordCount": 8815,
+  "timeRequired": "PT21M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "手写一个简单的 JVM（一）：解析 Class 文件", "item": "https://blog.bigfisharc.cn/blog/jvm-class-file/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">手写一个简单的 JVM（一）：解析 Class 文件</h1><div class="text-sm antialiased opacity-80"><time datetime=2020-06-05T10:00:00+08:00>2020年6月5日</time><span class=middot></span><time datetime=PT0H21M0S>21 分钟</time><span class=middot></span><span>8,815 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jvm/>#JVM</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/java/>#Java</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/jvm-class-file/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#javade-yun-xing-guo-cheng>java的运行过程</a><li class=ps-0.5><a class="no-underline hover:underline" href=#classwen-jian-de-gou-cheng>class文件的构成</a><li class=ps-0.5><a class="no-underline hover:underline" href=#classwen-jian-de-ji-ben-jie-gou>class文件的基本结构</a><li class=ps-0.5><a class="no-underline hover:underline" href=#4-jie-xi-guo-cheng>4. 解析过程</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wen-jian-de-du-qu>文件的读取</a><li class=ps-0.5><a class="no-underline hover:underline" href=#huo-de-mo-shu>获得魔数</a><li class=ps-0.5><a class="no-underline hover:underline" href=#huo-de-jdkban-ben>获得jdk版本</a><li class=ps-0.5><a class="no-underline hover:underline" href=#chang-liang-chi>常量池</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jvmde-yun-xing>JVM的运行</a></ul></ul></details></nav><section><h2 id=javade-yun-xing-guo-cheng><a aria-label="Anchor link for: javade-yun-xing-guo-cheng" class=zola-anchor href=#javade-yun-xing-guo-cheng>java的运行过程</a></h2><p>在运行一段 java 代码的时候需要经过<code>编译</code>,<code>验证</code>,<code>加载</code>和<code>运行</code>,具体如下图：<p><img alt=运行过程 decoding=async loading=lazy src=/img/jvm/01.png><p>对于 Java 源码变成字节码的编译过程，我们暂且跳过不讨论。<p>想弄清楚 java 代码的运行原理，其实本质就是 java 字节码如何被 jvm 执行。</p><span id=continue-reading></span><p>下面我们就从两个方面去认识字节码：<ol><li>字节码是什么？<li>字节码如何被执行的？</ol><p>我们先写一个简单的 java 程序：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> AddMain</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> main</span><span>(</span><span class="z-l-8 z-d-8">String</span><span>[</span><span>]</span><span class="z-l-3 z-d-10"> args</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">		int</span><span class=z-l-3> a</span><span class=z-d-8>=</span><span class="z-l-7 z-d-2">1</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">		int</span><span class=z-l-3> b</span><span class=z-d-8>=</span><span class="z-l-7 z-d-2">2</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">		int</span><span class=z-l-3> c</span><span class=z-d-8>=</span><span>a</span><span class=z-d-8>+</span><span>b</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>		System</span><span>.</span><span class=z-l-3>out</span><span>.</span><span class="z-l-9 z-d-6">println</span><span>(</span><span>c</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><p>对于上面的代码我们可以知道运行的结果是 3，这个结果是怎么被计算出来？<h2 id=classwen-jian-de-gou-cheng><a aria-label="Anchor link for: classwen-jian-de-gou-cheng" class=zola-anchor href=#classwen-jian-de-gou-cheng>class文件的构成</a></h2><p>用<code>java -d . </code>命令把上面的代码编译成 class 文件，编译后得到 <code>AddMain.class</code> 文件，用文本工具打开后，结果如下图：<p><img alt=AppClass文件 decoding=async loading=lazy src=/img/jvm/02.png><p>上面的数据是一个 16 进制的数据， 对 <code>.class</code> 文件暂且下一个定义，<strong>一个存储 16 进制的文件</strong>。具体这些 16 进制的内容到底是什么，需要查询具体的虚拟机规范。<hr><h2 id=classwen-jian-de-ji-ben-jie-gou><a aria-label="Anchor link for: classwen-jian-de-ji-ben-jie-gou" class=zola-anchor href=#classwen-jian-de-ji-ben-jie-gou>class文件的基本结构</a></h2><p>根据<a rel="noopener noreferrer external" href=https://docs.oracle.com/javase/specs/jvms/se8/html/jvms-4.html target=_blank>JVM的虚拟机规范</a>（SE8）提供的资料，<code>class文件</code> 对应的结构体如下：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>ClassFile {</span></span>
+<span class=giallo-l><span>   u4             magic;</span></span>
+<span class=giallo-l><span>   u2             minor_version;</span></span>
+<span class=giallo-l><span>   u2             major_version;</span></span>
+<span class=giallo-l><span>   u2             constant_pool_count;</span></span>
+<span class=giallo-l><span>   cp_info        constant_pool[constant_pool_count-1];</span></span>
+<span class=giallo-l><span>   u2             access_flags;</span></span>
+<span class=giallo-l><span>   u2             this_class;</span></span>
+<span class=giallo-l><span>   u2             super_class;</span></span>
+<span class=giallo-l><span>   u2             interfaces_count;</span></span>
+<span class=giallo-l><span>   u2             interfaces[interfaces_count];</span></span>
+<span class=giallo-l><span>   u2             fields_count;</span></span>
+<span class=giallo-l><span>   field_info     fields[fields_count];</span></span>
+<span class=giallo-l><span>   u2             methods_count;</span></span>
+<span class=giallo-l><span>   method_info    methods[methods_count];</span></span>
+<span class=giallo-l><span>   u2             attributes_count;</span></span>
+<span class=giallo-l><span>   attribute_info attributes[attributes_count];</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>其中<code>u2</code>和<code>u4</code>分别代表占用的字节，u2代表占用两个字节，u4代表占用两个字节，<strong>cp_info</strong> <code>constant_pool[constant_pool_count-1]</code>代表是数组<p>对应的结构图如下：<p><img alt=class文件结构 decoding=async loading=lazy src=/img/jvm/03.png>{:height="200px" width="200px"}<p>在我们了解了class的结构之后,就可以开始试着解析class文件。<h2 id=4-jie-xi-guo-cheng><a aria-label="Anchor link for: 4-jie-xi-guo-cheng" class=zola-anchor href=#4-jie-xi-guo-cheng>4. 解析过程</a></h2><p><code>对于类的解析过程，如果了解类的结构，则就是工作量的事情，如果对类的结构很熟悉的同学，可以跳过本节</code><h3 id=wen-jian-de-du-qu><a aria-label="Anchor link for: wen-jian-de-du-qu" class=zola-anchor href=#wen-jian-de-du-qu>文件的读取</a></h3><p>对于解析文件过程，第一步首先是读取文件，我们以 DataInputStream 的流的形式把数据读入内存中，代码如下：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">private</span><span class=z-l-8> DataInputStream</span><span class=z-l-3> dataInputStream</span><span>;</span><span>		</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-9 z-d-6"> ClassReadCursor</span><span>(</span><span class=z-l-8>String</span><span> filePath</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">	try</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">		byte</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> bytes</span><span class=z-d-8> =</span><span class=z-l-3> Files</span><span>.</span><span class="z-l-9 z-d-6">readAllBytes</span><span>(</span><span class=z-l-3>Paths</span><span>.</span><span class="z-l-9 z-d-6">get</span><span>(</span><span>filePath</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>		ByteBuffer</span><span class=z-l-3> byteBuffer</span><span class=z-d-8> =</span><span class=z-l-3> ByteBuffer</span><span>.</span><span class="z-l-9 z-d-6">wrap</span><span>(</span><span>bytes</span><span>)</span><span>.</span><span class="z-l-9 z-d-6">order</span><span>(</span><span class=z-l-3>ByteOrder</span><span>.</span><span class=z-l-3>BIG_ENDIAN</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>dataInputStream</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> DataInputStream</span><span>(</span><span class="z-l-13 z-d-8">new</span><span class="z-l-9 z-d-6"> ByteArrayInputStream</span><span>(</span><span class=z-l-3>byteBuffer</span><span>.</span><span class="z-l-9 z-d-6">array</span><span>(</span><span>)</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span><span class="z-l-13 z-d-8"> catch</span><span> (</span><span class=z-l-8>IOException</span><span class="z-l-3 z-d-10"> e</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>		e</span><span>.</span><span class="z-l-9 z-d-6">printStackTrace</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>在上面的操作中，我们把类的文件成功的转换成流文件 <code>DataInputStream</code> ,我们是类文件是按照顺序读取的,所以可以定义的游标的对象 <code>cursor</code> 来读取，对 <code>cursor</code> 可以封装几个读取的方法：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> readFully</span><span>(</span><span class="z-l-8 z-d-8">byte</span><span>[</span><span>]</span><span> byteArr</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">   		this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readFully</span><span>(</span><span>byteArr</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-9 z-d-6"> readUnsignedByte</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedByte</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-9 z-d-6"> readUnsignedShort</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-9 z-d-6"> readInt</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class="z-l-8 z-d-8"> long</span><span class="z-l-9 z-d-6"> readLong</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readLong</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class="z-l-8 z-d-8"> float</span><span class="z-l-9 z-d-6"> readFloat</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readFloat</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class="z-l-8 z-d-8"> double</span><span class="z-l-9 z-d-6"> readDouble</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readDouble</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   	public</span><span class=z-l-8> String</span><span class="z-l-9 z-d-6"> readUTF</span><span>(</span><span>)</span><span> throws IOException </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">   		return</span><span class="z-l-2 z-d-2"> this</span><span>.</span><span class=z-l-3>dataInputStream</span><span>.</span><span class="z-l-9 z-d-6">readUTF</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   	}</span></span>
+<span class=giallo-l><span>   }</span></span></code></pre><h3 id=huo-de-mo-shu><a aria-label="Anchor link for: huo-de-mo-shu" class=zola-anchor href=#huo-de-mo-shu>获得魔数</a></h3><p>Java中的<code>魔数</code>是一个固定的值<code>cafe babe</code>,一共占用 4 个字节，我们可以通过简单的方式把魔数取出来：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-8 z-d-8">byte</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> byteArr</span><span class=z-d-8>=</span><span class="z-l-13 z-d-8">new</span><span class="z-l-8 z-d-8"> byte</span><span>[</span><span class="z-l-7 z-d-2">4</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>  cursor</span><span>.</span><span class="z-l-9 z-d-6">readFully</span><span>(</span><span>byteArr</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>  System</span><span>.</span><span class=z-l-3>out</span><span>.</span><span class="z-l-9 z-d-6">println</span><span>(</span><span class=z-l-3>StringUtils</span><span>.</span><span class="z-l-9 z-d-6">binaryToHexString</span><span>(</span><span>byteArr</span><span>)</span><span>)</span><span>;</span></span></code></pre><p>对应16进制转字符的方法：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> static</span><span class=z-l-8> String</span><span class="z-l-9 z-d-6"> binaryToHexString</span><span>(</span><span class="z-l-8 z-d-8">byte</span><span>[</span><span>]</span><span> bytes</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>		String</span><span class=z-l-3> hexStr</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">0123456789ABCDEF</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>		StringBuilder</span><span class=z-l-3> result</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> StringBuilder</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>		String</span><span class=z-l-3> hex</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span class=z-l-3> bytes</span><span>.</span><span class=z-l-3>length</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">			//</span><span class="z-l-5 z-d-4">字节高4位</span></span>
+<span class=giallo-l><span>			hex </span><span class=z-d-8>=</span><span class=z-l-3> String</span><span>.</span><span class="z-l-9 z-d-6">valueOf</span><span>(</span><span class=z-l-3>hexStr</span><span>.</span><span class="z-l-9 z-d-6">charAt</span><span>(</span><span>(</span><span>bytes</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> &</span><span class="z-l-7 z-d-2"> 0xF0</span><span>)</span><span class=z-d-8> >></span><span class="z-l-7 z-d-2"> 4</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">			//</span><span class="z-l-5 z-d-4">字节低4位</span></span>
+<span class=giallo-l><span>			hex </span><span class=z-d-8>+=</span><span class=z-l-3> String</span><span>.</span><span class="z-l-9 z-d-6">valueOf</span><span>(</span><span class=z-l-3>hexStr</span><span>.</span><span class="z-l-9 z-d-6">charAt</span><span>(</span><span>bytes</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> &</span><span class="z-l-7 z-d-2"> 0x0F</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>			result</span><span>.</span><span class="z-l-9 z-d-6">append</span><span>(</span><span>hex</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		return</span><span class=z-l-3> result</span><span>.</span><span class="z-l-9 z-d-6">toString</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span></code></pre><p>打印结果为：<strong>CAFE BABE</strong><hr><h3 id=huo-de-jdkban-ben><a aria-label="Anchor link for: huo-de-jdkban-ben" class=zola-anchor href=#huo-de-jdkban-ben>获得jdk版本</a></h3><p>得到简单的魔数后，我们在向后面解析 4 个字节。<p>从开始的类结构图上可以看出，文件的内容是：<code>0000 0034 </code><p>Jdk 的 minor_version 和 major_version 版本号是分别占用两个字节，正好是一个 UnsignedShort 的长度，我们使用<code>readUnsignedShort</code>读取。<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>  minor_version </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>  major_version </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span></code></pre><p>​ 得到的结果分别是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>minor_version=0, major_version=52</span></span></code></pre><p><img alt=class文件结构 decoding=async loading=lazy src=/img/jvm/04.png>{:height="600px" width="600px"}<p>对比上面的版本号可以看出，笔者的jdk的版本是1.8<hr><h3 id=chang-liang-chi><a aria-label="Anchor link for: chang-liang-chi" class=zola-anchor href=#chang-liang-chi>常量池</a></h3><p>对于常量池来说，是一个数组结构的类型变量，首先我们需要读取数组的长度 <code>constant_pool_count</code> ，根据类的结构，可以得到对应的长度信息：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>constant_pool_count</span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span></code></pre><p>很明显是<code>0x0024</code>转成十进制的值为 36 。<p>在这里需要注意一点的是，此处的常量池的数组个数是 35，与正常的 java 的数组的使用习惯不同，此处的索引是从 1 开始。<p>在知道常量池的个数后，我们还需要知道常量池中的<code>常量</code>到底是什么？<p>在JVM中常量主要分为两类，一种是字面量，如文本字符串，声明为 final 类型的常量值。 另一种是属于符号引用，如：类和接口全限定名，字段的描述等等。<p>根据上面的大类，我们可以查阅 Jvm 的虚拟机规范，可以看到常量池单元在虚拟机中定义基本结构如下：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>cp_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>		u1 info</span><span>[</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>其中tag代表类型类型，后面 info[] 项的内容 tag 由的类型所决定。 tag 对应的类型如下：</p><img alt=tag src=/img/jvm/05.png style=zoom:40%><p>对于上面的常量的类型，我们依次看下：<h4 id=jie-xi-chang-liang-chi><a aria-label="Anchor link for: jie-xi-chang-liang-chi" class=zola-anchor href=#jie-xi-chang-liang-chi>解析常量池</a></h4><p>在解析常量池之前我们可以通过<code>javap -v</code>命令来查看对应的常量池：<p><img alt=常量池 decoding=async loading=lazy src=/img/jvm/06.png><p>这个图片我们先保留，作为我们后面查询的依据。<p>对于常量池的解析，我们先来一个简单的设计，通过上面的魔数，版本号的获取，加上我们即将要解析的常量池，我们可以简单的定义一个类结构如下（ClassParseInfo，后续还会加字段）：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> ClassParseInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">  public</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> magic</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">  public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> minor_version</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">  public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> major_version</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">  public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> constantCount</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">  public</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> ConstantPool</span><span class=z-l-3> constant_pool</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>其中<code>ConstantPool</code>是常量池，我们知道所有的常量的类型都满足<code>cp_info</code>结构，所以我们可以简单定义一个基类：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8">   class</span><span class="z-l-8 z-d-10"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8">  short</span><span class=z-l-3> tag</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CPInfo</span><span>(</span><span class="z-l-8 z-d-8">int</span><span class="z-l-3 z-d-10"> tag</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>tag</span><span class=z-d-8> =</span><span> (</span><span class="z-l-8 z-d-8">short</span><span>)</span><span>tag</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-8 z-d-8"> short</span><span class="z-l-9 z-d-6"> getTag</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		return</span><span> tag</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>而<code>ConstantPool</code>类的结构应该为：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> ConstantPool</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> CPInfo</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> cpInfos</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> count</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>下面我们就先认识下各个常量池的类型：<h5 id=constant-class><a aria-label="Anchor link for: constant-class" class=zola-anchor href=#constant-class>CONSTANT_Class</a></h5><p>CONSTANT_Class 结构用于表示类和接口，具体的格式如下：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_Class_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u2 name_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><ul><li>tag代表CONSTANT_Class的tag值7<li>name_index 是常量池中的一个索引</ul><p>对应的解析类的代码：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Class_info</span><span class="z-l-2 z-d-8">  extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> name_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_Class_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Class</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		name_index</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h5 id=constant-fieldref-info-constant-methodref-info-he-constant-interfacemethodref-info-jie-gou><a aria-label="Anchor link for: constant-fieldref-info-constant-methodref-info-he-constant-interfacemethodref-info-jie-gou" class=zola-anchor href=#constant-fieldref-info-constant-methodref-info-he-constant-interfacemethodref-info-jie-gou>CONSTANT_Fieldref_info， CONSTANT_Methodref_info 和 CONSTANT_InterfaceMethodref_info 结构</a></h5><p>这三个的类型的结构基本一致：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_Fieldref_info </span><span>{</span></span>
+<span class=giallo-l><span>     u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>     u2 class_index</span><span>;</span></span>
+<span class=giallo-l><span>     u2 name_and_type_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_Methodref_info </span><span>{</span></span>
+<span class=giallo-l><span>  u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>  u2 class_index</span><span>;</span></span>
+<span class=giallo-l><span>  u2 name_and_type_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_InterfaceMethodref_info </span><span>{</span></span>
+<span class=giallo-l><span>  u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>  u2 class_index</span><span>;</span></span>
+<span class=giallo-l><span>  u2 name_and_type_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><ul><li><p>tag 分别代表三个类型的标记值，CONSTANT_Fieldref(9)，CONSTANT_Methodref(10)和CONSTANT_InterfaceMethodref(11)</p><li><p>class_index</p> <p>Class_index 代表是常量池的引用，从名字上面可以看出，常量池在此处的引用必须要是 类或者是接口的类型。</p> <p><code>CONSTANT_Fieldref_info</code> 结构的 class_index 项的类型既可以是 类也可以是接口。</p> <p><code>CONSTANT_Methodref_info</code> 结构的 class_index 项的类型必须是类(不能是接口)。</p> <p>CONSTANT_InterfaceMethodref_info` 结构的 class_index 项的类型必须是接口 (不能是类)。</p><li><p>name_and_type_index</p> <p>这个代表是当前常量类型的name和type类型的索引，可以通过这个索引知道当前类的索引值。</p><li><p>解析类的代码</p></ul><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Fieldref_info</span><span class="z-l-2 z-d-8">  extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> class_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> name_and_type_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_Fieldref_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">	  	super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Fieldref</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	    class_index</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	    name_and_type_index</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><h5 id=constant-string-info><a aria-label="Anchor link for: constant-string-info" class=zola-anchor href=#constant-string-info>CONSTANT_String_info</a></h5><p>CONSTANT_String_info代表<code>java.lang.String</code>类型的常量对象，格式如下：<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_String_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u2 string_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><ul><li><p>string_index</p> <p>string_index 项的值必须是对常量池的有效索引，常量池在该索引处的项必须是 CONSTANT_Utf8_info结构， 代表一个字符串</p><li><p>解析类的代码如下：</p></ul><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_String_info</span><span class="z-l-2 z-d-8">  extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8">  int</span><span class=z-l-3> string_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_String_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cusor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_String</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>string_index</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><h5 id=constant-integer-info-he-constant-float-info-jie-gou><a aria-label="Anchor link for: constant-integer-info-he-constant-float-info-jie-gou" class=zola-anchor href=#constant-integer-info-he-constant-float-info-jie-gou>CONSTANT_Integer_info 和 CONSTANT_Float_info 结构</a></h5><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_Integer_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>		u4 bytes</span><span>;</span><span> </span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>CONSTANT_Float_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>		u4 bytes</span><span>;</span><span> </span></span>
+<span class=giallo-l><span>}</span></span></code></pre><ul><li><p>bytes CONSTANT_Integer_info 结构的 bytes 项表示 int 常量的值. CONSTANT_Float_info 表示 float 常量的值 对于 CONSTANT_Float_info 的表示方法比较特殊，此处不再深究，只需要记录二进制的数据。</p><li><p>解析代码</p></ul><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Integer_info</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> value</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_Integer_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Integer</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		value</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Float_info</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> float</span><span class=z-l-3> value</span><span>;</span></span>
+<span class=giallo-l><span>    </span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-9 z-d-6"> CONSTANT_Float_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Float</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        value</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readFloat</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        </span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h5 id=constant-long-info-he-constant-double-info-jie-gou><a aria-label="Anchor link for: constant-long-info-he-constant-double-info-jie-gou" class=zola-anchor href=#constant-long-info-he-constant-double-info-jie-gou>CONSTANT_Long_info 和 CONSTANT_Double_info 结构</a></h5><p>CONSTANT_Long_info 和 CONSTANT_Double_info 结构表示 8 字节(long 和 double)的数值常量:<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_Long_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u4 high_bytes</span><span>;</span></span>
+<span class=giallo-l><span>    u4 low_bytes</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span>CONSTANT_Double_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u4 high_bytes</span><span>;</span></span>
+<span class=giallo-l><span>    u4 low_bytes</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>如果一个 CONSTANT_Long_info 或 CONSTANT_Double_info 结构的项在常量池中的索引为 n，则常量池中下一个有效的项的索引为 n+2，此时常量池中索引为 n+1 的项有效但必须被认为不可用 。<ul><li><p>high_bytes 和 low_bytes</p> <p>在CONSTANT_Long_info的结构中，无符号的highbyte和low_bytes共同来表示当前常量的值，具体算法为 high_bytes&lt;&lt;32+low_bytes</p> <p>CONSTANT_Double_info的计算方法此处不做深究。</p><li><p>解析代码</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Long_info</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> long</span><span class=z-l-3> longValue</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_Long_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Long</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		longValue </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readLong</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Double_info</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> double</span><span class=z-l-3> douleValue</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_Double_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Double</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>douleValue</span><span class=z-d-8> =</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readDouble</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre></ul><h5 id=constant-nameandtype-info-jie-gou><a aria-label="Anchor link for: constant-nameandtype-info-jie-gou" class=zola-anchor href=#constant-nameandtype-info-jie-gou>CONSTANT_NameAndType_info 结构</a></h5><p>CONSTANT_NameAndType_info 结构用于表示字段或方法.<pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_NameAndType_info </span><span>{</span></span>
+<span class=giallo-l><span>  u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>  u2 name_index</span><span>;</span></span>
+<span class=giallo-l><span>  u2 descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><ul><li><p>Name_index</p> <p>代表当前方法的名称，表示特殊的方法名<init>或者表示一个有效的字段或方法的非限定名(Unqualified Name)。 <li><p>Decriptor_index</p> <p>当前方法或者字段描述的索引值。</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_NameAndType_info</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> name_inex</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">   public</span><span class="z-l-9 z-d-6"> CONSTANT_NameAndType_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cusor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">       super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_NameAndType</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">       this</span><span>.</span><span class=z-l-3>name_inex</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">       this</span><span>.</span><span class=z-l-3>descriptor_index</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>   }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre></li> <h5 id=constant-utf8-info-jie-gou><a aria-label="Anchor link for: constant-utf8-info-jie-gou" class=zola-anchor href=#constant-utf8-info-jie-gou>CONSTANT_Utf8_info 结构</a></h5> <p>CONSTANT_Utf8_info 结构用于表示字符串常量的值:</p> <pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>CONSTANT_Utf8_info {</span></span>
+<span class=giallo-l><span> u1 tag;</span></span>
+<span class=giallo-l><span> 	u2 length;</span></span>
+<span class=giallo-l><span> u1 bytes[length];</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>length</p> <p>length表示当前字符串的字节长度</p><li><p>bytes[] bytes[]是表示字符串值的 byte 数组，bytes[]数组中每个成员的 byte 值都不会是 0， 也不在 0xf0 至 0xff 范围内。</p><li><p>解析代码</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_Utf8_info</span><span class="z-l-2 z-d-8">  extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">  private</span><span class="z-l-8 z-d-8">  int</span><span class=z-l-3> length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class=z-l-8>  String</span><span class=z-l-3> text</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_Utf8_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cusor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_Utf8</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		text</span><span class=z-d-8>=</span><span class=z-l-3>cusor</span><span>.</span><span class="z-l-9 z-d-6">readUTF</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class=z-l-8> String</span><span class="z-l-9 z-d-6"> getText</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		return</span><span> text</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre></ul> <h5 id=constant-methodhandle-info-jie-gou><a aria-label="Anchor link for: constant-methodhandle-info-jie-gou" class=zola-anchor href=#constant-methodhandle-info-jie-gou>CONSTANT_MethodHandle_info 结构</a></h5> <p>CONSTANT_MethodHandle_info 结构用于表示方法句柄，结构如下:</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>    CONSTANT_MethodHandle_info </span><span>{</span></span>
+<span class=giallo-l><span>      u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>      u1 reference_kind</span><span>;</span></span>
+<span class=giallo-l><span>      u2 reference_index</span><span>;</span></span>
+<span class=giallo-l><span>   }</span></span></code></pre> <ul><li><p>reference_kind</p> <p>reference_kind 项的值必须在 1 至 9 之间(包括 1 和 9)，它决定了方法句柄的类型。</p> <p>方法句柄类型的值表示方法句柄的字节码行为</p><li><p>reference_index</p> <p>reference_index 项的值必须是对常量池的有效索引:</p> <ul><li>如果 reference_kind 项的值为 1(REF_getField)、2(REF_getStatic)、3</ul> <p>(REF_putField)或 4(REF_putStatic)，那么常量池在 reference_index 索引处的项必须是 CONSTANT_Fieldref_info(§4.4.2)结构，表示由一个字 段创建的方法句柄。</p> <ul><li><p>如果 reference_kind 项的值是 5(REF_invokeVirtual)、6 (REF_invokeStatic)、7(REF_invokeSpecial)或 8 (REF_newInvokeSpecial)，那么常量池在 reference_index 索引处的项必须 是 CONSTANT_Methodref_info(§4.4.2)结构，表示由类的方法或构造函数 创建的方法句柄。</p><li><p>如果 reference_kind 项的值是 9(REF_invokeInterface)，那么常量池在 reference_index 索引处的项必须是 CONSTANT_InterfaceMethodref_info (§4.4.2)结构，表示由接口方法创建的方法句柄。</p><li><p>如果 reference_kind 项的值是 5(REF_invokeVirtual)、6 (REF_invokeStatic)、7(REF_invokeSpecial)或 9 (REF_invokeInterface)，那么方法句柄对应的方法不能为实例初始化(<init>) 方法或类初始化方法(<clinit>)。 <li><p>如果 reference_kind 项的值是 8(REF_newInvokeSpecial)，那么方法句柄对应的方法必须为实例初始化(<init>)方法。 <li><p>解析代码</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_MethodHandle_info</span><span class="z-l-2 z-d-8">  extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> reference_kind</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> reference_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    public</span><span class="z-l-9 z-d-6"> CONSTANT_MethodHandle_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">        super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_MethodHandle</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        reference_kind</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedByte</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>        reference_index</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre></li> <h5 id=constant-methodtype-info><a aria-label="Anchor link for: constant-methodtype-info" class=zola-anchor href=#constant-methodtype-info>CONSTANT_MethodType_info</a></h5> <p>CONSTANT_MethodType_info 表示方法类型，具体结构如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_MethodType_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u2 descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>descriptor_index descriptor_index 项的值必须是对常量池的有效索引，常量池在该索引处的项必须是 CONSTANT_Utf8_info(§4.4.7)结构，表示方法的描述符</p><li><p>解析代码：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_MethodType_info</span><span class="z-l-2 z-d-8">  extends</span><span class="z-l-8 z-d-2"> CPInfo</span></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_MethodType_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_MethodType</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		descriptor_index</span><span class=z-d-8>=</span><span class=z-l-3>cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre></ul> <h5 id=constant-invokedynamic-info-jie-gou><a aria-label="Anchor link for: constant-invokedynamic-info-jie-gou" class=zola-anchor href=#constant-invokedynamic-info-jie-gou>CONSTANT_InvokeDynamic_info 结构</a></h5> <p>CONSTANT_InvokeDynamic_info 用于表示 invokedynamic 指令所使用到的引导方法 (Bootstrap Method)、引导方法使用到动态调用名称(Dynamic Invocation Name)、参 数和请求返回类型、以及可以选择性的附加被称为静态参数(Static Arguments)的常量序列。</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>CONSTANT_MethodType_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u2 descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l><span>CONSTANT_InvokeDynamic_info </span><span>{</span></span>
+<span class=giallo-l><span>    u1 tag</span><span>;</span></span>
+<span class=giallo-l><span>    u2 bootstrap_method_attr_index</span><span>;</span></span>
+<span class=giallo-l><span>    u2 name_and_type_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>bootstrap_method_attr_index</p> <p>bootstrap_method_attr_index 项的值必须是对当前 Class 文件中引导方法表的 bootstrap_methods[]数组的有效索引。</p><li><p>name_and_type_index</p> <p>name_and_type_index项的值必须是对当前常量池的有效索引，常量池在该索引处的 项必须是 CONSTANT_NameAndType_info结构，表示方法名和方法描述符</p><li><p>解析代码：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> CONSTANT_InvokeDynamic_info</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> CPInfo</span><span> {</span></span>
+<span class=giallo-l><span> </span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> bootstrap_method_attr_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> name_and_type_index</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> CONSTANT_InvokeDynamic_info</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>ConstantPoolType</span><span>.</span><span class=z-l-3>CONSTANT_InvokeDynamic</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		bootstrap_method_attr_index </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		name_and_type_index </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre></ul> <p>经过上面的解读，我们可以写常量池解析的代码了</p> <ol><li>根据tag进入不同的构造函数<li>有一个公共的基类cp_info</ol> <p>我们可以使用最简单的switch-case的形式来写：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> ConstantPool</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> CPInfo</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> cpInfos</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> count</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> ConstantPool</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> count</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> Exception</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>count</span><span class=z-d-8> =</span><span> count</span><span>;</span></span>
+<span class=giallo-l><span>		cpInfos </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-8 z-d-8"> CPInfo</span><span>[</span><span>count</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">		init</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-8 z-d-8"> void</span><span class="z-l-9 z-d-6"> init</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> Exception</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 1</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span> count</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">			int</span><span class=z-l-3> tag</span><span class=z-d-8> =</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readByte</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>			System</span><span>.</span><span class=z-l-3>out</span><span>.</span><span class="z-l-9 z-d-6">println</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">tag:</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> +</span><span> tag</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			switch</span><span> (</span><span>tag</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Utf8</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Utf8_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Integer</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Integer_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Float</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Float_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Long</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Long_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>					i</span><span class=z-d-8>++</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Double</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Double_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>					i</span><span class=z-d-8>++</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_String</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_String_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Fieldref</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Fieldref_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span>				</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Methodref</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Methodref_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_InterfaceMethodref</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_InterfaceMethodref_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_NameAndType</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_NameAndType_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_Class</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_Class_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_MethodHandle</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_MethodHandle_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_MethodType</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_MethodType_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				case</span><span> CONSTANT_InvokeDynamic</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span>					cpInfos</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> CONSTANT_InvokeDynamic_info</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					break</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				default</span><span class="z-l-13 z-d-8">:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">					throw</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> Exception</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">未实现的类型i：</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> +</span><span> i </span><span class=z-d-8>+</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">,tag:</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> +</span><span> tag</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span>				</span></span>
+<span class=giallo-l><span>			}</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <hr> <h4 id=fang-wen-biao-ji><a aria-label="Anchor link for: fang-wen-biao-ji" class=zola-anchor href=#fang-wen-biao-ji>访问标记</a></h4> <p>在访问限定的修饰符中，有<code>public,private</code>等限定修饰词,标记和修饰符对应的关系如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> AccessFlags</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_PUBLIC</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0001</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner, field, method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_PRIVATE</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0002</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">        inner, field, method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_PROTECTED</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0004</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">        inner, field, method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_STATIC</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0008</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">        inner, field, method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_FINAL</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0010</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner, field, method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_SUPER</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0020</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_SYNCHRONIZED</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0020</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">                      method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_VOLATILE</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0040</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">               field</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_BRIDGE</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0040</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">                      method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_TRANSIENT</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0080</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">               field</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_VARARGS</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0080</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">                      method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_NATIVE</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0100</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">                      method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_INTERFACE</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0200</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_ABSTRACT</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0400</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner,        method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_STRICT</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x0800</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">                      method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_SYNTHETIC</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x1000</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner, field, method</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_ANNOTATION</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x2000</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_ENUM</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x4000</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class, inner, field</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_MANDATED</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x8000</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4">                          method parameter</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> ACC_MODULE</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0x8000</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> class</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>我们可以简单的使用读取无符号的整型来获取对应的访问标记,我们在类ClassParseInfo加一个access_flag字段：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">private</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> access_flag</span><span>;</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>access_flag</span><span class=z-d-8>=</span><span class=z-l-3>cr</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span></code></pre> <p>得到数值为<code>0x00021</code>。分别与上面的类型做<code>&</code>运算，得到访问的标记ACC_PUBLIC<code>,</code>ACC_SUPER`</p> <hr> <h4 id=lei-suo-yin-he-fu-lei-suo-yin><a aria-label="Anchor link for: lei-suo-yin-he-fu-lei-suo-yin" class=zola-anchor href=#lei-suo-yin-he-fu-lei-suo-yin>类索引和父类索引</a></h4> <p>类索引是指当前类的在常量池中对应的位置，索引对应的位置一定是<code>CONSTANT_Class_info</code></p> <p>父类索引是当前类父类对应的位置，如果当前类有父类，则会显示当前的类在常量池的所以。如果没有父类，也会有一个基本的父类<code>Object</code>.</p> <p>ClassParseInfo再加两个字段：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> this_class</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> super_class</span><span>;</span></span></code></pre> <p>对应的解析代码：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>this_class </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>super_class </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span></code></pre> <p>得到的值是4和5。我们根据索引查到对应的值为两个<code>CONSTANT_Class_info</code>数据：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">tag</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">:</span><span class="z-l-7 z-d-2">7</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">name_index</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">:</span><span class="z-l-7 z-d-2">28</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">tag</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">:</span><span class="z-l-7 z-d-2">7</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">name_index</span><span class="z-l-12 z-d-5">"</span><span class="z-l-13 z-d-8">:</span><span class="z-l-7 z-d-2">29</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>查看28，29对应的数据，分别为<code>  org/rz/AddMain</code>和<code> java/lang/Object</code>：</p> <p><img alt=class decoding=async loading=lazy src=/img/jvm/07.png></p> <hr> <h4 id=jie-kou-de-shu-liang-he-jie-kou><a aria-label="Anchor link for: jie-kou-de-shu-liang-he-jie-kou" class=zola-anchor href=#jie-kou-de-shu-liang-he-jie-kou>接口的数量和接口</a></h4> <p>demo中的接口的数量为0,所以我们不用获取interface.</p> <hr> <h4 id=zi-duan><a aria-label="Anchor link for: zi-duan" class=zola-anchor href=#zi-duan>字段</a></h4> <p>每个字段(Field)都由 field_info 结构所定义，在同一个 Class 文件中，不会有两个字 段同时具有相同的字段名和描述符。</p> <p>field_info 结构格式如下:</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>field_info </span><span>{</span></span>
+<span class=giallo-l><span>    u2 access_flags</span><span>;</span></span>
+<span class=giallo-l><span>    u2 name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u2 descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>    u2 attributes_count</span><span>;</span></span>
+<span class=giallo-l><span>    attribute_info attributes</span><span>[</span><span>attributes_count</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>access_flags</p> <p>access_flags 项的值是用于定义字段被访问权限和基础属性的掩码标志。</p> <p>具体的类型如下：</p></ul> <table><thead><tr><th>标记名<th>值<th>说明<tbody><tr><td>ACC_PUBLIC<td>0x0001<td>public，表示字段可以从任何包访问。<tr><td>ACC_PRIVATE<td>0x0002<td>private，表示字段仅能该类自身调用。<tr><td>ACC_PROTECTED<td>0x0004<td>protected，表示字段可以被子类调用。<tr><td>ACC_STATIC<td>0x0008<td>static，表示静态字段。<tr><td>ACC_FINAL<td>0x0010<td>final，表示字段定义后值无法修改<tr><td>ACC_VOLATILE<td>0x0040<td>volatile，表示字段是易变的。<tr><td>ACC_TRANSIENT<td>0x0080<td>transient，表示字段不会被序列化。<tr><td>ACC_SYNTHETIC<td>0x1000<td>表示字段由编译器自动产生。<tr><td>ACC_ENUM<td>0x4000<td>enum，表示字段为枚举类型。</table> <ul><li>name_index name_index 项的值必须是对常量池的一个有效索引。常量池在该索引处的项必须是 CONSTANT_Utf8_info结构，表示一个有效的字段的非全限定名。<li>descriptor_index descriptor_index 项的值必须是对常量池的一个有效索引。常量池在该索引处的项必 须是 CONSTANT_Utf8_info结构，表示一个有效的字段的描述符。<li>attributes_count attributes_count 的项的值表示当前字段的附加属性的数量。<li>attributes[] attributes 表的每一个成员的值必须是 attribute结构（后续会单独讨论）</ul> <hr> <h4 id=fang-fa><a aria-label="Anchor link for: fang-fa" class=zola-anchor href=#fang-fa>方法</a></h4> <p>所有方法(Method)，包括实例初始化方法和类初始化方法在内，都由 method_info 结构所定义。在一个 Class 文件中，不会有两个方法同时具有相同的方法名和描述符。</p> <p>method_info 结构格式如下:</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>method_info </span><span>{</span></span>
+<span class=giallo-l><span>    u2 access_flags</span><span>;</span></span>
+<span class=giallo-l><span>    u2 name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u2 descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>    u2 attributes_count</span><span>;</span></span>
+<span class=giallo-l><span>    attribute_info attributes</span><span>[</span><span>attributes_count</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>access_flags</p> <p>access_flags 项的值是用于定义当前方法的访问权限和基本属性的掩码标志.具体标记如下：</p></ul> <table><thead><tr><th>标记名<th>值<th>说明<tbody><tr><td>ACC_PUBLIC<td>0x0001<td>public，方法可以从包外访问<tr><td>ACC_PRIVATE<td>0x0002<td>private，方法只能本类中访问<tr><td>ACC_PROTECTED<td>0x0004<td>protected，方法在自身和子类可以访问<tr><td>ACC_STATIC<td>0x0008<td>static，静态方法<tr><td>ACC_FINAL<td>0x0010<td>final，方法不能被重写(覆盖)<tr><td>ACC_SYNCHRONIZED<td>0x0020<td>synchronized，方法由管程同步<tr><td>ACC_BRIDGE<td>0x0040<td>bridge，方法由编译器产生<tr><td>ACC_VARARGS<td>0x0080<td>表示方法带有变长参数<tr><td>ACC_NATIVE<td>0x0100<td>native，方法引用非 java 语言的本地方法<tr><td>ACC_ABSTRACT<td>0x0400<td>abstract，方法没有具体实现<tr><td>ACC_STRICT<td>0x0800<td>strictfp，方法使用 FP-strict 浮点格式<tr><td>ACC_SYNTHETIC<td>0x1000<td>方法在源文件中不出现，由编译器产生</table> <ul><li><p>name_index name_index 项的值必须是对常量池的一个有效索引。常量池在该索引处的项必须是 CONSTANT_Utf8_info结构，它要么表示初始化方法的名字(<init>或 <clinit>)，要么表示一个方法的有效的非全限定名 <li><p>descriptor_index descriptor_index 项的值必须是对常量池的一个有效索引。常量池在该索引处的项必 须是 CONSTANT_Utf8_info结构，表示一个有效的方法的描述符</p></li> <li><p>attributes_count 表示附加属性的数量</p></li> <li><p>attributes[]</p> <p>与字段附加属性一致。</p></li> <hr> <h4 id=shu-xing><a aria-label="Anchor link for: shu-xing" class=zola-anchor href=#shu-xing>属性</a></h4> <p>属性在 Class 文件格式中的 ClassFile结构、field_info结构，method_info结构和 Code_attribute结构都有使用，所有属性的通用格式如下:</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>attribute_info </span><span>{</span></span>
+<span class=giallo-l><span>    u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>    u1 info</span><span>[</span><span>attribute_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>其中attribute_name_index代表当前属性在常量池中的索引，我们获得对应的名称后，可以匹配到对应类型的属性。属性的类型主要有：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> AttributeType</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> AnnotationDefault</span><span class=z-d-8>        =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">AnnotationDefault</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> BootstrapMethods</span><span class=z-d-8>         =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">BootstrapMethods</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> CharacterRangeTable</span><span class=z-d-8>      =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">CharacterRangeTable</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Code</span><span class=z-d-8>                     =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Code</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> ConstantValue</span><span class=z-d-8>            =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">ConstantValue</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> CompilationID</span><span class=z-d-8>            =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">CompilationID</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Deprecated</span><span class=z-d-8>               =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Deprecated</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> EnclosingMethod</span><span class=z-d-8>          =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">EnclosingMethod</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Exceptions</span><span class=z-d-8>               =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Exceptions</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> InnerClasses</span><span class=z-d-8>             =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">InnerClasses</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> LineNumberTable</span><span class=z-d-8>          =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">LineNumberTable</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> LocalVariableTable</span><span class=z-d-8>       =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">LocalVariableTable</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> LocalVariableTypeTable</span><span class=z-d-8>   =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">LocalVariableTypeTable</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> MethodParameters</span><span class=z-d-8>         =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">MethodParameters</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Module</span><span class=z-d-8>                   =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Module</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> ModuleHashes</span><span class=z-d-8>             =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">ModuleHashes</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> ModuleMainClass</span><span class=z-d-8>          =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">ModuleMainClass</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> ModulePackages</span><span class=z-d-8>           =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">ModulePackages</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> ModuleResolution</span><span class=z-d-8>         =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">ModuleResolution</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> ModuleTarget</span><span class=z-d-8>             =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">ModuleTarget</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> NestHost</span><span class=z-d-8>                 =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">NestHost</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> NestMembers</span><span class=z-d-8>              =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">NestMembers</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Record</span><span class=z-d-8>                   =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Record</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> RuntimeVisibleAnnotations</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RuntimeVisibleAnnotations</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> RuntimeInvisibleAnnotations</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RuntimeInvisibleAnnotations</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> RuntimeVisibleParameterAnnotations</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RuntimeVisibleParameterAnnotations</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> RuntimeInvisibleParameterAnnotations</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RuntimeInvisibleParameterAnnotations</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> RuntimeVisibleTypeAnnotations</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RuntimeVisibleTypeAnnotations</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> RuntimeInvisibleTypeAnnotations</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RuntimeInvisibleTypeAnnotations</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Signature</span><span class=z-d-8>                =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Signature</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> SourceDebugExtension</span><span class=z-d-8>     =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">SourceDebugExtension</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> SourceFile</span><span class=z-d-8>               =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">SourceFile</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> SourceID</span><span class=z-d-8>                 =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">SourceID</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> StackMap</span><span class=z-d-8>                 =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">StackMap</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> StackMapTable</span><span class=z-d-8>            =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">StackMapTable</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> Synthetic</span><span class=z-d-8>                =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Synthetic</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre> <p>上面的这么多类型，我们只需要挑几个比较常用的重点说下，至于完整的可以参考JVM规范。</p> <h5 id=constantvalue-shu-xing><a aria-label="Anchor link for: constantvalue-shu-xing" class=zola-anchor href=#constantvalue-shu-xing><strong>ConstantValue 属性</strong></a></h5> <p>ConstantValue 属性表示一个常量字段的值。 具体的数据结构如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>ConstantValue_attribute </span><span>{</span></span>
+<span class=giallo-l><span>    u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>    u2 constantvalue_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>attribute_name_index</p> <p>attribute_name_index 项的值，必须是一个对常量池的有效索引。</p><li><p>attribute_length ConstantValue_attribute 结构的 attribute_length 项的值固定为 2。</p><li><p>constantvalue_index constantvalue_index 项的值的索引。常量池在该索引处 的项给出该属性表示的常量值。constantvalue_index的类型一共分为下面几种：</p></ul> <table><thead><tr><th>字段类型<th>项类型<tbody><tr><td>long<td>CONSTANT_Long<tr><td>float<td>CONSTANT_Float<tr><td>double<td>CONSTANT_Double<tr><td>int,short,char,byte,boolean<td>CONSTANT_Integer<tr><td>String<td>CONSTANT_String</table> <ul><li><p>对应的解析代码如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> ConstantValue_attribute</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> Attribute</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> constantvalue_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> constantvalue</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> ConstantValue_attribute</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> attribute_index</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span>ConstantValue</span><span>,</span><span> attribute_index</span><span>,</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		constantvalue_index </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre></ul> <h5 id=codeshu-xing><a aria-label="Anchor link for: codeshu-xing" class=zola-anchor href=#codeshu-xing>Code属性</a></h5> <p>Code 属性是一个变长属性，位于 method_info结构的属性表,记录的方法的字节码指令及相关辅助信息。code的结构如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>Code_attribute </span><span>{</span></span>
+<span class=giallo-l><span>u2 attribute_name_index</span><span>;</span><span> u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>u2 max_stack</span><span>;</span></span>
+<span class=giallo-l><span>u2 max_locals</span><span>;</span></span>
+<span class=giallo-l><span>u4 code_length</span><span>;</span></span>
+<span class=giallo-l><span>u1 code</span><span>[</span><span>code_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>u2 exception_table_length</span><span>;</span><span> </span></span>
+<span class=giallo-l><span>{</span><span> </span></span>
+<span class=giallo-l><span>   u2 start_pc</span><span>;</span></span>
+<span class=giallo-l><span>   u2 end_pc</span><span>;</span></span>
+<span class=giallo-l><span>   u2 handler_pc</span><span>;</span></span>
+<span class=giallo-l><span>   u2 catch_type</span><span>;</span></span>
+<span class=giallo-l><span> }</span><span> </span></span>
+<span class=giallo-l><span> exception_table</span><span>[</span><span>exception_table_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span> u2 attributes_count</span><span>;</span></span>
+<span class=giallo-l><span> attribute_info attributes</span><span>[</span><span>attributes_count</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>code 中有几个需要注意的属性如下：</p> <ul><li><p>max_stack max_stack 项的值给出了当前方法的操作数栈在运行执行的任何时间点的最大深度</p><li><p>max_locals max_locals 项的值给出了分配在当前方法引用的局部变量表中的局部变量个数，包括 调用此方法时用于传递参数的局部变量。 long 和 double 型的局部变量的最大索引是 max_locals-2，其它类型的局部变量的 最大索引是 max_locals-1.</p> <p>max_stack和max_locals在编译期就已经能够确定了。</p><li><p>attribute_info</p> <p>attribute_info是code属性的属性。可以出现在 Code 属性的属性表中的成员只能是 LineNumberTable，LocalVariableTable，LocalVariableTypeTable和StackMapTable</p><li><p>解析代码：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> Code_attribute</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> Attribute</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> max_stack</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> max_locals</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> code_length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> exception_table_length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> attributes_count</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> byte</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> code</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> byte</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> paraCode</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> Opcode</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> opcodeArr</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> ExceptionTable</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> exceptionTables</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> Attribute</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> attributes</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> Code_attribute</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> attrTag</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> Exception</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span class=z-l-3>AttributeType</span><span>.</span><span class=z-l-3>Code</span><span>,</span><span> attrTag</span><span>,</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		max_stack </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		max_locals </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		code_length </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>code_length </span><span class=z-d-8>></span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>			code </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-8 z-d-8"> byte</span><span>[</span><span>code_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>			cursor</span><span>.</span><span class="z-l-9 z-d-6">readFully</span><span>(</span><span>code</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>			opcodeArr </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-8 z-d-8"> Opcode</span><span>[</span><span>code_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>			paraCode</span><span class=z-d-8>=</span><span class="z-l-13 z-d-8">new</span><span class="z-l-8 z-d-8"> byte</span><span>[</span><span>code_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">		int</span><span class=z-l-3> index</span><span class=z-d-8>=</span><span class="z-l-7 z-d-2">0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">		int</span><span class=z-l-3> paraIndex</span><span class=z-d-8>=</span><span class="z-l-7 z-d-2">0</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span> code_length</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">			byte</span><span class=z-l-3> bCode</span><span class=z-d-8> =</span><span> code</span><span>[</span><span>i</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>			Opcode</span><span class=z-l-3> opcode</span><span class=z-d-8> =</span><span class=z-l-3> Opcode</span><span>.</span><span class="z-l-9 z-d-6">valueOf</span><span>(</span><span class=z-l-3>Byte</span><span>.</span><span class="z-l-9 z-d-6">toUnsignedInt</span><span>(</span><span>bCode</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>			opcodeArr</span><span>[</span><span>index</span><span class=z-d-8>++</span><span>]</span><span class=z-d-8> =</span><span> opcode</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			if</span><span>(</span><span class=z-l-3>opcode</span><span>.</span><span class=z-l-3>operandCount</span><span class=z-d-8>></span><span class="z-l-7 z-d-2">0</span><span>)</span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">				for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> j</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> j </span><span class=z-d-8>&lt;</span><span class=z-l-3> opcode</span><span>.</span><span class=z-l-3>operandCount</span><span>;</span><span> j</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>					paraCode</span><span>[</span><span>paraIndex</span><span class=z-d-8>++</span><span>]</span><span class=z-d-8>=</span><span>code</span><span>[</span><span>i</span><span class=z-d-8>+</span><span>j</span><span class=z-d-8>+</span><span class="z-l-7 z-d-2">1</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>				}</span></span>
+<span class=giallo-l><span>			}</span></span>
+<span class=giallo-l><span>			i </span><span class=z-d-8>+=</span><span class=z-l-3> opcode</span><span>.</span><span class=z-l-3>operandCount</span><span>;</span></span>
+<span class=giallo-l><span>			</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span> </span></span>
+<span class=giallo-l><span>		exception_table_length </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>exception_table_length </span><span class=z-d-8>></span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>			exceptionTables </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-8 z-d-8"> ExceptionTable</span><span>[</span><span>exception_table_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span> exception_table_length</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> start_pc</span><span class=z-d-8> =</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> end_pc</span><span class=z-d-8> =</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> handler_pc</span><span class=z-d-8> =</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> catch_type</span><span class=z-d-8> =</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">				this</span><span>.</span><span class=z-l-3>exceptionTables</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> ExceptionTable</span><span>(</span><span>start_pc</span><span>,</span><span> end_pc</span><span>,</span><span> handler_pc</span><span>,</span><span> catch_type</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>			}</span></span>
+<span class=giallo-l><span>			</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span>		attributes_count </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>attributes_count </span><span class=z-d-8>></span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>			attributes </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-8 z-d-8"> Attribute</span><span>[</span><span>attributes_count</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span> attributes_count</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-8>				Attribute</span><span class=z-l-3> attribute</span><span class=z-d-8> =</span><span class=z-l-3> AttributeFactory</span><span>.</span><span class="z-l-9 z-d-6">create</span><span>(</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>				attributes</span><span>[</span><span>i</span><span>]</span><span class=z-d-8> =</span><span> attribute</span><span>;</span></span>
+<span class=giallo-l><span>			}</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><li><p>code属性解析完成后是一个16进制的数字，这时候就需要对应的指令来映射出对应的代码。 例如:<code>0x03-->iconst_0</code> ，很多指令后面还会跟上几位<code>参数</code>，如<code>if_icmpeq</code>，后面的两位都是参数。</p></ul> <h5 id=stackmaptable><a aria-label="Anchor link for: stackmaptable" class=zola-anchor href=#stackmaptable>StackMapTable</a></h5> <p>StackMapTable属性主要用于字节码的验证，是类型检测器(Type Checker)会检查和处理目标方法的局部变量和操作数栈所需要的类型。 对于我们运行字节码作用不大，我们知道能正常解析出属性即可，对应的数据结构如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>StackMapTable_attribute </span><span>{</span></span>
+<span class=giallo-l><span>    u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>    u2 number_of_entries</span><span>;</span></span>
+<span class=giallo-l><span>    stack_map_frame entries</span><span>[</span><span>number_of_entries</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>其中比较复杂的stack_map_frame这个还有很多数据接口，此处不一一列举，后面直接贴出解析代码：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> StackMapTable_attribute</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> Attribute</span></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> attribute_length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> number_of_entries</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> StackMapFrame</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> stackMapFrames</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> StackMapTable_attribute</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>,</span><span class="z-l-8 z-d-8">int</span><span class="z-l-3 z-d-10"> attrTag</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span>StackMapTable</span><span>,</span><span> attrTag</span><span>,</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		number_of_entries </span><span class=z-d-8>=</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">		//</span><span class="z-l-5 z-d-4">todo:此处还不知道到怎么转换</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">		//</span><span class="z-l-5 z-d-4">		String intNext = cusor.getHexNext(attribute_length-2);</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>number_of_entries </span><span class=z-d-8>></span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>			stackMapFrames </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-8 z-d-8"> StackMapFrame</span><span>[</span><span>number_of_entries</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span> number_of_entries</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				short</span><span class=z-l-3> frameType</span><span class=z-d-8> =</span><span>(</span><span class="z-l-8 z-d-8">short</span><span>)</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedByte</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-8>				StackMapFrame</span><span class=z-l-3> stack_map_frame</span><span class=z-d-8> =</span><span class=z-l-3> FrameFactory</span><span>.</span><span class="z-l-9 z-d-6">create</span><span>(</span><span>frameType</span><span>,</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>				stackMapFrames</span><span>[</span><span>i</span><span>]</span><span class=z-d-8>=</span><span>stack_map_frame</span><span>;</span></span>
+<span class=giallo-l><span>			}</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> FrameFactory</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> static</span><span class=z-l-8> StackMapFrame</span><span class="z-l-9 z-d-6"> create</span><span>(</span><span class="z-l-8 z-d-8">short</span><span class="z-l-3 z-d-10"> frameType</span><span>,</span><span class=z-l-8> ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>frameType </span><span class=z-d-8>&lt;=</span><span class="z-l-7 z-d-2"> 63</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> SameFrame</span><span>(</span><span>frameType</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>frameType </span><span class=z-d-8>&lt;=</span><span class="z-l-7 z-d-2"> 127</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> SameLocals1StackItemFrame</span><span>(</span><span>frameType</span><span>,</span><span> cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>frameType </span><span class=z-d-8>==</span><span class="z-l-7 z-d-2"> 247</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> SameLocals1StackItemFrameExtend</span><span>(</span><span>frameType</span><span>,</span><span> cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>frameType </span><span class=z-d-8>>=</span><span class="z-l-7 z-d-2"> 248</span><span class=z-d-8> &&</span><span> frameType </span><span class=z-d-8>&lt;=</span><span class="z-l-7 z-d-2"> 250</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> ChopFrame</span><span>(</span><span>frameType</span><span>,</span><span> cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span>(</span><span>frameType</span><span class=z-d-8>==</span><span class="z-l-7 z-d-2">251</span><span>)</span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> SameFrameExtended</span><span>(</span><span>frameType</span><span>,</span><span>cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>frameType </span><span class=z-d-8>>=</span><span class="z-l-7 z-d-2">252</span><span class=z-d-8> &&</span><span> frameType </span><span class=z-d-8>&lt;=</span><span class="z-l-7 z-d-2"> 254</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> AppendFrame</span><span>(</span><span>frameType</span><span>,</span><span> cursor</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		return</span><span class="z-l-13 z-d-8"> new</span><span class="z-l-9 z-d-6"> UndefineFrame</span><span>(</span><span>frameType</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><h5 id=exceptions-shu-xing><a aria-label="Anchor link for: exceptions-shu-xing" class=zola-anchor href=#exceptions-shu-xing>Exceptions 属性</a></h5> <p>Exceptions 属性指出了一个方法需要检查的可能抛出的异常。一个 method_info 结构中最多只能有一个 Exceptions 属性。</p> <p>Exceptions 属性格式如下:</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>Exceptions_attribute </span><span>{</span></span>
+<span class=giallo-l><span>    u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>    u2 number_of_exceptions</span><span>;</span></span>
+<span class=giallo-l><span>    u2 exception_index_table</span><span>[</span><span>number_of_exceptions</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li>attribute_length</ul> <p>attribute_length 项的值给出了当前属性的长度，不包括开始的 6 个字节。</p> <ul><li><p>number_of_exceptions</p> <p>number_of_exceptions 项的值给出了 exception_index_table[]数组中成员的数量。</p><li><p>exception_index_table[]</p> <p>exception_index_table[]数组的每个成员的值都必须是对常量池的有效索引。常量 池在这些索引处的成员必须都是 CONSTANT_Class_info结构，表示这个 方法声明要抛出的异常的类的类型。</p> <p>一个方法如果要抛出异常，必须至少满足下列三个条件中的一个:</p> <ul><li>要抛出的是 RuntimeException 或其子类的实例。<li>要抛出的是 Error 或其子类的实例。<li>要抛出的是在 exception_index_table[]数组中申明的异常类或其子类的实例。 这些要求没有在 Java 虚拟机中进行强制检查，它们只在编译时进行强制检查</ul></ul> <h5 id=sourcefileshu-xing><a aria-label="Anchor link for: sourcefileshu-xing" class=zola-anchor href=#sourcefileshu-xing>SourceFile属性</a></h5> <p>SourceFile属性表示当前类的源码路径，具体结构如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>SourceFile_attribute </span><span>{</span></span>
+<span class=giallo-l><span>    u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>    u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>    u2 sourcefile_index</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>在上面的Javap命令中有体现：<code>SourceFile: "AddMain.java"</code>,此处不再赘述。具体解析的代码如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> SourceFile_attribute</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> Attribute</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> SourceFile_attribute</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cursor</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> attrTag</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span>SourceFile</span><span>,</span><span> attrTag</span><span>,</span><span class=z-l-3> cursor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre><h5 id=linenumbertableshu-xing><a aria-label="Anchor link for: linenumbertableshu-xing" class=zola-anchor href=#linenumbertableshu-xing>LineNumberTable属性</a></h5> <p>LineNumberTable 属性是可选变长属性，位于 Code结构的属性表。它被调试器用于确定源文件中行号表示的内容在 Java 虚拟机的 code[]数组中对应的部分。</p> <p>在 Code 属性 的属性表中，LineNumberTable 属性可以按照任意顺序出现，此外，多个 LineNumberTable 属性可以共同表示一个行号在源文件中表示的内容，即 LineNumberTable 属性不需要与源文件 的行一一对应。</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>LineNumberTable_attribute </span><span>{</span></span>
+<span class=giallo-l><span>u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>u2 line_number_table_length</span><span>;</span><span> </span></span>
+<span class=giallo-l><span>  {</span></span>
+<span class=giallo-l><span>         u2 start_pc</span><span>;</span></span>
+<span class=giallo-l><span>         u2 line_number</span><span>;</span></span>
+<span class=giallo-l><span>    }</span><span> </span></span>
+<span class=giallo-l><span> line_number_table</span><span>[</span><span>line_number_table_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <ul><li><p>line_number_table[]</p> <p>line_number_table[]数组的每个成员都表明源文件中行号的变化在 code[]数组中 都会有对应的标记点。line_number_table 的每个成员都具有如下两项:</p> <ul><li>start_pc</ul> <p>start_pc 项的值必须是 code[]数组的一个索引，code[]数组在该索引处的字符 表示源文件中新的行的起点。start_pc 项的值必须小于当前 LineNumberTable 属性所在的 Code 属性的 code_length 项的值。</p> <ul><li>line_number line_number 项的值必须与源文件的行数相匹配。</ul></ul> <h5 id=localvariabletableshu-xing><a aria-label="Anchor link for: localvariabletableshu-xing" class=zola-anchor href=#localvariabletableshu-xing>LocalVariableTable属性</a></h5> <p>被调试器用于确定方法在执行过程中局部变量的信息。具体的结构如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span>LocalVariableTable_attribute </span><span>{</span></span>
+<span class=giallo-l><span>u2 attribute_name_index</span><span>;</span></span>
+<span class=giallo-l><span>u4 attribute_length</span><span>;</span></span>
+<span class=giallo-l><span>u2 local_variable_table_length</span><span>;</span><span> </span></span>
+<span class=giallo-l><span>  {</span><span> </span></span>
+<span class=giallo-l><span>        u2 start_pc</span><span>;</span></span>
+<span class=giallo-l><span>        u2 length</span><span>;</span></span>
+<span class=giallo-l><span>        u2 name_index</span><span>;</span></span>
+<span class=giallo-l><span>        u2 descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span>        u2 index</span><span>;</span></span>
+<span class=giallo-l><span>    }</span><span> </span></span>
+<span class=giallo-l><span>  local_variable_table</span><span>[</span><span>local_variable_table_length</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre> <p>local_variable_type_table[]数组的每一个成员表示一个局部变量的值在 code[] 数组中的偏移量范围</p> <ul><li><p>local_variable_type_table[]</p> <p>local_variable_table[]数组的每一个成员表示一个局部变量的值在 code[] 数组中的偏移量范围。它同时也是用于从当前帧的局部变量表找出所需的局部变量的索引</p></ul> <p>具体的解析代码如下：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">public</span><span class="z-l-2 z-d-8"> class</span><span class="z-l-8 z-d-10"> LocalVariableTable_attribute</span><span class="z-l-2 z-d-8"> extends</span><span class="z-l-8 z-d-2"> Attribute</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> attribute_length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> local_variable_table_length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class=z-l-8> List</span><span class=z-d-10>&lt;</span><span class="z-l-8 z-d-8">local_variable_table</span><span class=z-d-10>></span><span class=z-l-3> local_variable_tables</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> LocalVariableTable_attribute</span><span>(</span><span class=z-l-8>ClassReadCursor</span><span class="z-l-3 z-d-10"> cusor</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> attrTag</span><span>)</span><span class="z-l-2 z-d-8"> throws</span><span class=z-l-8> IOException</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		super</span><span>(</span><span>LocalVariableTable</span><span>,</span><span> attrTag</span><span>,</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readInt</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>		local_variable_table_length </span><span class=z-d-8>=</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">		if</span><span> (</span><span>local_variable_table_length </span><span class=z-d-8>></span><span class="z-l-7 z-d-2"> 0</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span>			local_variable_tables </span><span class=z-d-8>=</span><span class="z-l-13 z-d-8"> new</span><span class=z-l-8> ArrayList</span><span>&lt;</span><span>></span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">			for</span><span> (</span><span class="z-l-8 z-d-8">int</span><span class=z-l-3> i</span><span class=z-d-8> =</span><span class="z-l-7 z-d-2"> 0</span><span>;</span><span> i </span><span class=z-d-8>&lt;</span><span> local_variable_table_length</span><span>;</span><span> i</span><span class=z-d-8>++</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> start_pc</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> length</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> name_index</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> descriptor_index</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-8">				int</span><span class=z-l-3> index</span><span class=z-d-8> =</span><span class=z-l-3> cusor</span><span>.</span><span class="z-l-9 z-d-6">readUnsignedShort</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>				local_variable_tables</span><span>.</span><span class="z-l-9 z-d-6">add</span><span>(</span><span class="z-l-13 z-d-8">new</span><span class="z-l-9 z-d-6"> local_variable_table</span><span>(</span><span>start_pc</span><span>,</span><span> length</span><span>,</span><span> name_index</span><span>,</span><span> descriptor_index</span><span>,</span><span> index</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>			}</span></span>
+<span class=giallo-l><span>		}</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">class</span><span class="z-l-8 z-d-10"> local_variable_table</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> start_pc</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> name_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	private</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> index</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-9 z-d-6"> local_variable_table</span><span>(</span><span class="z-l-8 z-d-8">int</span><span class="z-l-3 z-d-10"> start_pc</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> length</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> name_index</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> descriptor_index</span><span>,</span><span class="z-l-8 z-d-8"> int</span><span class="z-l-3 z-d-10"> index</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>start_pc</span><span class=z-d-8> =</span><span> start_pc</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>length</span><span class=z-d-8> =</span><span> length</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>name_index</span><span class=z-d-8> =</span><span> name_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>descriptor_index</span><span class=z-d-8> =</span><span> descriptor_index</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">		this</span><span>.</span><span class=z-l-3>index</span><span class=z-d-8> =</span><span> index</span><span>;</span></span>
+<span class=giallo-l><span>	}</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span></code></pre> <hr> <p>对于上面的字段，方法和属性的解析，我们对ClassParseInfo再增加几个字段，变成：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-2 z-d-8">  public</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> String</span><span class=z-l-3> magic</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> minor_version</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> major_version</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> constantCount</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> ConstantPool</span><span class=z-l-3> constant_pool</span><span>;</span></span>
+<span class=giallo-l><span>	</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class=z-l-8> AccessFlags</span><span class=z-l-3> access_flags</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> this_class</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> super_class</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> interfaces</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> Field</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> fields</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> Method</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> methods</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> int</span><span class=z-l-3> attributeCount</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">	public</span><span class="z-l-2 z-d-8"> final</span><span class="z-l-8 z-d-8"> Attribute</span><span class=z-d-10>[</span><span class=z-d-10>]</span><span class=z-l-3> attributes</span><span>;</span></span></code></pre> <hr> <h3 id=jvmde-yun-xing><a aria-label="Anchor link for: jvmde-yun-xing" class=zola-anchor href=#jvmde-yun-xing>JVM的运行</a></h3> <p>Java字节码的文件我们已经解析完了，首先看下我们解析出来方法的指令：</p> <pre class="giallo z-l-code z-d-code"><code data-lang=java><span class=giallo-l><span class="z-l-7 z-d-2">0</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">iconst_1</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">1</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">istore_1</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">2</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">iconst_2</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">3</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">istore_2</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">4</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">iload_1</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">5</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">iload_2</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">6</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">iadd</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">7</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">istore_3</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">8</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">getstatic</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">9</span><span class="z-l-12 z-d-5">  "</span><span class="z-l-12 z-d-5">iload_3</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">10</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">invokevirtual</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">11</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">_return</span><span class="z-l-12 z-d-5">"</span></span></code></pre> <p>对比下javap指令生成的数据：</p> <p><img alt=javap decoding=async loading=lazy src=/img/jvm/08.png></p> <p>通过上面的操作，我们实现了对class文件的解析，并得到了常量池和JVM的相关指令。</p> <hr> <footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jvm/>JVM</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/java/>Java</a></div></footer> <nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/jvm-run/><span class=mr-1.5>‹</span><span>手写一个简单的 JVM（二）：模拟运行 JVM</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/cpu-high-dump/><span>服务器 CPU 居高不下：一次 Dump 排查历程</span><span class=ml-1.5>›</span></a></nav> <section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section> <style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style> <link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet> <style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style> <section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section> <script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script>  <footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer> <link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet> <script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script> <script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script> <script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script> <script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script> <script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script> <script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script> <script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script> 

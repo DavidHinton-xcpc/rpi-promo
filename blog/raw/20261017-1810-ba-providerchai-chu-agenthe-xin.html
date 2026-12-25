@@ -1,0 +1,537 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>Provider 不属于 Agent 核心：rpi 的分层理由与收益 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="Provider 不属于 Agent 核心：rpi 的分层理由与收益" property=og:title><meta content="一个 Rust 原生 Agent 运行时为什么要把供应商适配拆成契约 + 可替换实现：定位决定边界，边界决定收益。附每个决策的代价与当前未收敛之处。" name=description><meta content="一个 Rust 原生 Agent 运行时为什么要把供应商适配拆成契约 + 可替换实现：定位决定边界，边界决定收益。附每个决策的代价与当前未收敛之处。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/ rel=canonical><meta content=article property=og:type><meta content=2026-10-17T18:10:00+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=Rust property=article:tag><meta content=架构 property=article:tag><meta content=LLM property=article:tag><meta content=插件 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="Provider 不属于 Agent 核心：rpi 的分层理由与收益" name=twitter:title><meta content="一个 Rust 原生 Agent 运行时为什么要把供应商适配拆成契约 + 可替换实现：定位决定边界，边界决定收益。附每个决策的代价与当前未收敛之处。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Provider 不属于 Agent 核心：rpi 的分层理由与收益",
+  "description": "一个 Rust 原生 Agent 运行时为什么要把供应商适配拆成契约 + 可替换实现：定位决定边界，边界决定收益。附每个决策的代价与当前未收敛之处。",
+  "url": "https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-17T18:10:00+08:00",
+  "dateModified": "2026-10-17T18:10:00+08:00",
+  "keywords": "rpi, Rust, 架构, LLM, 插件",
+  "wordCount": 7654,
+  "timeRequired": "PT18M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "Provider 不属于 Agent 核心：rpi 的分层理由与收益", "item": "https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">Provider 不属于 Agent 核心：rpi 的分层理由与收益</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-17T18:10:00+08:00>2026年10月17日</time><span class=middot></span><time datetime=PT0H18M0S>18 分钟</time><span class=middot></span><span>7,654 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>#架构</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/llm/>#LLM</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/cha-jian/>#插件</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#ding-wei-jue-ding-bian-jie-shen-me-shi-he-xin-shen-me-shi-bian-jie-wai>定位决定边界：什么是核心，什么是边界外</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-shi-yi-fen-xie-yi-duo-ge-shen-fen-er-bu-shi-yi-ge-gong-ying-shang-yi-fen-shi-xian>为什么是"一份协议 + 多个身份"，而不是一个供应商一份实现</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-ping-ju-bi-xu-bang-zai-shen-fen-shang>为什么凭据必须绑在身份上</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-yong-c-abi-dong-tai-ku-er-bu-shi-zi-jin-cheng-huo-http>为什么用 C ABI 动态库，而不是子进程或 HTTP</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-liu-shi-yao-ding-yi-cheng-shi-jian-wei-yi-zhong-tai>为什么流式要定义成"事件 + 唯一终态"</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-yao-san-ceng-mu-lu-wei-shen-me-zhi-xing-shi-li-yao-bang-ding-ping-ju>为什么要三层目录，为什么执行实例要绑定凭据</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-tao-fen-ceng-huan-lai-liao-shen-me-jia-yi-ge-gong-ying-shang-yao-gai-na-yi-ceng>这套分层换来了什么：加一个供应商要改哪一层</a><li class=ps-0.5><a class="no-underline hover:underline" href=#hui-dao-ding-wei>回到定位</a></ul></details></nav><section><p>先把项目定位说清楚，否则"为什么这样分层"没有判断依据。<p><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>rpi</a> 是一个 Rust 原生的 coding-agent runtime，加一个建立在它之上的终端 agent。九个 crate 覆盖 provider 适配、可恢复的 agent 循环、工具、会话持久化、终端界面和一套稳定的插件 ABI；同一套代码支持三种用法：装成 <code>rpi</code> 命令直接用、作为 <code>rpi-agent</code> 库嵌进自己的进程、编译成 cdylib 插件去扩展全局 <code>rpi</code> 的每一次会话。<p>这个定位带来一个硬约束：<strong>同一份供应商适配代码，既要能在你自己的进程里以库的形式跑，也要能作为一个动态库被别人的 <code>rpi</code> 加载。</strong> 如果 provider 是 Agent 核心里的 <code>match provider { ... }</code>，第二种用法就不成立——插件没法修改宿主的核心分支。所以 provider 必须被拆成一个契约加若干可替换实现。<p>下面按"定位决定边界 → 每个决策的理由 → 换来的收益与代价 → 还没收敛的地方"讲一遍。对照的是 pi-rust 提交 <code>162d0dd</code>（分支 <code>feature-stream-porider</code>）；插件流式 provider 在这个提交里仍属 CHANGELOG 的 <code>[Unreleased]</code>，最近发布为 0.3.24。</p><span id=continue-reading></span><h2 id=ding-wei-jue-ding-bian-jie-shen-me-shi-he-xin-shen-me-shi-bian-jie-wai><a aria-label="Anchor link for: ding-wei-jue-ding-bian-jie-shen-me-shi-he-xin-shen-me-shi-bian-jie-wai" class=zola-anchor href=#ding-wei-jue-ding-bian-jie-shen-me-shi-he-xin-shen-me-shi-bian-jie-wai>定位决定边界：什么是核心，什么是边界外</a></h2><p>分层的判断标准可以很朴素：<strong>改这个东西，会不会影响所有调用方？</strong> 会，就属于核心；只影响某一个供应商，就属于边界外。<table><thead><tr><th>能力<th>归属<th>理由<tbody><tr><td>会话、工具循环、取消、事件<td>核心<td>每个 provider 都要走同一条调用路径<tr><td>消息与事件模型<td>核心<td>上层只消费统一文本、思考、工具调用、用量和结束事件<tr><td><code>Provider</code> 契约<td>核心（唯一 seam）<td>上层依赖它，而不是依赖某个供应商<tr><td>协议实现（请求构造、SSE 解析）<td>边界<td>一种协议一份实现，多个身份共用<tr><td>端点、凭据、模型目录<td>边界<td>每个身份各不相同<tr><td>流式实现、取消细节<td>边界<td>取决于供应商 API 和插件写法</table><div aria-label="Provider 架构图，窄屏可横向滚动" role=region style=overflow-x:auto tabindex=0><a href=/images/provider-split-boundaries/provider-architecture.svg> <img alt="rpi 核心契约与可替换 Provider：统一调用入口、内置及扩展路径、ABI 桥接与生命周期持有" src=/images/provider-split-boundaries/provider-architecture.svg style=width:100%;min-width:760px;max-width:920px;display:block> </a></div><p><em>图 1：职责与调用总览（<a href=/diagrams/provider-split-boundaries/provider-boundaries.html>交互版：搜索、聚焦与源码引用</a>），依据提交 <code>162d0dd</code> 的源码整理。箭头表示调用或持有关系，不是时间顺序或 crate 静态依赖；生命周期节点是适配器持有的状态，不是请求必须经过的一跳。package 可以提供 Provider、工具等多种能力；未验证的供应商 package 网络路径没有连到远端服务。窄屏可在图内横向滚动，点击静态图查看原尺寸；交互版主要面向桌面阅读。</em><p>图里最重要的不是层数，而是中间那个契约：Agent 通过同一入口调用内置实现和扩展适配器，供应商请求的构造则留在适配层。<strong>拆出去的是身份和装配，不是要求每个供应商重写协议。</strong> package 可以复用协议实现，也可以自行适配；当前可见仓库的 stub 测试验证了扩展桥接，但不等于已经验证所有供应商 package 都复用同一套协议代码。<p>契约只有四个成员，定义在 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-ai/src/provider.rs#L149 target=_blank><code>crates/rpi-ai/src/provider.rs</code></a>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">pub</span><span class="z-l-2 z-d-8"> trait</span><span class="z-l-8 z-d-10"> Provider</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Send</span><span class=z-d-8> +</span><span class="z-l-8 z-d-10"> Sync</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    fn</span><span class="z-l-9 z-d-6"> id</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    fn</span><span class="z-l-9 z-d-6"> models</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span>[</span><span class="z-l-8 z-d-10">Model</span><span>]</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    async</span><span class="z-l-2 z-d-8"> fn</span><span class="z-l-9 z-d-6"> stream_simple</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>,</span><span class=z-l-3> model</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">Model</span><span>,</span><span class=z-l-3> ctx</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">Context</span><span>,</span><span class=z-l-3> opts</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">SimpleStreamOptions</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>        -></span><span class="z-l-8 z-d-10"> AssistantMessageEventStream</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    fn</span><span class="z-l-9 z-d-6"> deferred</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Option</span><span>&lt;</span><span class=z-d-8>&</span><span class="z-l-2 z-d-8">dyn</span><span class="z-l-8 z-d-10"> DeferredProvider</span><span>></span><span> {</span><span class="z-l-8 z-d-10"> None</span><span> }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><strong>为什么是这四个。</strong> <code>id</code> 是身份，<code>models</code> 是这个身份提供什么，<code>stream_simple</code> 是唯一的执行入口，<code>deferred</code> 是可选能力（长轮询续传）。<code>deferred</code> 和 <code>ProviderHooks</code> 都做成旁挂 trait，不塞进主 trait，理由很实际：不该逼着每个实现写一堆空方法，也不该让"支持续传"变成所有 provider 的负担。<p><strong>为什么失败不返回 <code>Err</code>。</strong> <code>stream_simple</code> 同步返回，内部把生产者任务 spawn 起来，失败以流上的 <code>Error</code> 事件表达。这样上层处理成功和失败是同一条路——读事件流、等终态——不需要为"同步错误"和"流中途错误"写两套分支。这是分层能成立的前提：<strong>如果契约本身有两种失败形态，上层就还是得知道底层细节。</strong><p>收益是具体的：新增供应商通常不动 Agent 循环、会话存储和 TUI。代价是每次加能力都要先想清楚"它属于契约还是旁挂"，这个判断本身有成本。<h2 id=wei-shen-me-shi-yi-fen-xie-yi-duo-ge-shen-fen-er-bu-shi-yi-ge-gong-ying-shang-yi-fen-shi-xian><a aria-label="Anchor link for: wei-shen-me-shi-yi-fen-xie-yi-duo-ge-shen-fen-er-bu-shi-yi-ge-gong-ying-shang-yi-fen-shi-xian" class=zola-anchor href=#wei-shen-me-shi-yi-fen-xie-yi-duo-ge-shen-fen-er-bu-shi-yi-ge-gong-ying-shang-yi-fen-shi-xian>为什么是"一份协议 + 多个身份"，而不是一个供应商一份实现</a></h2><p>现实里，供应商大量复用同一套协议。DeepSeek 说的是 OpenAI 的 Chat Completions，很多公司网关也说自己"兼容 OpenAI"。于是有两条路：<ul><li>每个供应商复制一份协议实现：代码重复，协议修一次要改 N 处；<li>只按协议建实现：身份就没了，端点、key、模型目录会互相污染。</ul><p>rpi 选了第三条：<strong>协议实现共享，身份由包装层给出。</strong> <code>models.json</code> 里一个 Anthropic 兼容的 provider 会被包成 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-cli/src/provider.rs#L187 target=_blank><code>NamedAnthropicProvider</code></a>，内部还是那一份 <code>AnthropicProvider</code>，但 <code>id()</code> 返回配置里声明的 id；非内置的 OpenAI 兼容 provider 走 <code>with_models_without_env_api_key</code> 构造路径，意思是"这个身份不许去读内置身份的环境变量"。<p>好处有三层：<ol><li>协议修一次，所有身份一起受益；<li>身份、凭据、模型目录互不污染，<code>provider/id</code> 能精确路由到目标端点；<li>新增供应商的成本从"写一份协议实现"降到"写一段配置"，因为协议已经存在。</ol><p>代价是一层薄包装，以及"身份必须显式声明"这条纪律。少了这层纪律，代码会退化成按协议猜。<div aria-label=协议共享与身份隔离架构图，窄屏可横向滚动 role=region style=overflow-x:auto tabindex=0><a href=/images/provider-split-boundaries/provider-identity.svg> <img alt="openai 与 corp 两个身份各自绑定凭据、目录和端点，两个执行实例复用同一套协议代码" src=/images/provider-split-boundaries/provider-identity.svg style=width:100%;min-width:760px;max-width:920px;display:block> </a></div><p><em>图 2：协议共享，身份隔离（<a href=/diagrams/provider-split-boundaries/provider-identity.html>交互版：查看独立实例与代码复用关系</a>）。依据提交 <code>162d0dd</code> 的配置解析与实例构造代码；<code>corp</code> 是说明性配置名，不是内置供应商或网关实测。左右两列分别绑定自己的凭据、目录与端点；指向中央的箭头只表示复用代码，不表示请求或 key 汇合，也不表示共用运行时实例。窄屏可在图内横向滚动，点击静态图查看原尺寸；交互版主要面向桌面阅读。</em><h2 id=wei-shen-me-ping-ju-bi-xu-bang-zai-shen-fen-shang><a aria-label="Anchor link for: wei-shen-me-ping-ju-bi-xu-bang-zai-shen-fen-shang" class=zola-anchor href=#wei-shen-me-ping-ju-bi-xu-bang-zai-shen-fen-shang>为什么凭据必须绑在身份上</a></h2><p>最容易被低估的一条。公司网关和 OpenAI 官方可能都说 OpenAI 协议，但它们的 key 完全不能混用。如果宿主按"你兼容 OpenAI，那我去读 <code>OPENAI_API_KEY</code>"来解析，公司网关的请求就会被塞进一把不属于它的钥匙。<p>所以凭据按 provider id 建表，<code>auth.json</code> 也按 id 存。优先级写在 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-cli/src/provider.rs#L7 target=_blank><code>crates/rpi-cli/src/provider.rs</code></a> 的模块文档里：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>--api-key（只影响最终选中的 provider）</span></span>
+<span class=giallo-l><span>    → auth.json[provider-id]</span></span>
+<span class=giallo-l><span>    → models.json.providers[provider-id].apiKey</span></span>
+<span class=giallo-l><span>    → 该身份专属的环境变量（内置身份是 ANTHROPIC_* / OPENAI_API_KEY，其余走 id→环境变量表）</span></span>
+<span class=giallo-l><span>    → 模型自带的认证头（models.json 给模型声明的 authorization / x-api-key 等）</span></span></code></pre><p>实现上就是"每个身份独立解析"：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> credential</span><span class=z-d-8> =</span><span class=z-l-3> stored_key</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">or</span><span>(</span><span class=z-l-3>configured_key</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">map</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>key</span><span class=z-d-8>|</span><span class="z-l-9 z-d-6"> anthropic_credential_from_key</span><span>(</span><span class=z-l-3>key</span><span>,</span><span class=z-l-3> auth_header</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">or_else</span><span>(</span><span class=z-d-8>|</span><span class=z-d-8>|</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        if</span><span class=z-l-3> provider_id</span><span class=z-d-8> !=</span><span class=z-d-2> DEFAULT_PROVIDER_ID</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            return</span><span class="z-l-8 z-d-10"> None</span><span>;</span><span class="z-l-5 z-d-4"> //</span><span class="z-l-5 z-d-4"> 环境变量只属于内置 anthropic 身份</span></span>
+<span class=giallo-l><span>        }</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">env</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">var</span><span>(</span><span class=z-d-2>ANTHROPIC_AUTH_TOKEN_ENV</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">ok</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">or_else</span><span>(</span><span class=z-d-8>|</span><span class=z-d-8>|</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">            std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">env</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">var</span><span>(</span><span class=z-d-2>ANTHROPIC_API_KEY_ENV</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">ok</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span>        }</span><span>)</span></span>
+<span class=giallo-l><span>    }</span><span>)</span><span>;</span></span></code></pre><p>好处是三条同时成立：key 不会串；切换模型时认证不丢（凭据跟着身份走）；解析规则可以按来源解释，而不是"看运气"。<p>代价有两处，都要如实说。一是供应商差异还留在核心里——<code>config.rs</code> 有一张 id 到环境变量的表：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> native_provider_api_key_env_var</span><span>(</span><span class=z-l-3>provider_id</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Option</span><span>&lt;</span><span class=z-d-8>&</span><span>'</span><span class="z-l-8 z-d-10">static</span><span class="z-l-8 z-d-10"> str</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    match</span><span class=z-l-3> provider_id</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">deepseek</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">DEEPSEEK_API_KEY</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">groq</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">GROQ_API_KEY</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">openrouter</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">OPENROUTER_API_KEY</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        _</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> None</span><span>,</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>表旁边的注释解释了为什么不能靠"把 id 规范化"替代：<code>Provider ids are identities, so aliases and case variants must not inherit another provider's credential.</code> 判断是对的，代价是每加一个供应商要动一次核心。二是同一套规则现在有几处各写了一遍：真实解析在 <code>provider.rs</code>，<code>rpi auth check</code> 走 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-cli/src/auth.rs#L399 target=_blank><code>auth.rs</code> 的 <code>detect_credential</code></a>（注释自称"mirrors the provider::resolve precedence"），<code>/provider</code> 的判断在 <code>provider_has_key</code>。后两处只探测内置身份的变量，所以在只设 <code>DEEPSEEK_API_KEY</code> 的机器上，<code>auth check</code> 会说 <code>ready:false</code>，而真实请求已经能发出去。这正是"规则要收敛到一份解析器、策略要移到 package"的现实理由。<h2 id=wei-shen-me-yong-c-abi-dong-tai-ku-er-bu-shi-zi-jin-cheng-huo-http><a aria-label="Anchor link for: wei-shen-me-yong-c-abi-dong-tai-ku-er-bu-shi-zi-jin-cheng-huo-http" class=zola-anchor href=#wei-shen-me-yong-c-abi-dong-tai-ku-er-bu-shi-zi-jin-cheng-huo-http>为什么用 C ABI 动态库，而不是子进程或 HTTP</a></h2><p>这是个有明显权衡的决策。子进程或本地 HTTP 服务能天然隔离崩溃和内存，但 rpi 的三个用法里有两个要求同进程低开销：嵌进你自己的进程、以及扩展每次会话的每一次请求。而且——文档写得很直白——<strong>插件不要求与宿主使用相同的 Rust 编译器版本</strong>。跨编译器就不能直接传 Rust 的 <code>String</code>、<code>Arc</code>、trait object。<p>所以边界规则是：只传 JSON 字符串、函数指针和显式释放函数；两侧的调用都包 <code>catch_unwind</code>，不让 panic 跨 FFI；插件用自己注册的 <code>plugin_free_string</code> 回收自己分配的内存，宿主绝不代劳。<p><strong>好处</strong>是这套东西一旦成立，插件就获得了和内置 provider 相同的能力：真流式、可取消、可测试、一个文件分发；同一份工具/provider 代码在本地以库的形式调试，线上以 cdylib 形式被加载，不用维护两套。<p><strong>代价</strong>是生命周期必须自己管。插件和宿主同进程，函数指针指向动态库内部，只要还可能调用它，库就不能卸载——这件事由 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-extensions/src/loader.rs#L299 target=_blank><code>PluginKeepalive</code></a> 负责：它持有 <code>Library</code> 句柄，工具适配器和 provider 适配器各持一份克隆，最后一个持有者释放才卸载。另一个代价是信任边界：同进程就意味着进程权限，当前的凭据隔离是配置和路由隔离，不是安全沙箱。<h2 id=wei-shen-me-liu-shi-yao-ding-yi-cheng-shi-jian-wei-yi-zhong-tai><a aria-label="Anchor link for: wei-shen-me-liu-shi-yao-ding-yi-cheng-shi-jian-wei-yi-zhong-tai" class=zola-anchor href=#wei-shen-me-liu-shi-yao-ding-yi-cheng-shi-jian-wei-yi-zhong-tai>为什么流式要定义成"事件 + 唯一终态"</a></h2><p>用户看到的"边生成边显示"只是表象，底下要满足三件事：增量必须在响应结束前到达上层；每次请求只能有一个终态；用户取消必须和供应商失败区分开。<p><strong>为什么增量要在上层可见。</strong> <code>stream_simple</code> 返回一个流对象，这件事本身证明不了流式能力。同一个仓库里就有两种实现：<code>openai-completions</code> 和 <code>anthropic</code> 会在每个 SSE 帧到达时 push <code>TextDelta</code> / <code>ThinkingDelta</code>，而内置的 <code>DeepSeekProvider</code> 把内容累加进一个字符串，等循环结束才 push 一个 <code>Done</code>。前者让 TUI 在模型还在生成时就开始渲染，后者只是"晚一点一次性交付"。判断标准因此不在接口形态，而在事件层：有没有 <code>*_delta</code>、它们在不在终态之前、终态是否唯一。<p><strong>为什么唯一终态要由流对象保证。</strong> <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-ai/src/event_stream.rs#L106 target=_blank><code>event_stream.rs</code></a> 的 <code>push()</code> 在收到第一个终态事件时置位 <code>done</code> 并兑现 result oneshot，其后的 push 变成 no-op；消费者在终态之后调用 <code>next()</code> 直接拿到 <code>None</code>。于是"先取消、随后又冒出成功的 Done"在结构上不可能发生——不用靠调用方自觉。<table><thead><tr><th>结束方式<th>事件流终态<th>已渲染内容<tbody><tr><td>正常完成<td>一个 <code>Done</code><td>完整<tr><td>请求失败<td>一个 <code>Error</code><td>到失败为止<tr><td>用户取消（未保留插件成功结果时）<td>一个 <code>Error { reason: Aborted }</code><td>保留已收到的增量</table><p><strong>为什么插件侧要绕一层通道。</strong> 插件的请求函数是同步 FFI，没法直接驱动异步流。宿主的做法是把同步调用丢进 <code>spawn_blocking</code>，插件通过回调把每个 chunk 交出来，宿主立刻转发到事件流；映射和累积只在宿主侧一个任务里做。这样插件线程不会因为 UI 慢而被堵在 FFI 调用里，消费者也不会看到"delta 先于 Start"这种顺序错乱。<p><strong>取消为什么要分两个目标。</strong> 宿主观察到取消，和插件真正停止工作，是两件事。当前提交在 <code>select!</code> 收到取消信号后先将控制状态置为已取消、退出转发循环，随后关闭接收端、清理缓冲，并执行 <code>join.await</code> 等待插件返回。<code>ProviderStreamControl</code> 提供 <code>is_cancelled</code> 和 <code>wait_cancelled_ms</code> 供插件协作退出，但宿主不能强制中断同步 FFI，因此也不能保证取消立即返回。插件若已经返回可用的成功结果，当前实现仍可保留该结果；否则中途取消收敛为 <code>Aborted</code>。<div aria-label=插件流式与协作取消架构图，窄屏可横向滚动 role=region style=overflow-x:auto tabindex=0><a href=/images/provider-split-boundaries/provider-stream.svg> <img alt=插件通过无界通道转交增量，宿主映射事件；取消退出转发循环后仍需等待插件返回，再决定唯一终态 src=/images/provider-split-boundaries/provider-stream.svg style=width:100%;min-width:760px;max-width:920px;display:block> </a></div><p><em>图 3：增量转发与协作取消（<a href=/diagrams/provider-split-boundaries/provider-stream.html>交互版：查看路径与源码引用</a>），依据提交 <code>162d0dd</code> 的流式扩展驱动整理。上排是增量转交路径；右侧是退出循环后等待插件返回、合并最终消息并结束的路径；左侧是取消控制。协作取消不代表强制中断线程，取消信号也不直接通往终态。图省略字符串释放与 keepalive 持有关系。窄屏可在图内横向滚动，点击静态图查看原尺寸。</em><p>读图时要把“增量何时可见”和“请求何时结束”分开：前者由回调、通道和事件映射实现，后者在当前代码中仍受插件返回时机约束。唯一终态避免重复结束，但不能独自提供及时取消的保证。<p>这些性质是有测试兜着的，而且测的是真实动态库：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-extensions/tests/plugin_stub_smoke.rs#L404 target=_blank><code>plugin_stub_smoke.rs</code></a> 断言 delta 按顺序分别到达、thinking 在 text 之前、恰好一个 <code>done</code>；取消后恰好一个 <code>error</code> 且 <code>reason == Aborted</code>。我在本机跑过（需先 <code>cargo build -p plugin-stub</code>，否则用例跳过）：<code>2 passed; 0 failed</code>。<p>代价是流控还没定义：事件流和插件 chunk 通道目前都是无界队列，慢消费者和大量并发下会积压。这是"先保证语义正确，再补流量控制"的典型取舍。<h2 id=wei-shen-me-yao-san-ceng-mu-lu-wei-shen-me-zhi-xing-shi-li-yao-bang-ding-ping-ju><a aria-label="Anchor link for: wei-shen-me-yao-san-ceng-mu-lu-wei-shen-me-zhi-xing-shi-li-yao-bang-ding-ping-ju" class=zola-anchor href=#wei-shen-me-yao-san-ceng-mu-lu-wei-shen-me-zhi-xing-shi-li-yao-bang-ding-ping-ju>为什么要三层目录，为什么执行实例要绑定凭据</a></h2><p>如果把"有哪些模型"做成一个列表，会同时踩三个坑：没配 key 的 provider 看不到（没法配置）；列表里点进去报 <code>No API key</code>（能看不能用）；换身份时认证丢失。所以目录按用途分开：<table><thead><tr><th>目录<th>回答的问题<th>入口<tbody><tr><td><code>catalog_all</code><td>有哪些模型（不需要凭据）<td><code>--list-models</code>、<code>/provider</code> 表单<tr><td><code>available_catalog</code><td>当前这条 lane 上已认证的模型<td>启动时快照，供扩展 runtime action 的 <code>set_model(id)</code> 解析<tr><td><code>authenticated_catalog</code><td>所有已配置身份里哪些模型能跑<td><code>/model</code> 切换列表</table><p>而"执行实例 = 实现 + 目录 + 凭据"这条设计，是为了让切换和重载都不丢认证。绑定发生在 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-cli/src/provider.rs#L704 target=_blank><code>build_runtime</code></a>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> provider_models</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">Model</span><span>></span><span class=z-d-8> =</span><span class=z-l-3> catalog</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">filter</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>candidate</span><span class=z-d-8>|</span><span class=z-l-3> candidate</span><span class=z-d-8>.</span><span>api </span><span class=z-d-8>==</span><span class=z-d-8> *</span><span class=z-l-3>api</span><span class=z-d-8> &&</span><span class=z-l-3> candidate</span><span class=z-d-8>.</span><span>provider </span><span class=z-d-8>==</span><span class=z-l-3> provider_id</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">cloned</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">collect</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">if</span><span class="z-l-2 z-d-8"> let</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>key</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> openai_key</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> headers</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> BTreeMap</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from</span><span>(</span><span>[</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">authorization</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into</span><span>(</span><span>)</span><span>,</span><span class="z-l-9 z-d-6"> format!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Bearer </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">key</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>]</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span class=z-l-3> candidate</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class=z-l-3> provider_models</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        merge_auth_headers</span><span>(</span><span class=z-l-3>candidate</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>headers</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>收益是：<code>/model</code> 热切换和扩展重载都不用重新解析凭据，因为认证跟着模型走。代价是模型描述与执行绑定混在一个结构里——<code>Model</code> 会被序列化，插件请求信封里带着整个 model，<code>base_url</code> 和 <code>headers</code> 跟着跨过 ABI 边界。当前可接受（插件是用户自己安装的本机代码），更干净的边界是分开 <code>ModelDescriptor</code>（ID、能力、上下文限制）和 <code>ExecutionBinding</code>（端点、认证、实现引用）：前者给目录、UI 和日志看，后者只在发请求时用。<h2 id=zhe-tao-fen-ceng-huan-lai-liao-shen-me-jia-yi-ge-gong-ying-shang-yao-gai-na-yi-ceng><a aria-label="Anchor link for: zhe-tao-fen-ceng-huan-lai-liao-shen-me-jia-yi-ge-gong-ying-shang-yao-gai-na-yi-ceng" class=zola-anchor href=#zhe-tao-fen-ceng-huan-lai-liao-shen-me-jia-yi-ge-gong-ying-shang-yao-gai-na-yi-ceng>这套分层换来了什么：加一个供应商要改哪一层</a></h2><p>把收益落成一份可检验的清单，比抽象地说“解耦”有用：<ul><li><strong>已有协议的新身份</strong>（公司网关、DeepSeek）：改 <code>models.json</code> 加一段配置和一把 key，不动代码。<li><strong>一种新协议</strong>：在 <code>rpi-ai</code> 加协议实现，或写一个 provider package；后者还要求先在 <code>models.json</code> 里声明模型。<li><strong>一个新的流式供应商</strong>：写 cdylib 并注册流式 provider，插件不必和宿主同编译器。<li><strong>一个新的工具</strong>：内置进 <code>rpi-tools</code>，或用插件注册。</ul><p>由此也能反过来判断"拆得够不够干净"：<strong>新增供应商身份现在可以只改配置；新增协议仍然要动核心或写 package。</strong> 三处还没收敛的地方正好卡在这条线上：<ol><li><strong>扩展 provider 还没进入模型解析。</strong> <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/162d0dd591504aa0a20d2693d8be774b2ad4d66b/crates/rpi-extensions/src/provider.rs#L116 target=_blank><code>PluggableProvider::models()</code></a> 返回空数组——注册时没有模型列表这个通道；扩展 provider 是在 harness 装配阶段被追加到 provider 列表末尾的，要靠 <code>models.json</code> 里同 id 的声明才能被选中。而 <code>models.json</code> 只认三种协议，其他协议直接返回 <code>None</code>。所以"写一个 package 就接入新供应商"目前只对已有协议成立。<li><strong>认证策略还在核心。</strong> 就是前面那张 id→环境变量表和几处重复判断。方向是扩展只声明策略（<code>apiKeyEnv</code>、是否必须认证），宿主保留机制（存储、优先级、token 有效期、注入）。<li><strong>模型描述与执行绑定耦合。</strong> 也就是 <code>Model.headers</code> 里那份折叠进去的凭据。</ol><p>另外两件事属于同一类取舍，值得提前定：流式调用还没有被写成"带生命周期的状态机"（增量顺序、唯一终态、取消、背压、旧实例退出现在散在注释和测试里），重载也还是分步替换（注册表、provider 列表、目录、harness 各换一次），更清楚的做法是收敛成一个带代次的运行时快照，切换时只换一个引用。<h2 id=hui-dao-ding-wei><a aria-label="Anchor link for: hui-dao-ding-wei" class=zola-anchor href=#hui-dao-ding-wei>回到定位</a></h2><p>rpi 的定位是"一个运行时，三种用法"。这个定位决定了它必须把供应商适配做成契约加可替换实现，而不是核心里的分支；决定了协议实现要共享、身份必须独立；决定了凭据只能绑身份；也决定了插件边界要用 C ABI 加 JSON，并自己承担生命周期。<p>这些决策换来的不是"架构好看"，而是三个可以验收的结果：同一份 provider 代码能同时以库和插件两种形态存在；新增供应商身份不改代码；流式和取消在不同来源的 provider 上表现一致——包括内置实现和你自己写的 cdylib。<p>而判断这套拆分是否完成，标准也很简单：<strong>什么时候"加一个供应商"只意味着"加一个 package"，什么时候拆分就到位了。</strong> 在那之前，每加一种协议或一种认证策略，仍然要回到核心里改代码。<ul><li>项目地址：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>https://github.com/bigfish1913/pi-rust</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>架构</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/llm/>LLM</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/cha-jian/>插件</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/pareto-performance-cost/><span class=mr-1.5>‹</span><span>DeepSeek 又更新了一个小版本：改了什么，该怎么看？</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/><span>从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

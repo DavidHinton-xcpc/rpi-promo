@@ -1,0 +1,401 @@
+[
+ {
+  "title": "领域驱动设计(DDD):DDD落地问题和一些解决方法",
+  "url": "https://blog.bigfisharc.cn/blog/20230911-ddd-practice-problems/",
+  "published": "2023-09-11T10:28:53+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2023-09-11_20230911-ddd-practice-problems.md",
+  "md_chars": 5242
+ },
+ {
+  "title": "从Redis原理的角度认知Set命令的执行过程",
+  "url": "https://blog.bigfisharc.cn/blog/20231231-redis-set-command/",
+  "published": "2023-12-31T11:20:07+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2023-12-31_20231231-redis-set-command.md",
+  "md_chars": 17739
+ },
+ {
+  "title": "高并发环境缓存不一致的问题解决思路",
+  "url": "https://blog.bigfisharc.cn/blog/20240101-cache-inconsistency/",
+  "published": "2024-01-01T17:48:18+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2024-01-01_20240101-cache-inconsistency.md",
+  "md_chars": 2108
+ },
+ {
+  "title": "用 Redis bitmap 实现 12306 余票模型",
+  "url": "https://blog.bigfisharc.cn/blog/20240107-redis-bitmap-12306/",
+  "published": "2024-01-07T10:28:25+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2024-01-07_20240107-redis-bitmap-12306.md",
+  "md_chars": 2154
+ },
+ {
+  "title": "高并发环境下，如何正确使用分布式锁",
+  "url": "https://blog.bigfisharc.cn/blog/20240123-redis-distributed-lock/",
+  "published": "2024-01-23T09:41:27+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2024-01-23_20240123-redis-distributed-lock.md",
+  "md_chars": 3067
+ },
+ {
+  "title": "当你在浏览器中输入一个网址回车后，发生了什么？",
+  "url": "https://blog.bigfisharc.cn/blog/20240307-what-happens-after-entering-url/",
+  "published": "2024-03-07T11:53:56+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2024-03-07_20240307-what-happens-after-entering-url.md",
+  "md_chars": 3556
+ },
+ {
+  "title": "从 0-1 聊聊网络的演进",
+  "url": "https://blog.bigfisharc.cn/blog/20240331-network-evolution/",
+  "published": "2024-03-31T10:25:19+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2024-03-31_20240331-network-evolution.md",
+  "md_chars": 7616
+ },
+ {
+  "title": "让AI 花 5 小时造了一个完整马里奥游戏 — 零架构漂移如何做到",
+  "url": "https://blog.bigfisharc.cn/blog/20260403-ai-mario-game/",
+  "published": "2026-04-03T10:12:20+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-04-03_20260403-ai-mario-game.md",
+  "md_chars": 5654
+ },
+ {
+  "title": "Rust 版 Pi 工作基本完成了，记录下性能对比",
+  "url": "https://blog.bigfisharc.cn/blog/20261003-rpi-performance/",
+  "published": "2026-10-03T00:00:00+00:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-03_20261003-rpi-performance.md",
+  "md_chars": 4231
+ },
+ {
+  "title": "Rust 所有权：为什么值是我的，我却不能改？",
+  "url": "https://blog.bigfisharc.cn/blog/20261003-rust-ownership/",
+  "published": "2026-10-03T00:00:00+00:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-03_20261003-rust-ownership.md",
+  "md_chars": 13235
+ },
+ {
+  "title": "Rust 生命周期：为什么要有它，实际代码里到底怎么用？",
+  "url": "https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/",
+  "published": "2026-10-04T12:17:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-04_20261004-1217-rustsheng-ming-zhou-qi.md",
+  "md_chars": 14155
+ },
+ {
+  "title": "Rust 1.99 更新了什么？一个新手视角的升级前后对比",
+  "url": "https://blog.bigfisharc.cn/blog/20261004-2217-rust1-99geng-xin-liao-shen-me/",
+  "published": "2026-10-04T22:17:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-04_20261004-2217-rust1-99geng-xin-liao-shen-me.md",
+  "md_chars": 10119
+ },
+ {
+  "title": "从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写",
+  "url": "https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/",
+  "published": "2026-10-04T00:00:00+00:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-04_20261004-rpi-rust-agent-loop-draft.md",
+  "md_chars": 16899
+ },
+ {
+  "title": "如果要给 Agent 搭一套可观测平台，应该从哪里开始？",
+  "url": "https://blog.bigfisharc.cn/blog/20261005-1328-langfusebao-wen-jie-xi/",
+  "published": "2026-10-05T13:28:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-05_20261005-1328-langfusebao-wen-jie-xi.md",
+  "md_chars": 18966
+ },
+ {
+  "title": "【RPI源码拆解】Agent 源码看不懂？先跟着一条消息走一遍",
+  "url": "https://blog.bigfisharc.cn/blog/20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian/",
+  "published": "2026-10-06T21:47:09+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-06_20261006-2147-agentyuan-ma-kan-bu-dong-xian-gen-zhao-yi-tiao-xiao-xi-zou-yi-bian.md",
+  "md_chars": 25998
+ },
+ {
+  "title": "Pi 的 Rust 实现来了：rpi，不止一个终端 Agent",
+  "url": "https://blog.bigfisharc.cn/blog/20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent/",
+  "published": "2026-10-01T23:11:04+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-01_20261006-2311-pide-rustshi-xian-lai-liao-rpi-bu-zhi-yi-ge-zhong-duan-agent.md",
+  "md_chars": 10446
+ },
+ {
+  "title": "我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体",
+  "url": "https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/",
+  "published": "2026-10-08T00:00:00+00:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-08_20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti.md",
+  "md_chars": 15365
+ },
+ {
+  "title": "rpi 这些扩展到底怎么选？一张工具地图看懂 16 个 Rust 插件",
+  "url": "https://blog.bigfisharc.cn/blog/20261011-0903-rpigong-ju-di-tu/",
+  "published": "2026-10-11T09:03:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-11_20261011-0903-rpigong-ju-di-tu.md",
+  "md_chars": 13802
+ },
+ {
+  "title": "OpenAI 协议和 Anthropic 协议到底差在哪里？从一条请求走到工具调用",
+  "url": "https://blog.bigfisharc.cn/blog/20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong/",
+  "published": "2026-10-11T18:26:29+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-11_20261011-1826-openaixie-yi-he-anthropicxie-yi-dao-di-chai-zai-na-li-cong-yi-tiao-qing-qiu-zou-dao-gong-ju-diao-yong.md",
+  "md_chars": 24980
+ },
+ {
+  "title": "如果你想拥有自己的 Agent，为什么值得从 rpi 开始",
+  "url": "https://blog.bigfisharc.cn/blog/20261012-rpi-runtime/",
+  "published": "2026-10-12T23:30:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-12_20261012-rpi-runtime.md",
+  "md_chars": 7044
+ },
+ {
+  "title": "rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent",
+  "url": "https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/",
+  "published": "2026-10-14T00:04:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-14_20261014-0004-acpshi-shen-me.md",
+  "md_chars": 22925
+ },
+ {
+  "title": "rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用",
+  "url": "https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/",
+  "published": "2026-10-14T00:04:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-14_20261014-0004-mcpshi-shen-me.md",
+  "md_chars": 17926
+ },
+ {
+  "title": "Jev 到底是什么？一个不聊天、只做判断的模型",
+  "url": "https://blog.bigfisharc.cn/blog/20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie/",
+  "published": "2026-10-14T23:12:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-14_20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie.md",
+  "md_chars": 8264
+ },
+ {
+  "title": "从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的",
+  "url": "https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/",
+  "published": "2026-10-15T09:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-15_20261015-0900-rpicha-jian-abijia-zai-ji-zhi.md",
+  "md_chars": 14739
+ },
+ {
+  "title": "Provider 不属于 Agent 核心：rpi 的分层理由与收益",
+  "url": "https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/",
+  "published": "2026-10-17T18:10:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-17_20261017-1810-ba-providerchai-chu-agenthe-xin.md",
+  "md_chars": 13706
+ },
+ {
+  "title": "Rust FFI 和 ABI 是什么关系？从一个字段写错的结构体说起",
+  "url": "https://blog.bigfisharc.cn/blog/20261017-2305-rust-ffihe-abishi-shen-me-guan-xi/",
+  "published": "2026-10-17T23:05:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-17_20261017-2305-rust-ffihe-abishi-shen-me-guan-xi.md",
+  "md_chars": 15450
+ },
+ {
+  "title": "把 coding agent 做成库：rpi 的架构、历史与集成取舍",
+  "url": "https://blog.bigfisharc.cn/blog/20261018-1101-ba-coding-agentzuo-cheng-ku-rpijia-gou-li-shi-yu-dui-zhao/",
+  "published": "2026-10-18T11:01:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-18_20261018-1101-ba-coding-agentzuo-cheng-ku-rpijia-gou-li-shi-yu-dui-zhao.md",
+  "md_chars": 14877
+ },
+ {
+  "title": "把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区",
+  "url": "https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/",
+  "published": "2026-10-24T10:55:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-24_20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng.md",
+  "md_chars": 14663
+ },
+ {
+  "title": "从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合",
+  "url": "https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/",
+  "published": "2026-10-25T14:30:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-25_20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he.md",
+  "md_chars": 18533
+ },
+ {
+  "title": "字符编码探密：ASCII、UTF-8、GBK 与 Unicode",
+  "url": "https://blog.bigfisharc.cn/blog/character-encoding/",
+  "published": "2017-08-22T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2017-08-22_character-encoding.md",
+  "md_chars": 5304
+ },
+ {
+  "title": "服务器 CPU 居高不下：一次 Dump 排查历程",
+  "url": "https://blog.bigfisharc.cn/blog/cpu-high-dump/",
+  "published": "2017-09-27T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2017-09-27_cpu-high-dump.md",
+  "md_chars": 4167
+ },
+ {
+  "title": "领域驱动设计（DDD）：从三层架构到 DDD 架构的演化",
+  "url": "https://blog.bigfisharc.cn/blog/ddd-architecture/",
+  "published": "2023-08-23T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2023-08-23_ddd-architecture.md",
+  "md_chars": 5153
+ },
+ {
+  "title": "领域驱动设计（DDD）：从基础代码探讨高内聚低耦合的演进",
+  "url": "https://blog.bigfisharc.cn/blog/ddd-from-code/",
+  "published": "2023-08-19T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2023-08-19_ddd-from-code.md",
+  "md_chars": 12255
+ },
+ {
+  "title": "简述 G1 垃圾回收器和 OOM 问题的排查",
+  "url": "https://blog.bigfisharc.cn/blog/g1-oom/",
+  "published": "2020-09-12T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2020-09-12_g1-oom.md",
+  "md_chars": 4075
+ },
+ {
+  "title": "Go 和 Rust 性能谁更快？一次 HTTP 实测告诉你差距在哪里",
+  "url": "https://blog.bigfisharc.cn/blog/go-rust-http-performance-benchmark/",
+  "published": "2026-10-11T23:18:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-11_go-rust-http-performance-benchmark.md",
+  "md_chars": 11947
+ },
+ {
+  "title": "100 万个任务同时等待，Rust 比 Go 少用 86% 内存",
+  "url": "https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/",
+  "published": "2026-10-19T22:45:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-19_go-rust-stackless-task-memory.md",
+  "md_chars": 6640
+ },
+ {
+  "title": "一行代码引发的性能暴跌 10 倍",
+  "url": "https://blog.bigfisharc.cn/blog/java-object-performance/",
+  "published": "2021-03-11T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2021-03-11_java-object-performance.md",
+  "md_chars": 3606
+ },
+ {
+  "title": "手写一个简单的 JVM（一）：解析 Class 文件",
+  "url": "https://blog.bigfisharc.cn/blog/jvm-class-file/",
+  "published": "2020-06-05T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2020-06-05_jvm-class-file.md",
+  "md_chars": 38403
+ },
+ {
+  "title": "手写一个简单的 JVM（二）：模拟运行 JVM",
+  "url": "https://blog.bigfisharc.cn/blog/jvm-run/",
+  "published": "2020-06-10T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2020-06-10_jvm-run.md",
+  "md_chars": 8822
+ },
+ {
+  "title": "DeepSeek 又更新了一个小版本：改了什么，该怎么看？",
+  "url": "https://blog.bigfisharc.cn/blog/pareto-performance-cost/",
+  "published": "2026-10-17T19:49:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-17_pareto-performance-cost.md",
+  "md_chars": 5856
+ },
+ {
+  "title": "一个正则表达式导致 CPU 高的问题排查过程",
+  "url": "https://blog.bigfisharc.cn/blog/regex-cpu/",
+  "published": "2020-10-05T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2020-10-05_regex-cpu.md",
+  "md_chars": 8418
+ },
+ {
+  "title": "Rust 重写 Pi：会话启动耗时降 91%，就绪内存少 78%",
+  "url": "https://blog.bigfisharc.cn/blog/rust-agent-runtime-worth/",
+  "published": "2026-10-19T21:55:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-19_rust-agent-runtime-worth.md",
+  "md_chars": 5200
+ },
+ {
+  "title": "Rust 无栈协程如何暂停和恢复？从 Future 与 poll 走完一次 HTTP 请求",
+  "url": "https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/",
+  "published": "2026-10-07T22:15:22+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-07_rust-stackless-future-poll-waker.md",
+  "md_chars": 32670
+ },
+ {
+  "title": "自建 Umami 给博客做访问统计",
+  "url": "https://blog.bigfisharc.cn/blog/self-host-umami/",
+  "published": "2026-09-30T22:10:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-09-30_self-host-umami.md",
+  "md_chars": 7171
+ },
+ {
+  "title": "为什么 Rust 的无栈协程是异步 I/O 的技术最优解？",
+  "url": "https://blog.bigfisharc.cn/blog/thread-goroutine-rust-stackless-design/",
+  "published": "2026-10-07T15:48:15+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-07_thread-goroutine-rust-stackless-design.md",
+  "md_chars": 16289
+ },
+ {
+  "title": "用 Zola + Linkita 把博客搬到自己的对象存储上",
+  "url": "https://blog.bigfisharc.cn/blog/zola-linkita-rustfs/",
+  "published": "2026-09-28T10:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-09-28_zola-linkita-rustfs.md",
+  "md_chars": 8497
+ },
+ {
+  "title": "Session 已经持久化了，为什么还需要 Durable Execution？",
+  "url": "https://blog.bigfisharc.cn/blog/20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution/",
+  "published": "2026-10-31T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-31_20261031-1000-sessionyi-jing-chi-jiu-hua-liao-wei-shen-me-huan-xu-yao-durableexecution.md",
+  "md_chars": 13461
+ },
+ {
+  "title": "Durable Execution 怎样设计：从运行记录到中断恢复",
+  "url": "https://blog.bigfisharc.cn/blog/20261031-1817-durableexecutionzen-yang-she-ji-cong-yun-xing-ji-lu-dao-zhong-duan-hui-fu/",
+  "published": "2026-10-31T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-31_20261031-1817-durableexecutionzen-yang-she-ji-cong-yun-xing-ji-lu-dao-zhong-duan-hui-fu.md",
+  "md_chars": 24899
+ },
+ {
+  "title": "把 Rust 写的 AI 编程助手放进浏览器：rpi-web 介绍与上手",
+  "url": "https://blog.bigfisharc.cn/blog/20261101-1308-ba-rustxie-de-aibian-cheng-zhu-shou-fang-jin-liu-lan-qi-rpi-webjie-shao-yu-shang-shou/",
+  "published": "2026-11-01T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-01_20261101-1308-ba-rustxie-de-aibian-cheng-zhu-shou-fang-jin-liu-lan-qi-rpi-webjie-shao-yu-shang-shou.md",
+  "md_chars": 9153
+ },
+ {
+  "title": "rpi 能做什么？从帮你改一张 Excel 开始",
+  "url": "https://blog.bigfisharc.cn/blog/20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de/",
+  "published": "2026-11-22T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-22_20261122-1600-rang-rpi-agentbang-ni-bian-ji-excel-rpi-officede-ben-di-qiao-shi-zen-me-gong-zuo-de.md",
+  "md_chars": 13650
+ },
+ {
+  "title": "模型写一段 JS 调工具，能省掉几轮往返？——rpi Code Mode 的 ToolProgram 怎么工作",
+  "url": "https://blog.bigfisharc.cn/blog/20261122-2030-mo-xing-xie-yi-duan-jsdiao-gong-ju-neng-sheng-diao-ji-lun-wang-fan-rpi-code-modede-toolprogramzen-me-gong-zuo/",
+  "published": "2026-11-22T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-22_20261122-2030-mo-xing-xie-yi-duan-jsdiao-gong-ju-neng-sheng-diao-ji-lun-wang-fan-rpi-code-modede-toolprogramzen-me-gong-zuo.md",
+  "md_chars": 7664
+ },
+ {
+  "title": "把 rpi 变成 MCP 服务器：让别的 AI 客户端调用你本机的 Agent",
+  "url": "https://blog.bigfisharc.cn/blog/20261122-2130-ba-rpibian-cheng-mcpfu-wu-qi-rang-bie-de-aike-hu-duan-diao-yong-ni-ben-ji-de-agent/",
+  "published": "2026-11-22T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-22_20261122-2130-ba-rpibian-cheng-mcpfu-wu-qi-rang-bie-de-aike-hu-duan-diao-yong-ni-ben-ji-de-agent.md",
+  "md_chars": 8077
+ },
+ {
+  "title": "如何让 rpi 收录你的扩展",
+  "url": "https://blog.bigfisharc.cn/blog/20261122-2345-ru-he-rang-rpishou-lu-ni-de-kuo-zhan/",
+  "published": "2026-11-22T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-22_20261122-2345-ru-he-rang-rpishou-lu-ni-de-kuo-zhan.md",
+  "md_chars": 10288
+ },
+ {
+  "title": "Pi、rpi、Pi-Bolt 重测：rpi 在启动、内存与读取上全面领先",
+  "url": "https://blog.bigfisharc.cn/blog/pi-rpi-pi-bolt-performance-20261024/",
+  "published": "2026-10-24T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-10-24_pi-rpi-pi-bolt-performance-20261024.md",
+  "md_chars": 3620
+ },
+ {
+  "title": "1000 个 Agent 并发，rpi 只用了410.43 MiB 内存",
+  "url": "https://blog.bigfisharc.cn/blog/rpi-host-1000-agent/",
+  "published": "2026-11-28T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-28_rpi-host-1000-agent.md",
+  "md_chars": 5698
+ },
+ {
+  "title": "11 毫秒启动、14 MiB 安装包：rpi 凭什么比同类编码 Agent 小一号",
+  "url": "https://blog.bigfisharc.cn/blog/rpi-small-agent-20261108/",
+  "published": "2026-11-08T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-08_rpi-small-agent-20261108.md",
+  "md_chars": 6461
+ },
+ {
+  "title": "target 目录越来越大，Rust 项目该怎么清理",
+  "url": "https://blog.bigfisharc.cn/blog/rust-disk-cargoc/",
+  "published": "2026-11-05T00:00:00+08:00",
+  "md_file": "/home/xiachen/laofu-blog/2026-11-05_rust-disk-cargoc.md",
+  "md_chars": 7576
+ }
+]

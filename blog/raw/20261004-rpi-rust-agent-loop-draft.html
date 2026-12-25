@@ -1,0 +1,686 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写" property=og:title><meta content="接通大模型 API 以后，怎样让它真正执行任务？从一次写文件请求出发，逐步读懂 Rust Agent Loop 的实现。" name=description><meta content="接通大模型 API 以后，怎样让它真正执行任务？从一次写文件请求出发，逐步读懂 Rust Agent Loop 的实现。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/ rel=canonical><meta content=article property=og:type><meta content=2026-10-04T00:00:00+00:00 property=article:published_time><meta content=Rust property=article:tag><meta content=Pi property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写" name=twitter:title><meta content="接通大模型 API 以后，怎样让它真正执行任务？从一次写文件请求出发，逐步读懂 Rust Agent Loop 的实现。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写",
+  "description": "接通大模型 API 以后，怎样让它真正执行任务？从一次写文件请求出发，逐步读懂 Rust Agent Loop 的实现。",
+  "url": "https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-04T00:00:00+00:00",
+  "dateModified": "2026-10-04T00:00:00+00:00",
+  "keywords": "Rust, Pi",
+  "wordCount": 6203,
+  "timeRequired": "PT15M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写", "item": "https://blog.bigfisharc.cn/blog/20261004-rpi-rust-agent-loop-draft/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">从 0 到 1 构建 Agent：为什么需要 Agent Loop，核心代码怎么写</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-04T00:00:00+00:00>2026年10月4日</time><span class=middot></span><time datetime=PT0H15M0S>15 分钟</time><span class=middot></span><span>6,203 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/pi/>#Pi</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261004-rpi-rust-agent-loop-draft/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#cong-diao-yong-yi-ci-mo-xing-kai-shi>从调用一次模型开始</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-ge-agent-zhi-shao-yao-kao-lu-shen-me>一个 Agent 至少要考虑什么</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wei-shen-me-xu-yao-agent-loop>为什么需要 Agent Loop</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-pao-tong-yi-ge-neng-xie-wen-jian-de-li-zi>先跑通一个能写文件的例子</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-yi-bu-ba-xin-qing-qiu-fang-jin-shang-xia-wen>第一步，把新请求放进上下文</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-er-bu-ba-shang-xia-wen-jiao-gei-mo-xing-xiao-fei-liu-shi-xiang-ying>第二步，把上下文交给模型，消费流式响应</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-san-bu-cong-hui-da-li-zhao-chu-gong-ju-diao-yong>第三步，从回答里找出工具调用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-si-bu-zhao-dao-gong-ju-jian-cha-can-shu-zai-zhi-xing>第四步，找到工具，检查参数，再执行</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#write-gong-ju-li-jiu-jing-fa-sheng-liao-shen-me>write 工具里究竟发生了什么</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#di-wu-bu-jie-guo-hui-dao-shang-xia-wen-xun-huan-cai-lian-qi-lai>第五步，结果回到上下文，循环才连起来</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yuan-ma-wei-shen-me-huan-you-liang-ceng-xun-huan>源码为什么还有两层循环</a><li class=ps-0.5><a class="no-underline hover:underline" href=#neng-xun-huan-yi-hou-huan-yao-bu-na-xie-yue-shu>能循环以后，还要补哪些约束</a></ul></details></nav><section><p>如果你已经接通了大模型 API，做出了一个能聊天的小应用，下一步可能就想让它帮你干点事：读一下项目文件，改一处配置，再跑个命令看看结果。<p>但从“能聊天”走到“能执行”，中间那段代码该怎么写？模型已经返回了工具名称和参数，是直接调用函数就行，还是要再请求一次模型？网上讲 Agent 的文章不少，真要自己动手时，往往还是卡在这里。<p>上一篇聊了用 Rust 重写 Pi，以及启动时间的测试。这篇就顺着这个问题看实现。我们选一个能亲手检查的任务：让 Agent 把文字写进文件，再告诉我们执行结果。<h2 id=cong-diao-yong-yi-ci-mo-xing-kai-shi><a aria-label="Anchor link for: cong-diao-yong-yi-ci-mo-xing-kai-shi" class=zola-anchor href=#cong-diao-yong-yi-ci-mo-xing-kai-shi>从调用一次模型开始</a></h2><p>如果已经接过大模型 API，下面这个流程应该很熟悉：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>用户输入 → 请求模型 → 显示回答</span></span></code></pre><p>让模型解释代码、总结文章，这样就能工作。<p>但把请求换成“把 hello 写进 out.txt”，问题就来了。模型可以生成写文件的代码，也可以返回一个结构化的工具调用，但文件不会因为返回了这段内容就自动出现。<p>你可以打开目录检查一下：模型回复里说了“怎么写”，文件却还没有出现。执行这一步，要由我们的程序接上。<p>假设给模型提供了一个 <code>write</code> 工具，告诉它需要 <code>path</code> 和 <code>content</code> 两个参数。它可能返回这样的调用。这里是便于阅读的示意，不是某家服务的完整 API 格式：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">call_001</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">write</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">arguments</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">path</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">out.txt</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">hello</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>拿到这个 JSON，你可能会觉得接下来很简单：按名称找到函数，传入参数，写文件就好了。<p>文件写完后，模型还不知道结果。要把执行结果回传给它，成功时才能回复完成；权限不足或磁盘写入失败时，也能根据错误继续处理。这里的 write 会自动创建父目录，所以父目录不存在本身不一定导致失败。<p>一次模型调用，开始变成了几次调用之间的往返。<h2 id=yi-ge-agent-zhi-shao-yao-kao-lu-shen-me><a aria-label="Anchor link for: yi-ge-agent-zhi-shao-yao-kao-lu-shen-me" class=zola-anchor href=#yi-ge-agent-zhi-shao-yao-kao-lu-shen-me>一个 Agent 至少要考虑什么</a></h2><p>开始写的时候，很容易只盯着“调用模型”和“执行函数”这两段。等第一次遇到工具报错、消息丢失或者任务停不下来，才发现还有一些状态没人管。我们先用这张表检查一下，写文件这个任务需要谁负责什么。<table><thead><tr><th>要考虑的事<th>在写文件任务里是什么<tbody><tr><td>模型接口<td>发出请求，接收文本或工具调用<tr><td>上下文<td>保留用户请求、模型调用和工具结果<tr><td>工具定义<td>告诉模型 write 是什么，参数怎么填<tr><td>工具执行<td>查找实现、验证参数、实际写入文件<tr><td>继续与结束<td>工具执行后再问模型，得到最终回答后结束<tr><td>错误和取消<td>参数错了、模型断流了、用户要求停止，分别怎么办</table><p>如果要把它做成可用的交互工具，还需要进度事件。否则命令跑了半分钟，界面上什么都没有，用户很难判断它是在工作还是卡住了。<p>看到这些名词，可能会觉得一个小 Agent 也太麻烦了。这里可以先收住范围：第一版只要求任务跑完、结果能对上、失败时知道停在哪里。会话持久化和上下文压缩，等这条流程通了再加。<h2 id=wei-shen-me-xu-yao-agent-loop><a aria-label="Anchor link for: wei-shen-me-xu-yao-agent-loop" class=zola-anchor href=#wei-shen-me-xu-yao-agent-loop>为什么需要 Agent Loop</a></h2><p>把写文件的完整过程画出来：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">sequenceDiagram</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    actor</span><span class="z-l-3 z-d-10"> U</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 用户</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> A</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> Agent 运行时</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> M</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 模型</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> T</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> write 工具</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    U</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 把 hello 写进 out.txt</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">M</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 用户请求 + 历史 + 工具 schema</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> ToolCall：write，ID 为 call_001</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">T</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 检查参数后执行</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    T</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 写入结果或错误</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    Note</span><span class="z-l-9 z-d-6"> over</span><span class="z-l-3 z-d-10"> A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 保存调用与结果，并用 ID 配对</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">M</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 带 ToolResult 的新上下文</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 最终回复，无新工具调用</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">U</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 显示结果，本次运行结束</span></span></code></pre><p>如果任务永远只有“写一次文件”，把这些步骤顺着写下来就够了。但你大概很快会想让它“先读配置，再修改配置，最后跑检查”。这时检查可能失败，模型还得根据错误再改一次，往返次数就不固定了。<p>因此需要一个循环，反复做三件事：请求模型，执行工具，把结果交回去。每一轮都要判断还能不能继续。<p>先看一个简化版。下面是教学伪代码，省略了流式事件、取消和钩子，不能直接编译：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">loop</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> reply</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> call_model</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>messages</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>tools</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> calls</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> collect_tool_calls</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>reply</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class=z-l-3>reply</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> calls</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        break</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    for</span><span class=z-l-3> call</span><span class="z-l-2 z-d-8"> in</span><span class=z-l-3> calls</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        let</span><span class=z-l-3> result</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> execute_tool</span><span>(</span><span class=z-l-3>call</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class=z-l-3>result</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里可以停一下，看 <code>messages.push(reply)</code>。第一次写很容易只保存用户输入和工具结果，觉得模型的调用已经执行过，就不用留了。但下一次请求需要知道“谁要求执行了什么”，结果里的调用 ID 也要能对应到前面的请求。所以这条 assistant 消息同样要保留。<p>这个循环也没有替我们解决无限重试。模型可能反复调用失败的工具，或者一直认为任务没有结束。实际应用还需要轮次、时间和费用预算，以及能从外部取消的入口。<p>接下来把这段伪代码，对照到 pi-rust 的实现。<h2 id=xian-pao-tong-yi-ge-neng-xie-wen-jian-de-li-zi><a aria-label="Anchor link for: xian-pao-tong-yi-ge-neng-xie-wen-jian-de-li-zi" class=zola-anchor href=#xian-pao-tong-yi-ge-neng-xie-wen-jian-de-li-zi>先跑通一个能写文件的例子</a></h2><p>光看循环，可能还没有“它真的执行了”的感觉。可以先跑仓库里的 <code>examples/tools</code>，看一次文件写入的结果，再回头读源码：<pre class="giallo z-l-code z-d-code"><code data-lang=powershell><span class=giallo-l><span>git clone https:</span><span class=z-d-8>/</span><span class=z-d-8>/</span><span class="z-l-9 z-d-2">github.com</span><span class=z-d-8>/</span><span>bigfish1913</span><span class=z-d-8>/</span><span>pi</span><span class=z-d-8>-</span><span>rust.git</span></span>
+<span class=giallo-l><span>cd pi</span><span class=z-d-8>-</span><span>rust</span></span>
+<span class=giallo-l><span>cargo run </span><span class=z-d-8>-</span><span class=z-d-8>-</span><span>locked </span><span class=z-d-8>-</span><span>q </span><span class=z-d-8>-</span><span>p tools</span><span class=z-d-8>-</span><span>example</span></span></code></pre><p>本次运行得到的业务输出如下，编译警告没有放进来：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>tools example: 4 messages after run</span></span>
+<span class=giallo-l><span>wrote out.txt (28 bytes): "hello from the tools example"</span></span>
+<span class=giallo-l><span>AgentEnd observed; tool ran against OsExecutionEnv.</span></span></code></pre><p>这里用的是 <code>FauxProvider</code>，也就是预先写好响应的模拟模型，不需要 API key。工具是真执行的，文件写在临时目录，示例读取并检查内容后会清理目录。首次构建可能需要下载依赖。<p>四条消息对应：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>User：写入文件</span></span>
+<span class=giallo-l><span>Assistant：发出 write 工具调用</span></span>
+<span class=giallo-l><span>ToolResult：工具执行结果</span></span>
+<span class=giallo-l><span>Assistant：最终回复</span></span></code></pre><p>这四条消息可以当成后面的阅读地图。如果源码里类型太多，一时看乱了，就回到这里：用户输入之后，是模型调用、工具结果，最后才是回复。这个例子使用模拟模型，验证的是运行时把这些步骤接起来了。<p>示例创建工具时，先给出执行环境。<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/examples/tools/src/main.rs#L29 target=_blank>工具装配代码</a>负责把对象接起来；真正写文件的是 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-tools/src/tools/write.rs#L84 target=_blank>WriteTool</a>。先看装配：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> env</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Arc</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">OsExecutionEnv</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">with_cwd</span><span>(</span><span class=z-l-3>tmp</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> env_dyn</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Arc</span><span>&lt;</span><span class="z-l-2 z-d-8">dyn</span><span class=z-l-3> rpi_tools</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">ExecutionEnv</span><span>></span><span class=z-d-8> =</span><span class=z-l-3> env</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> mut_env</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Arc</span><span>&lt;</span><span class="z-l-2 z-d-8">dyn</span><span class=z-l-3> rpi_tools</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">MutatingEnv</span><span>></span><span class=z-d-8> =</span><span class=z-l-3> env</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> ctx</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> ExecutionToolContext</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class=z-l-3>env_dyn</span><span>,</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>mut_env</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> write_tool</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> create_write_tool</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>ctx</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> bash_tool</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> create_bash_tool</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>ctx</span><span>,</span><span class="z-l-8 z-d-10"> None</span><span>)</span><span>;</span></span></code></pre><p><code>OsExecutionEnv</code> 使用真实操作系统，<code>tmp</code> 是示例前面创建的临时目录。<code>Arc</code> 让这些对象可以共享；<code>dyn ExecutionEnv</code> 表示调用方通过接口使用它。<p><code>env_dyn</code> 和 <code>mut_env</code> 来自同一个 env，只是提供不同的接口：前者提供文件和命令等执行能力，后者提供可变更环境及文件修改队列所需的能力。<code>create_write_tool</code> 要求 context 包含 <code>mutating_env</code>，取得环境，再把它与工具 schema 一起放进 WriteTool。这里完成的是对象装配，还没有写文件。<p>这里还创建了 bash 工具，但本次脚本只调用 write。注册了一个工具，不等于这一轮会执行它。<p>然后安排模型的两次响应：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> script</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> FauxScript</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">with_tool_call</span><span>(</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">        "</span><span class="z-l-12 z-d-5">write</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        serde_json</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">json!</span><span>(</span><span>{</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">            "</span><span class="z-l-12 z-d-5">path</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">out.txt</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">            "</span><span class="z-l-12 z-d-5">content</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">hello from the tools example</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>        }</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>    )</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">with_text</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">Done — wrote the file.</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> provider</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> FauxProvider</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class=z-l-3>script</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> model</span><span class=z-d-8> =</span><span class=z-l-3> provider</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">default_model</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span></code></pre><p>最后把模型入口和工具放进 Agent：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> agent</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> AgentBuilder</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">model</span><span>(</span><span class=z-l-3>model</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">stream_fn</span><span>(</span><span class="z-l-9 z-d-6">make_stream_fn</span><span>(</span><span class=z-l-3>provider</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">tools</span><span>(</span><span class="z-l-9 z-d-6">vec!</span><span>[</span><span class=z-l-3>write_tool</span><span>,</span><span class=z-l-3> bash_tool</span><span>]</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">build</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">expect</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">agent builds</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span></code></pre><p>这些是<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/examples/tools/src/main.rs target=_blank>工具示例</a>中的片段。完整文件还包含 import、事件订阅、prompt、文件断言，以及 <code>make_stream_fn</code>，运行时请使用完整示例。<p><code>make_stream_fn</code> 在这个例子里负责桥接 Provider 的异步接口和同步返回流的 <code>StreamFn</code>。它使用 Tokio 的 <code>block_in_place</code> 和 <code>block_on</code>；先把它当成示例适配器即可，不要把它照搬到所有异步应用中。<h2 id=di-yi-bu-ba-xin-qing-qiu-fang-jin-shang-xia-wen><a aria-label="Anchor link for: di-yi-bu-ba-xin-qing-qiu-fang-jin-shang-xia-wen" class=zola-anchor href=#di-yi-bu-ba-xin-qing-qiu-fang-jin-shang-xia-wen>第一步，把新请求放进上下文</a></h2><p>主入口在 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs#L72 target=_blank><code>run_agent_loop</code></a>。函数签名如下：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">pub</span><span class="z-l-2 z-d-8"> async</span><span class="z-l-2 z-d-8"> fn</span><span class="z-l-9 z-d-6"> run_agent_loop</span><span>(</span></span>
+<span class=giallo-l><span class=z-l-3>    prompts</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">AgentMessage</span><span>></span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    context</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> AgentContext</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    config</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> AgentLoopConfig</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    emit</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Arc</span><span>&lt;</span><span class="z-l-2 z-d-8">dyn</span><span class="z-l-8 z-d-10"> AgentEmitter</span><span>></span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    stream_fn</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> StreamFn</span><span>,</span></span>
+<span class=giallo-l><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Result</span><span>&lt;</span><span class="z-l-8 z-d-10">NewMessages</span><span>,</span><span class="z-l-8 z-d-10"> AgentError</span><span>></span></span></code></pre><p><code>prompts</code> 是这次输入，<code>context</code> 带着已有历史和工具，<code>config</code> 管模型及运行选项。<code>emit</code> 用来发布进度事件，<code>stream_fn</code> 是模型调用入口。<p>进入函数后，先做这件事：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> new_messages</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">AgentMessage</span><span>></span><span class=z-d-8> =</span><span class=z-l-3> prompts</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> current_context</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> AgentContext</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    system_prompt</span><span class=z-d-8>:</span><span class=z-l-3> context</span><span class=z-d-8>.</span><span>system_prompt</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    messages</span><span class=z-d-8>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> v</span><span class=z-d-8> =</span><span class=z-l-3> context</span><span class=z-d-8>.</span><span>messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        v</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">extend</span><span>(</span><span class=z-l-3>prompts</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>        v</span></span>
+<span class=giallo-l><span>    }</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    tools</span><span class=z-d-8>:</span><span class=z-l-3> context</span><span class=z-d-8>.</span><span>tools</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>}</span><span>;</span></span></code></pre><p>这里有两份消息集合，作用不同。<p>如果你在这里疑惑“为什么要放两份消息”，区别在于范围：<code>current_context.messages</code> 是已有历史加上本次输入，后面的模型请求要用它；<code>new_messages</code> 只记这次新增的消息，最后返回给调用方。把这两个用途分开，后面看到 push 时就不容易混了。<p>接着发布 <code>AgentStart</code>、<code>TurnStart</code> 和用户消息事件，进入 <code>run_loop</code>。到这里还没有请求模型，只是准备好了运行状态。<h2 id=di-er-bu-ba-shang-xia-wen-jiao-gei-mo-xing-xiao-fei-liu-shi-xiang-ying><a aria-label="Anchor link for: di-er-bu-ba-shang-xia-wen-jiao-gei-mo-xing-xiao-fei-liu-shi-xiang-ying" class=zola-anchor href=#di-er-bu-ba-shang-xia-wen-jiao-gei-mo-xing-xiao-fei-liu-shi-xiang-ying>第二步，把上下文交给模型，消费流式响应</a></h2><p>真正发起这一轮请求的是 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs#L441 target=_blank><code>stream_assistant_response</code></a>。<p>Agent 内部消息不一定能原样发给模型，所以这里会先做可选的上下文转换，再调用 <code>convert_to_llm</code>。之后构造模型使用的上下文，核心片段如下：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> llm_context</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> rpi_ai</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">types</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Context</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    system_prompt</span><span class=z-d-8>:</span><span class="z-l-13 z-d-8"> if</span><span class=z-l-3> context</span><span class=z-d-8>.</span><span>system_prompt</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        None</span></span>
+<span class=giallo-l><span>    }</span><span class="z-l-13 z-d-8"> else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        Some</span><span>(</span><span class=z-l-3>context</span><span class=z-d-8>.</span><span>system_prompt</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>    }</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    messages</span><span class=z-d-8>:</span><span class=z-l-3> llm_messages</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    tools</span><span class=z-d-8>:</span><span class=z-l-3> context</span><span class=z-d-8>.</span><span>tools</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">map</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>t</span><span class=z-d-8>|</span><span class=z-l-3> t</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">schema</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">collect</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>}</span><span>;</span></span></code></pre><p>可以重点看最后一行。我们没有把 Rust 函数发给模型，只发工具 schema，也就是名称、描述和参数约束。模型据此选择工具、填写参数，函数实现仍留在自己的程序里。这也是为什么仅仅“告诉模型有个 write 工具”，还不能让文件落盘。<p>解析凭据和请求选项后，模型调用收敛成这一行：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> response</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> stream_fn</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>config</span><span class=z-d-8>.</span><span>model</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>llm_context</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>opts</span><span>)</span><span>;</span></span></code></pre><p>返回的是事件流，要继续消费：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">while</span><span class="z-l-2 z-d-8"> let</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>event</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> response</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">next</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 按事件类型处理，下面解释各分支</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>循环体有几个分支，作用可以这样理解：<table><thead><tr><th>模型事件<th>运行时怎么处理<tbody><tr><td><code>Start</code><td>给上下文加入当前 assistant 消息的占位，发布 MessageStart<tr><td>文本、思考或工具调用的增量<td>发布 MessageUpdate，供界面显示<tr><td><code>Done</code> 或 <code>Error</code><td>取得最终消息，替换占位，发布 MessageEnd</table><p>源码没有在每个 delta 到来时都深拷贝整条增长中的消息到上下文，而是在终止事件时放入最终版本。界面则从更新事件里拿进度。<p>这也说明“看见工具调用的一部分”和“可以执行工具”之间有差别。pi-rust 的主循环先取得这一轮最终 assistant 消息，再从中提取调用。半截 JSON 不会在这里直接拿去写文件。<h2 id=di-san-bu-cong-hui-da-li-zhao-chu-gong-ju-diao-yong><a aria-label="Anchor link for: di-san-bu-cong-hui-da-li-zhao-chu-gong-ju-diao-yong" class=zola-anchor href=#di-san-bu-cong-hui-da-li-zhao-chu-gong-ju-diao-yong>第三步，从回答里找出工具调用</a></h2><p>回到 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs#L220 target=_blank><code>run_loop</code></a>。拿到 assistant 消息后，先检查模型是否错误或中止；再从内容块里收集调用：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> tool_calls</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Vec</span><span>&lt;</span><span class="z-l-8 z-d-10">ToolCall</span><span>></span><span class=z-d-8> =</span><span class=z-l-3> message</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span>content</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">filter_map</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>c</span><span class=z-d-8>|</span><span class="z-l-13 z-d-8"> match</span><span class=z-l-3> c</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        Content</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">ToolCall</span><span>(</span><span class=z-l-3>tc</span><span>)</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>tc</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        _</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> None</span><span>,</span></span>
+<span class=giallo-l><span>    }</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">collect</span><span>(</span><span>)</span><span>;</span></span></code></pre><p>一条 assistant 消息可以包含文本，也可以包含多个工具调用。这里保留所有 <code>ToolCall</code>，顺序和原内容一致。<p>随后决定这一批怎么处理：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class=z-l-3>has_more_tool_calls</span><span class=z-d-8> =</span><span class="z-l-2 z-d-2"> false</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">if</span><span class=z-d-8> !</span><span class=z-l-3>tool_calls</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> batch</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> if</span><span class="z-l-9 z-d-6"> matches!</span><span>(</span><span class=z-l-3>message</span><span class=z-d-8>.</span><span>stop_reason</span><span>,</span><span class="z-l-8 z-d-10"> StopReason</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Length</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        fail_tool_calls_from_truncated_message</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>tool_calls</span><span>,</span><span class=z-l-3> emit</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span></span>
+<span class=giallo-l><span>    }</span><span class="z-l-13 z-d-8"> else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">        execute_tool_calls</span><span>(</span><span class=z-l-3>current_context</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>message</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>tool_calls</span><span>,</span><span class=z-l-3> config</span><span>,</span><span class=z-l-3> emit</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span></span>
+<span class=giallo-l><span>    }</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    tool_results</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">extend</span><span>(</span><span class=z-l-3>batch</span><span class=z-d-8>.</span><span>messages</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    has_more_tool_calls</span><span class=z-d-8> =</span><span class=z-d-8> !</span><span class=z-l-3>batch</span><span class=z-d-8>.</span><span>terminate</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 后面把结果加入上下文</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这个片段省略了结果入库的循环，下一节再看。<p>如果模型因长度限制结束，当前实现会让这一轮的工具调用全部失败，不执行其中任何一个。即使某个调用看上去完整，它也采用同一条规则。<p><code>has_more_tool_calls</code> 这个名字容易让人误读成“还有工具没执行”。这里它控制是否继续下一次模型请求：刚执行了一批工具，通常需要让模型看结果，因此继续；如果这一批明确要求终止，则不再因此继续。<h2 id=di-si-bu-zhao-dao-gong-ju-jian-cha-can-shu-zai-zhi-xing><a aria-label="Anchor link for: di-si-bu-zhao-dao-gong-ju-jian-cha-can-shu-zai-zhi-xing" class=zola-anchor href=#di-si-bu-zhao-dao-gong-ju-jian-cha-can-shu-zai-zhi-xing>第四步，找到工具，检查参数，再执行</a></h2><p><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs#L925 target=_blank><code>prepare_tool_call</code></a> 按调用名称找工具：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> tool</span><span class=z-d-8> =</span><span class=z-l-3> current_context</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span>tools</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">iter</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">find</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>t</span><span class=z-d-8>|</span><span class=z-l-3> t</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">schema</span><span>(</span><span>)</span><span class=z-d-8>.</span><span>name </span><span class=z-d-8>==</span><span class=z-l-3> tool_call</span><span class=z-d-8>.</span><span>name</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">cloned</span><span>(</span><span>)</span><span>;</span></span></code></pre><p>没找到时，生成一个错误结果，不会随便找个命令替代执行。<p>找到后，先运行工具的 <code>prepare_arguments</code>，再按 schema 验证参数。源码中的验证调用是：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> validated_args</span><span class=z-d-8> =</span><span class="z-l-13 z-d-8"> match</span><span class="z-l-9 z-d-6"> validate_tool_arguments</span><span>(</span><span class=z-l-3>tool</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">schema</span><span>(</span><span>)</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>prepared_tool_call</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Ok</span><span>(</span><span class=z-l-3>v</span><span>)</span><span class=z-d-8> =></span><span class=z-l-3> v</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Err</span><span>(</span><span class=z-l-3>e</span><span>)</span><span class=z-d-8> =></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class="z-l-8 z-d-10"> Prepared</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Immediate</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>            result</span><span class=z-d-8>:</span><span class="z-l-9 z-d-6"> create_error_tool_result</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>e</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">to_string</span><span>(</span><span>)</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>            is_error</span><span class=z-d-8>:</span><span class="z-l-2 z-d-2"> true</span><span>,</span></span>
+<span class=giallo-l><span>        }</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span><span>;</span></span></code></pre><p>只有名称和参数都符合要求，才进入执行阶段。中间还可以通过 <code>before_tool_call</code> 阻止调用，并检查取消状态。<p>有个实现细节要注意：这个钩子如果替换了参数，当前代码不会再做一次 schema 验证，因此钩子提供的是受信任的替换。参数验证也不等于执行权限检查，schema 正确的文件路径仍然可能越过应用允许的范围。<p>工具最终通过 <code>AgentTool</code> 接口执行。实际执行调用位于 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs#L1025 target=_blank><code>execute_prepared_tool_call</code></a>：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> child_token</span><span class=z-d-8> =</span><span class=z-l-3> config</span><span class=z-d-8>.</span><span>signal</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">child_token</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">match</span><span class=z-l-3> tool</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">execute</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>tool_call</span><span class=z-d-8>.</span><span>id</span><span>,</span><span class=z-l-3> args</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span><span class=z-l-3> child_token</span><span>,</span><span class=z-l-3> on_update</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-13 z-d-8">await</span></span>
+<span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> Ok 转成成功结果，Err 转成带 is_error 的错误结果</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这里省略了 match 分支。<code>on_update</code> 用来回报工具进度，取消 token 传给工具，让它有机会响应停止请求。工具仍然需要主动处理取消，传了 token 并不意味着外部副作用会自动回滚。<p>普通执行错误会被转换成工具结果交回模型。例如文件写入失败，模型下一轮能看到错误，而不是整个程序直接丢掉上下文。<h3 id=write-gong-ju-li-jiu-jing-fa-sheng-liao-shen-me><a aria-label="Anchor link for: write-gong-ju-li-jiu-jing-fa-sheng-liao-shen-me" class=zola-anchor href=#write-gong-ju-li-jiu-jing-fa-sheng-liao-shen-me>write 工具里究竟发生了什么</a></h3><p>上面的 <code>tool.execute(...)</code> 是接口调用，继续点进 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-tools/src/tools/write.rs#L84 target=_blank>WriteTool::execute</a>，才能看到文件为什么会出现。<p>工具输入是两个字符串，类型定义也用来生成 schema：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span>#</span><span>[</span><span>derive</span><span>(</span><span class="z-l-8 z-d-10">Debug</span><span>,</span><span class="z-l-8 z-d-10"> Clone</span><span>,</span><span class="z-l-8 z-d-10"> JsonSchema</span><span>,</span><span class="z-l-8 z-d-10"> Deserialize</span><span>)</span><span>]</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">pub</span><span class="z-l-2 z-d-8"> struct</span><span class="z-l-8 z-d-10"> WriteInput</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    pub</span><span class=z-l-3> path</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    pub</span><span class=z-l-3> content</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> String</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>Loop 做过 schema 验证后，工具还会把 JSON 反序列化成 <code>WriteInput</code>，这样内部可以按 Rust 类型使用字段。解析失败会返回 Validation 错误：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> input</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> WriteInput</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> serde_json</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_value</span><span>(</span><span class=z-l-3>params</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">map_err</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>e</span><span class=z-d-8>|</span><span class="z-l-8 z-d-10"> AgentError</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">Validation</span><span>(</span><span class="z-l-9 z-d-6">format!</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">write input invalid: </span><span class="z-l-12 z-d-5">{</span><span class="z-l-12 z-d-5">e</span><span class="z-l-12 z-d-5">}</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>)</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> abs</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> resolve_tool_path</span><span>(</span><span class="z-l-2 z-d-2">self</span><span class=z-d-8>.</span><span>env</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">as_env</span><span>(</span><span>)</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>input</span><span class=z-d-8>.</span><span>path</span><span>,</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>signal</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-13 z-d-8">await</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">map_err</span><span>(</span><span class=z-l-3>file_err_to_agent</span><span>)</span><span class=z-d-8>?</span><span>;</span></span></code></pre><p>相对路径以执行环境为基础解析。示例环境指向临时目录，所以 <code>out.txt</code> 写在那里。设置工作目录不等于限制只能访问这个目录，路径边界仍需要应用额外约束。<p>接下来进入按路径组织的文件修改队列，同一个队列键的修改需要等待前一次完成。下面是队列闭包中的节选，外层的锁与变量准备省略了：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-9 z-d-6">check_abort</span><span>(</span><span class=z-l-3>cancel</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>env</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">as_env</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-9 z-d-6">write_file</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>abs_str</span><span>,</span><span class="z-l-8 z-d-10"> FileContent</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">Text</span><span>(</span><span class=z-l-3>content</span><span>)</span><span>,</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>cancel</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">check_abort</span><span>(</span><span class=z-l-3>cancel</span><span>)</span><span class=z-d-8>?</span><span>;</span></span></code></pre><p><code>write_file</code> 继续进入 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-tools/src/os_env.rs#L466 target=_blank>OsExecutionEnv 的实现</a>：解析路径、创建父目录、检查取消，再执行可取消的写入。write 会覆盖已有文件，并不是追加。<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TD</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Loop 已校验的 JSON 参数</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> --></span><span class="z-l-3 z-d-10"> B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">反序列化为 WriteInput</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> C</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">解析目标路径</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">进入该路径的修改队列</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">检查取消状态</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> F</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">创建父目录并写入文件</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    F </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> G</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">再次检查取消状态</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    G </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> H</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">返回 AgentToolResult</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">-.</span><span class="z-l-12 z-d-5"> 解析错误 </span><span class="z-l-13 z-d-8">.-></span><span class="z-l-3 z-d-10"> X</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">返回错误给 Loop</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-.</span><span class="z-l-12 z-d-5"> 路径错误 </span><span class="z-l-13 z-d-8">.-></span><span class="z-l-3 z-d-10"> X</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E </span><span class="z-l-13 z-d-8">-.</span><span class="z-l-12 z-d-5"> 已取消 </span><span class="z-l-13 z-d-8">.-></span><span class="z-l-3 z-d-10"> X</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    F </span><span class="z-l-13 z-d-8">-.</span><span class="z-l-12 z-d-5"> 写入失败或取消 </span><span class="z-l-13 z-d-8">.-></span><span class="z-l-3 z-d-10"> X</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    G </span><span class="z-l-13 z-d-8">-.</span><span class="z-l-12 z-d-5"> 已取消 </span><span class="z-l-13 z-d-8">.-></span><span class="z-l-3 z-d-10"> X</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    X </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> Y</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Loop 生成错误 ToolResult</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> Z</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Loop 生成成功 ToolResult</span><span class="z-l-13 z-d-8">]</span></span></code></pre><p>成功时，WriteTool 返回的文本是 <code>Successfully wrote to out.txt</code>。Loop 再给它加上调用 ID、工具名称和 <code>is_error</code> 等信息，形成下一节的 <code>ToolResultMessage</code>。<p>写前、写后都有取消检查，但不提供事务回滚。如果文件已写入，紧接着发现取消，工具可能返回中止错误，文件变更仍然存在。不能把“工具返回错误”理解成“外部环境一定没变化”。<h2 id=di-wu-bu-jie-guo-hui-dao-shang-xia-wen-xun-huan-cai-lian-qi-lai><a aria-label="Anchor link for: di-wu-bu-jie-guo-hui-dao-shang-xia-wen-xun-huan-cai-lian-qi-lai" class=zola-anchor href=#di-wu-bu-jie-guo-hui-dao-shang-xia-wen-xun-huan-cai-lian-qi-lai>第五步，结果回到上下文，循环才连起来</a></h2><p>工具执行完，结果需要对应到原调用。<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs#L1160 target=_blank>create_tool_result_message</a> 构造结果消息时有这些字段，以下是节选：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class=z-l-3>tool_call_id</span><span class=z-d-8>:</span><span class=z-l-3> tool_call</span><span class=z-d-8>.</span><span>id</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>tool_name</span><span class=z-d-8>:</span><span class=z-l-3> tool_call</span><span class=z-d-8>.</span><span>name</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>content</span><span class=z-d-8>:</span><span class=z-l-3> result</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into_content</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>is_error</span><span>,</span></span></code></pre><p><code>tool_call_id</code> 把结果和调用连起来。它比一句“写入成功”多提供了一个关键的信息：这是哪次调用的结果。<p>主循环再把消息放回去：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">for</span><span class=z-l-3> result</span><span class="z-l-2 z-d-8"> in</span><span class=z-d-8> &</span><span class=z-l-3>tool_results</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> am</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> AgentMessage</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">ToolResult</span><span>(</span><span class="z-l-8 z-d-10">Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class=z-l-3>result</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    current_context</span><span class=z-d-8>.</span><span>messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class=z-l-3>am</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    new_messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class=z-l-3>am</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>现在再回看开头那个疑问：文件写完后，模型怎么知道成功了？答案就在这两次 push 里。下一次调用模型，它看到的历史已经包含用户请求、assistant 发出的调用和执行结果。<p>在写文件例子中，模拟 Provider 的下一步返回完成消息。没有新的工具调用，也没有待处理的用户消息，这次运行就结束。这样才得到前面看到的四条消息。<h2 id=yuan-ma-wei-shen-me-huan-you-liang-ceng-xun-huan><a aria-label="Anchor link for: yuan-ma-wei-shen-me-huan-you-liang-ceng-xun-huan" class=zola-anchor href=#yuan-ma-wei-shen-me-huan-you-liang-ceng-xun-huan>源码为什么还有两层循环</a></h2><p>简化伪代码只有一个 loop，实际实现的结构是这样的节选：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">loop</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> has_more_tool_calls</span><span class=z-d-8> =</span><span class="z-l-2 z-d-2"> true</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    while</span><span class=z-l-3> has_more_tool_calls</span><span class=z-d-8> |</span><span class=z-d-8>|</span><span class=z-d-8> !</span><span class=z-l-3>pending_messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> 模型请求、工具执行，以及新的 steering 消息</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> follow_ups</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> drain_follow_up</span><span>(</span><span class=z-l-3>config</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-d-8> !</span><span class=z-l-3>follow_ups</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        pending_messages</span><span class=z-d-8> =</span><span class=z-l-3> follow_ups</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        continue</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    break</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>内层处理当前任务的工具往返，也处理用户运行中发来的 steering 消息。比如 Agent 正在工作，用户补充“先不要改那个文件”，这条消息在代码规定的轮次边界进入上下文。<p>外层检查 follow-up，也就是当前任务结束后排队要做的事。没有后续任务，就结束整个运行。<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TD</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">进入当前任务</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> --></span><span class="z-l-3 z-d-10"> B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">注入已排队的 steering 消息</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> C</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">请求模型并取得完整响应</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> D</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">模型错误或中止</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 是 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> Z</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">结束本次运行</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 否 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> E</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">有工具调用</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 是 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> F</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">执行工具或生成截断错误结果</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    F </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> G</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">将工具结果加入上下文</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 否 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> H</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">回合结束与钩子检查</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    G </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> H</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> I</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">钩子要求停止或任务被取消</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    I </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 是 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> Z</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    I </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 否 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> J</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">读取新的 steering 消息</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    J </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> K</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">需要工具往返或有 steering 消息</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    K </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 是 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> B</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    K </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 否 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> L</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">有排队的 follow</span><span>-</span><span class="z-l-12 z-d-5">up</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    L </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 是 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> M</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">切换到后续任务</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> B</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    L </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5"> 否 </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> Z</span></span></code></pre><p>图中展示普通请求路径，省略了接续已有 assistant 消息及取消时仍有排队消息等分支。steering 在工具批次结束等轮次边界读取，不能保证立刻阻止已经开始的写入；中止正在执行的任务还需要取消机制配合。<p>如果两层循环一下子不好理解，可以先按本篇的小例子读：没有排队消息时，主要关注内层的模型与工具往返。等这条线清楚了，再加上“用户中途补充要求”和“做完后还有下一个任务”这两种情况。<h2 id=neng-xun-huan-yi-hou-huan-yao-bu-na-xie-yue-shu><a aria-label="Anchor link for: neng-xun-huan-yi-hou-huan-yao-bu-na-xie-yue-shu" class=zola-anchor href=#neng-xun-huan-yi-hou-huan-yao-bu-na-xie-yue-shu>能循环以后，还要补哪些约束</a></h2><p>剩下几个问题，做实际工具时很快就会遇到。<p><strong>能不能并行执行？</strong> 两个独立的读取可以并行，修改同一份文件就得考虑顺序。pi-rust 同时检查全局执行模式和每个工具的模式；这一批里只要有工具要求顺序执行，整批就走顺序路径。并行模式下，完成事件按完成顺序发出，结果消息按原调用顺序整理。<p><strong>什么时候必须停？</strong> 错误、中止、工具批次终止和 <code>should_stop_after_turn</code> 都是入口。接真实模型时，还应在应用或 Harness 配置预算，限制时间、轮次或费用。一个 while 本身提供不了这些限制。<p><strong>工具能碰到哪里？</strong> 执行环境负责落地操作，应用还要决定文件范围、命令权限和审批规则。<code>OsExecutionEnv</code> 使用真实系统，不能因为有这一层接口就把它称作安全沙箱。<p><strong>中断后能不能恢复？</strong> 本篇的核心循环处理内存上下文。持久化和恢复在 Harness；外部操作已经发生但结果还没保存时，恢复逻辑不能随意重放有副作用的工具。<p>如果你准备自己写一版，可以先沿用本文的写文件任务。跑完以后检查文件内容，再检查历史里有没有那四条消息。然后故意传错一个参数，看看错误能不能回到模型；再尝试取消一次执行。这样每加一项能力，你都知道它具体解决了哪个问题。<blockquote><p>本文源码链接固定到公开提交 <code>1138ab1007f41cc9d24c494845e6019019e91d43</code>。片段按阅读顺序节选，伪代码和省略处已标注。完整入口见<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/examples/tools/src/main.rs target=_blank>工具示例</a>，核心实现见 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/1138ab1007f41cc9d24c494845e6019019e91d43/crates/rpi-agent/src/agent_loop.rs target=_blank>agent_loop.rs</a>。</blockquote></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/pi/>Pi</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261004-1217-rustsheng-ming-zhou-qi/><span class=mr-1.5>‹</span><span>Rust 生命周期：为什么要有它，实际代码里到底怎么用？</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261003-rust-ownership/><span>Rust 所有权：为什么值是我的，我却不能改？</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

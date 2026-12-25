@@ -1,0 +1,632 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent" property=og:title><meta content="从 rpi-acp 0.1.3 的 Rust 源码出发，以 Zed 为例，跟踪 ACP Client 如何通过 JSON-RPC stdio 启动 rpi、创建会话、接收事件并处理权限请求；其他兼容 ACP v1 的客户端也可参考。" name=description><meta content="从 rpi-acp 0.1.3 的 Rust 源码出发，以 Zed 为例，跟踪 ACP Client 如何通过 JSON-RPC stdio 启动 rpi、创建会话、接收事件并处理权限请求；其他兼容 ACP v1 的客户端也可参考。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/ rel=canonical><meta content=article property=og:type><meta content=2026-10-14T00:04:00+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=Rust property=article:tag><meta content=ACP property=article:tag><meta content=Zed property=article:tag><meta content=源码分析 property=article:tag><meta content=Agent property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent" name=twitter:title><meta content="从 rpi-acp 0.1.3 的 Rust 源码出发，以 Zed 为例，跟踪 ACP Client 如何通过 JSON-RPC stdio 启动 rpi、创建会话、接收事件并处理权限请求；其他兼容 ACP v1 的客户端也可参考。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent",
+  "description": "从 rpi-acp 0.1.3 的 Rust 源码出发，以 Zed 为例，跟踪 ACP Client 如何通过 JSON-RPC stdio 启动 rpi、创建会话、接收事件并处理权限请求；其他兼容 ACP v1 的客户端也可参考。",
+  "url": "https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-14T00:04:00+08:00",
+  "dateModified": "2026-10-14T00:04:00+08:00",
+  "keywords": "rpi, Rust, ACP, Zed, 源码分析, Agent",
+  "wordCount": 8805,
+  "timeRequired": "PT21M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent", "item": "https://blog.bigfisharc.cn/blog/20261014-0004-acpshi-shen-me/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">rpi-acp 源码解读：以 Zed 为例，一个 ACP Client 如何启动并驱动 rpi Agent</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-14T00:04:00+08:00>2026年10月14日</time><span class=middot></span><time datetime=PT0H21M0S>21 分钟</time><span class=middot></span><span>8,805 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/acp/>#ACP</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/zed/>#Zed</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/yuan-ma-fen-xi/>#源码分析</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261014-0004-acpshi-shen-me/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-ba-acp-xie-yi-ben-shen-jiang-qing-chu>先把 ACP 协议本身讲清楚</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#1-acp-de-liang-duan-shi-shui>1. ACP 的两端是谁？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-xie-yi-chuan-shu-he-xiao-xi-ge-shi-bu-shi-yi-hui-shi>2. 协议、传输和消息格式不是一回事</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-yi-ci-acp-hui-hua-de-wan-zheng-sheng-ming-zhou-qi>3. 一次 ACP 会话的完整生命周期</a><li class=ps-0.5><a class="no-underline hover:underline" href=#4-initialize-shi-neng-li-xie-shang-bu-zhi-shi-wo-shou>4. initialize 是能力协商，不只是握手</a><li class=ps-0.5><a class="no-underline hover:underline" href=#5-prompt-turn-wei-shen-me-yao-you-update-he-stopreason-liang-tiao-lu-jing>5. prompt turn 为什么要有 update 和 stopReason 两条路径？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#6-gong-ju-dao-di-you-shui-zhi-xing>6. 工具到底由谁执行？</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#jin-cheng-guan-xi-acp-client-qi-dong-rpi-ben-wen-yi-zed-wei-li>进程关系：ACP Client 启动 rpi，本文以 Zed 为例</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-yi-guan-wei-shen-me-bi-xu-sheng-ming-ownsstdio>第一关：为什么必须声明 ownsStdio？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#liang-chong-qian-duan-kuo-zhan-mo-shi-he-bridge-mo-shi>两种前端：扩展模式和 bridge 模式</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#kuo-zhan-mo-shi-rpi-acp>扩展模式：rpi --acp</a><li class=ps-0.5><a class="no-underline hover:underline" href=#du-li-mo-shi-rpi-acp-bridge>独立模式：rpi-acp-bridge</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#protocol-rs-yi-tiao-json-rpc-xing-xie-yi-fu-wu>protocol.rs：一条 JSON-RPC 行协议服务</a><li class=ps-0.5><a class="no-underline hover:underline" href=#initialize-dai-ma-shi-ji-xuan-gao-liao-na-xie-neng-li>initialize：代码实际宣告了哪些能力？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#run-qing-qiu-fen-fa-qi-zen-yang-gong-zuo>run：请求分发器怎样工作？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#session-new-zhen-zheng-de-gong-zuo-jin-cheng-zai-na-li>session/new：真正的工作进程在哪里？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-ci-session-prompt-de-diao-yong-lian>一次 session/prompt 的调用链</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#shu-ru-acp-content-block-zhuan-cheng-dan-wen-ben>输入：ACP content block 转成单文本</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhong-jian-tai-broadcast-bao-zheng-shi-jian-bu-diu>中间态：broadcast 保证事件不丢</a><li class=ps-0.5><a class="no-underline hover:underline" href=#shu-chu-rpi-rpc-shi-jian-ying-she-wei-acp-update>输出：rpi RPC 事件映射为 ACP update</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wan-cheng-shi-bai-he-qu-xiao-ru-he-chuan-di>完成、失败和取消如何传递？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#quan-xian-que-ren-fan-xiang-qing-qiu-de-wan-zheng-lu-jing>权限确认：反向请求的完整路径</a><li class=ps-0.5><a class="no-underline hover:underline" href=#session-li-shi-ci-pan-bao-cun-dan-hui-fu-reng-you-tiao-jian>Session 历史：磁盘保存，但恢复仍有条件</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-zed-wei-li-zhu-ce-pei-zhi-bu-shi-shou-gong-json-pin-jie>以 Zed 为例：注册配置不是手工 JSON 拼接</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#shi-ji-xian-zhi-bu-yao-ba-ta-miao-shu-cheng-wan-zheng-acp-shi-xian>实际限制：不要把它描述成完整 ACP 实现</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ru-he-yun-xing-he-pai-cuo>如何运行和排错？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-hou-yi-tiao-yuan-ma-yue-du-lu-jing>最后：一条源码阅读路径</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-pian-wen-zhang-xin-zeng-de-xie-yi-he-dui-ru-kou>这篇文章新增的协议核对入口</a><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-ru-kou>代码入口</a></ul></details></nav><section><p>在 <code>rpi-package</code> 的 <code>rpi-acp</code> 中，ACP 指的是 <strong>Agent Client Protocol</strong>。这个 package 的实际用途很具体：让 Zed 这样的 ACP Client 通过标准输入输出启动 rpi，并把 rpi 当作一个可以发送 prompt、接收流式更新和处理权限请求的外部 Agent。<p>本文以 Zed 作为具体客户端，因为仓库提供了完整的 Zed 注册、配置和排错路径；但 <code>rpi-acp</code> 并不是 Zed 专用实现。只要其他客户端支持 ACP v1、JSON-RPC 2.0 和 stdio，并能处理本文介绍的会话与更新方法，同样可以通过 <code>rpi-acp-bridge</code> 启动 rpi。<p>本文对应 <code>rpi-packages</code> 中的 <code>rpi-acp</code> <strong>0.1.3</strong>，主要源码如下：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>packages/rpi-acp/</span></span>
+<span class=giallo-l><span>├── src/lib.rs       插件生命周期、ownsStdio、启动服务</span></span>
+<span class=giallo-l><span>├── src/main.rs      独立 rpi-acp-bridge 二进制</span></span>
+<span class=giallo-l><span>├── src/protocol.rs  ACP v1 JSON-RPC 服务与请求分发</span></span>
+<span class=giallo-l><span>├── src/session.rs   每个 ACP session 对应的 rpi RPC 子进程</span></span>
+<span class=giallo-l><span>├── src/history.rs   session 历史保存与回放</span></span>
+<span class=giallo-l><span>└── src/zed.rs       Zed settings.json 注册</span></span></code></pre><p>源码仓库：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-acp target=_blank>https://github.com/pi-rust/rpi-package/tree/master/packages/rpi-acp</a></p><span id=continue-reading></span><h2 id=xian-ba-acp-xie-yi-ben-shen-jiang-qing-chu><a aria-label="Anchor link for: xian-ba-acp-xie-yi-ben-shen-jiang-qing-chu" class=zola-anchor href=#xian-ba-acp-xie-yi-ben-shen-jiang-qing-chu>先把 ACP 协议本身讲清楚</a></h2><p>如果只从 <code>rpi-acp</code> 的函数名开始读，最容易把 ACP 误解成“Zed 启动一个进程，再把几行 JSON 转发给它”。这不够准确。<code>rpi-acp</code> 是 ACP 的一个 <strong>Agent 实现</strong>，Zed 是 ACP 的 <strong>Client</strong>；两者之间有一套规定角色、生命周期和消息方向的协议。<p>ACP（Agent Client Protocol）要解决的问题是：<strong>编辑器或其他客户端，如何用统一方式启动一个 Agent、创建会话、发送用户请求、展示 Agent 的流式进度，并在 Agent 要执行有风险操作时把决定交还给用户。</strong> 它不是模型 API，也不是 rpi 内部的 RPC 协议。后者只出现在 <code>rpi-acp</code> 与 <code>rpi --mode rpc</code> 子进程之间。<h3 id=1-acp-de-liang-duan-shi-shui><a aria-label="Anchor link for: 1-acp-de-liang-duan-shi-shui" class=zola-anchor href=#1-acp-de-liang-duan-shi-shui>1. ACP 的两端是谁？</a></h3><table><thead><tr><th>角色<th>在本文中的实例<th>主要职责<tbody><tr><td>Client<td>Zed<td>启动 Agent，提供界面、工作区和权限决策；发送 <code>initialize</code>、<code>session/new</code>、<code>session/prompt</code><tr><td>Agent<td><code>rpi-acp</code><td>声明能力，管理 session，驱动模型和工具；发送 <code>session/update</code>，必要时请求权限<tr><td>Agent 的内部运行时<td><code>rpi --mode rpc</code><td>rpi 自己的模型、工具和历史逻辑，不是 ACP 对端</table><p>因此“Zed 驱动 rpi”不是 Zed 直接调用 rpi 的模型循环，而是：Zed 调用 ACP 方法，<code>rpi-acp</code> 把这些方法翻译成 rpi 的内部 RPC，再把内部事件翻译回 ACP 更新。<h3 id=2-xie-yi-chuan-shu-he-xiao-xi-ge-shi-bu-shi-yi-hui-shi><a aria-label="Anchor link for: 2-xie-yi-chuan-shu-he-xiao-xi-ge-shi-bu-shi-yi-hui-shi" class=zola-anchor href=#2-xie-yi-chuan-shu-he-xiao-xi-ge-shi-bu-shi-yi-hui-shi>2. 协议、传输和消息格式不是一回事</a></h3><p>ACP v1 的消息使用 <strong>JSON-RPC 2.0</strong>。本文这个实现使用 <strong>stdio</strong> 作为传输：Client 启动 Agent 后，Agent 从 stdin 读消息、向 stdout 写消息，日志必须写 stderr。stdio 是“消息怎么抵达进程”，JSON-RPC 是“消息长什么样、如何配对”，ACP 才是“有哪些方法、它们在什么时机调用、字段意味着什么”。<p>JSON-RPC 有三类消息：<ul><li><strong>请求（request）</strong>：有 <code>id</code>，需要对方返回同一个 <code>id</code> 的 <code>result</code> 或 <code>error</code>；<li><strong>通知（notification）</strong>：没有 <code>id</code>，只发事件，不等待响应；<li><strong>响应（response）</strong>：带 <code>id</code>，对应此前的请求。</ul><p>例如，Zed 初始化 rpi 的请求和响应是一个配对，而 Agent 的进度更新是没有 <code>id</code> 的通知：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> Client → Agent：请求</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">method</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">initialize</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">params</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">protocolVersion</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">clientCapabilities</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span>}</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">clientInfo</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">zed</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">version</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> Agent → Client：响应，id 必须对应 0</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">0</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">result</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">protocolVersion</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">1</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">agentCapabilities</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">loadSession</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2">true</span><span>}</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">agentInfo</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">rpi</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">version</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">//</span><span class="z-l-5 z-d-4"> Agent → Client：通知，没有 id，也没有响应</span></span>
+<span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">method</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">session/update</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">params</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">sessionId</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">update</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">sessionUpdate</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">agent_message_chunk</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">content</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">text</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span><span>}</span><span>}</span></span></code></pre><p>在 stdio 实现中通常是一行一个 JSON-RPC 消息，但“按行读写”不是 ACP 的业务语义。真正重要的是：请求用 <code>id</code> 配对，通知用于异步事件；两者可以交错出现。<h3 id=3-yi-ci-acp-hui-hua-de-wan-zheng-sheng-ming-zhou-qi><a aria-label="Anchor link for: 3-yi-ci-acp-hui-hua-de-wan-zheng-sheng-ming-zhou-qi" class=zola-anchor href=#3-yi-ci-acp-hui-hua-de-wan-zheng-sheng-ming-zhou-qi>3. 一次 ACP 会话的完整生命周期</a></h3><p>ACP 不是“发一个 prompt，等一个字符串”的单次接口，而是一个有状态的 session 协议：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Client 启动 Agent 进程</span></span>
+<span class=giallo-l><span>  → initialize：协商 protocolVersion 和双方能力</span></span>
+<span class=giallo-l><span>  → session/new：创建会话，得到 sessionId</span></span>
+<span class=giallo-l><span>  → session/prompt：发送一轮用户输入</span></span>
+<span class=giallo-l><span>       ↕ session/update：文本、思考、计划、工具状态等异步通知</span></span>
+<span class=giallo-l><span>       ↕ session/request_permission：Agent 反向请求用户授权</span></span>
+<span class=giallo-l><span>       ↕ session/cancel：Client 可取消当前轮</span></span>
+<span class=giallo-l><span>  ← session/prompt 响应：stopReason，表示这一轮真正结束</span></span>
+<span class=giallo-l><span>  → 下一次 session/prompt：沿用同一个 session 上下文</span></span></code></pre><p><code>sessionId</code> 是这条对话的句柄，不是某次 prompt 的请求 id。一次 session 可以有多轮 prompt；一次 prompt 也可能经历多次模型请求和多次工具调用。<code>session/prompt</code> 的响应应理解为“这一轮完成了”，而不是流式文本本身。流式内容通过此前的 <code>session/update</code> 通知抵达。<h3 id=4-initialize-shi-neng-li-xie-shang-bu-zhi-shi-wo-shou><a aria-label="Anchor link for: 4-initialize-shi-neng-li-xie-shang-bu-zhi-shi-wo-shou" class=zola-anchor href=#4-initialize-shi-neng-li-xie-shang-bu-zhi-shi-wo-shou>4. initialize 是能力协商，不只是握手</a></h3><p>Client 在 <code>initialize</code> 中告诉 Agent 自己能提供什么，例如是否支持文件读写、终端、权限请求或其他 UI 能力；Agent 返回自己支持什么，例如是否支持 <code>session/load</code>、图片/音频/嵌入资源，以及可用的认证方式。<p>能力没有声明，就不能假定支持。比如 Agent 返回 <code>loadSession: false</code> 或省略该字段，Client 就不应该调用 <code>session/load</code>。同理，<code>rpi-acp</code> 当前返回 <code>image: false</code>、<code>audio: false</code>、<code>embeddedContext: true</code>，所以它不能把 ACP 的所有 prompt 内容块都当作 rpi 输入。<p>版本号和能力的作用不同：<code>protocolVersion</code> 解决不兼容的协议版本；capability 解决同一版本中某个可选功能是否存在。源码中的 <code>initialize_result()</code> 是判断 rpi 实际能力的第一入口，不能只看 README 的旧描述。<h3 id=5-prompt-turn-wei-shen-me-yao-you-update-he-stopreason-liang-tiao-lu-jing><a aria-label="Anchor link for: 5-prompt-turn-wei-shen-me-yao-you-update-he-stopreason-liang-tiao-lu-jing" class=zola-anchor href=#5-prompt-turn-wei-shen-me-yao-you-update-he-stopreason-liang-tiao-lu-jing>5. prompt turn 为什么要有 update 和 stopReason 两条路径？</a></h3><p>一轮 prompt 可能是这样的：<ol><li>Client 发送 <code>session/prompt</code>，内容是一个或多个 content block；<li>Agent 让模型判断下一步；<li>Agent 通过 <code>session/update</code> 报告计划、文本增量或工具调用；<li>若工具需要用户决定，Agent 发 <code>session/request_permission</code>，等待 Client 的响应；<li>工具执行结果继续作为 update 展示，并回到模型循环；<li>没有更多工具调用时，Agent 返回 <code>session/prompt</code> 的响应，例如 <code>stopReason: "end_turn"</code>。</ol><p>所以这不是简单的“请求—响应”串行接口：<code>session/prompt</code> 请求尚未返回时，Agent 可以主动发很多通知，也可以主动请求 Client。JSON-RPC 的双向性在这里很重要——stdout 上不只有 Agent 的响应，Agent 还可能提出一个带 id 的反向请求。<p>最小的结束响应如下：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">id</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2">2</span><span>,</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">result</span><span class="z-l-6 z-d-3">"</span><span>:</span><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">stopReason</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">end_turn</span><span class="z-l-12 z-d-5">"</span><span>}</span><span>}</span></span></code></pre><p>常见的停止原因还包括 <code>cancelled</code>、<code>max_tokens</code>、<code>max_turn_requests</code> 和 <code>refusal</code>。Client 发 <code>session/cancel</code> 是通知，不另等一个取消响应；Agent 应尽快停止当前工作，并仍然完成原来的 <code>session/prompt</code>，以 <code>cancelled</code> 表示这一轮是正常取消，而不是把取消伪装成普通错误。<h3 id=6-gong-ju-dao-di-you-shui-zhi-xing><a aria-label="Anchor link for: 6-gong-ju-dao-di-you-shui-zhi-xing" class=zola-anchor href=#6-gong-ju-dao-di-you-shui-zhi-xing>6. 工具到底由谁执行？</a></h3><p>ACP 的 <code>tool_call</code> 和 <code>tool_call_update</code> 是 <strong>Agent 向 Client 报告状态</strong> 的协议对象，不等于 Client 替 Agent 执行了工具。通常是 Agent 决定调用什么工具并执行；Client 负责把进度呈现出来，并在需要时通过 <code>session/request_permission</code> 询问用户。<p>ACP 也定义了 Client 侧的能力，例如 Agent 可以请求 Client 读文件、写文件或管理终端，但这取决于 <code>initialize</code> 中的能力声明。当前 <code>rpi-acp</code> 走的是另一条路径：它让 rpi 子进程使用自己的 <code>read</code>、<code>write</code>、<code>edit</code>、<code>bash</code> 工具，并把这些动作映射成 ACP 的工具更新。因此不能看到 ACP 的 <code>fs/*</code>、<code>terminal/*</code> 方法，就推断本实现一定会调用它们。<p>下面再回到 <code>rpi-acp</code> 源码，看这套协议如何落地。<h2 id=jin-cheng-guan-xi-acp-client-qi-dong-rpi-ben-wen-yi-zed-wei-li><a aria-label="Anchor link for: jin-cheng-guan-xi-acp-client-qi-dong-rpi-ben-wen-yi-zed-wei-li" class=zola-anchor href=#jin-cheng-guan-xi-acp-client-qi-dong-rpi-ben-wen-yi-zed-wei-li>进程关系：ACP Client 启动 rpi，本文以 Zed 为例</a></h2><p>在这篇文章里，ACP 的通信双方是 <strong>客户端和 rpi</strong>，其中用 Zed 作为具体例子。Zed 负责启动进程、发送 prompt、展示更新；rpi 负责运行自己的模型、工具和会话逻辑。<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> LR</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    Z</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">ACP Client&lt;br/>本文以 Zed 为例</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> -->|</span><span class="z-l-12 z-d-5">JSON</span><span>-</span><span class="z-l-12 z-d-5">RPC 2.0&lt;br/>stdio</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi </span><span>--</span><span class="z-l-12 z-d-5">acp&lt;br/>ACP Server</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">每个 Session 一个子进程</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> R</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi </span><span>--</span><span class="z-l-12 z-d-5">mode rpc</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> M</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">模型与工具循环</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">事件</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> R</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">session/update&lt;br/>stopReason</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> A</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">JSON</span><span>-</span><span class="z-l-12 z-d-5">RPC 响应/通知</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> Z</span></span></code></pre><p><em>图：<code>rpi-acp</code> 的实际进程关系。Zed 是示例客户端，其他兼容 ACP v1 的客户端也可以位于同一位置。图中省略了权限请求和历史文件；它们会沿同一条 ACP 连接返回客户端。</em><p><code>rpi-acp</code> 让 rpi 扮演 ACP 协议中的 Agent 端。它通过一条 JSON-RPC stdio 通道接收客户端请求，再把 rpi 子进程产生的状态和结果转回客户端。<h2 id=di-yi-guan-wei-shen-me-bi-xu-sheng-ming-ownsstdio><a aria-label="Anchor link for: di-yi-guan-wei-shen-me-bi-xu-sheng-ming-ownsstdio" class=zola-anchor href=#di-yi-guan-wei-shen-me-bi-xu-sheng-ming-ownsstdio>第一关：为什么必须声明 <code>ownsStdio</code>？</a></h2><p>普通 rpi 进程可能会读取 stdin、显示 TUI 或运行其他模式。如果 ACP Client 通过管道启动 <code>rpi --acp</code>，而宿主仍然先把 stdin 消费掉，ACP Server 就永远收不到 <code>initialize</code>。<p>因此 <code>src/lib.rs</code> 在插件注册阶段读取 <code>--acp</code>，并声明：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">ownsStdio</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span><span>}</span></span></code></pre><p>这一步发生得非常早：主机还没有决定是否读取管道输入时，插件已经告诉它“这一进程的 stdin/stdout 属于我”。宿主随后：<ul><li>不再执行普通的 piped stdin drain；<li>进入 headless Rpc lifecycle，而不是 TUI/print 模式；<li>等待 ACP stdio owner 报告结束或 Ctrl+C。</ul><p><code>rpi-acp</code> 的 README 把这称为“claims the process stdio”。没有这个 ABI 能力，单纯实现 JSON-RPC 解析也无法把 ACP 嵌进 rpi 进程。<p>插件还处理 <code>SessionStart</code> 和 <code>SessionShutdown</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>SessionStart</span></span>
+<span class=giallo-l><span>  ├── --install-zed / --print-zed：执行一次性命令</span></span>
+<span class=giallo-l><span>  └── --acp：启动 ACP server 线程</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>SessionShutdown</span></span>
+<span class=giallo-l><span>  ├── 发送 stop 信号</span></span>
+<span class=giallo-l><span>  └── join ACP server 线程</span></span></code></pre><p><code>SERVER_STARTED</code> 原子变量防止 reload 场景启动两个 Server。<h2 id=liang-chong-qian-duan-kuo-zhan-mo-shi-he-bridge-mo-shi><a aria-label="Anchor link for: liang-chong-qian-duan-kuo-zhan-mo-shi-he-bridge-mo-shi" class=zola-anchor href=#liang-chong-qian-duan-kuo-zhan-mo-shi-he-bridge-mo-shi>两种前端：扩展模式和 bridge 模式</a></h2><p>这个 package 同时提供两种运行方式。<h3 id=kuo-zhan-mo-shi-rpi-acp><a aria-label="Anchor link for: kuo-zhan-mo-shi-rpi-acp" class=zola-anchor href=#kuo-zhan-mo-shi-rpi-acp>扩展模式：<code>rpi --acp</code></a></h3><p>这是一个 <code>cdylib</code> 扩展。rpi 主程序负责加载插件，插件通过 <code>ownsStdio</code> 接管管道，再启动 <code>protocol::run</code>。<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">agent_servers</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">rpi</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">custom</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">command</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">args</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">--acp</span><span class="z-l-12 z-d-5">"</span><span>]</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><h3 id=du-li-mo-shi-rpi-acp-bridge><a aria-label="Anchor link for: du-li-mo-shi-rpi-acp-bridge" class=zola-anchor href=#du-li-mo-shi-rpi-acp-bridge>独立模式：<code>rpi-acp-bridge</code></a></h3><p><code>src/main.rs</code> 编译出独立二进制。它自己拥有 stdin/stdout，不需要宿主支持 <code>ownsStdio</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">agent_servers</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">rpi</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">custom</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">command</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi-acp-bridge</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">args</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span>]</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>ACP Client（以 Zed 为例）</span></span>
+<span class=giallo-l><span>  ├── 启动 rpi --acp 或 rpi-acp-bridge</span></span>
+<span class=giallo-l><span>  ├── 发送 initialize / session/new / session/prompt</span></span>
+<span class=giallo-l><span>  ├── 接收 session/update</span></span>
+<span class=giallo-l><span>  └── 响应 session/request_permission</span></span></code></pre><p>Zed 的配置只是一个具体例子。其他客户端需要提供等价的外部 Agent 配置，并把 <code>command</code> 指向 <code>rpi-acp-bridge</code> 或 <code>rpi --acp</code>；其中独立的 <code>rpi-acp-bridge</code> 不依赖 rpi 宿主的 <code>ownsStdio</code> 扩展能力。<p>bridge 查找真正要启动的 rpi 可执行文件的顺序是：<ol><li><code>RPI_BIN</code>；<li>当前进程本身是 rpi 时使用自身；<li>bridge 同目录下的 <code>rpi</code> 或 <code>rpi.exe</code>；<li>PATH 中的 <code>rpi</code>。</ol><p>这两个入口最后都调用同一套 <code>rpi_acp::protocol::run</code> 和 <code>session</code> 实现，区别只在谁负责拥有标准输入输出。<h2 id=protocol-rs-yi-tiao-json-rpc-xing-xie-yi-fu-wu><a aria-label="Anchor link for: protocol-rs-yi-tiao-json-rpc-xing-xie-yi-fu-wu" class=zola-anchor href=#protocol-rs-yi-tiao-json-rpc-xing-xie-yi-fu-wu><code>protocol.rs</code>：一条 JSON-RPC 行协议服务</a></h2><p><code>src/protocol.rs</code> 明确规定：ACP v1 使用 JSON-RPC 2.0，每行一条消息：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>stdin  ← ACP Client（以 Zed 为例）发来的请求或通知</span></span>
+<span class=giallo-l><span>stdout → rpi 返回响应、更新和反向请求</span></span>
+<span class=giallo-l><span>stderr → 诊断日志</span></span></code></pre><p><code>Writer</code> 用一个异步互斥锁保护 stdout：每条消息序列化成 JSON，追加换行并 flush。这样请求分发线程、prompt 任务和权限请求不会并发写坏同一条输出流。<p>Writer 还维护一个 <code>pending</code> 表，用于处理反向请求：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi → ACP Client：session/request_permission (id = 7)</span></span>
+<span class=giallo-l><span>ACP Client → rpi：{"id": 7, "result": ...}</span></span>
+<span class=giallo-l><span>                 │</span></span>
+<span class=giallo-l><span>                 └── Writer::resolve 找到等待中的 oneshot</span></span></code></pre><p>连接关闭时，<code>Writer::close</code> 会清空 pending 请求，让等待权限结果的任务结束，而不是永久挂住。<h2 id=initialize-dai-ma-shi-ji-xuan-gao-liao-na-xie-neng-li><a aria-label="Anchor link for: initialize-dai-ma-shi-ji-xuan-gao-liao-na-xie-neng-li" class=zola-anchor href=#initialize-dai-ma-shi-ji-xuan-gao-liao-na-xie-neng-li>initialize：代码实际宣告了哪些能力？</a></h2><p><code>initialize_result()</code> 返回的能力包括：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">protocolVersion</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-7 z-d-2"> 1</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">agentCapabilities</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">loadSession</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">sessionCapabilities</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">resume</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span>}</span><span>}</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">promptCapabilities</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">image</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> false</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">audio</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> false</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">embeddedContext</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">agentInfo</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">name</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">title</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rpi</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span>  }</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">authMethods</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> [</span><span>]</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这段返回值直接决定客户端会怎样使用 rpi：<ul><li>只接受 ACP v1；<li>支持加载和恢复会话；<li>接受文本、resource link 和嵌入式 resource；<li>不接受图片和音频 prompt；<li>不宣告认证方法。</ul><p>这里有一个源码阅读时值得注意的细节：README 的“Capabilities and limitations”段落仍写着 <code>loadSession</code> 不宣告、<code>session/load</code> 和 <code>session/resume</code> 返回错误，但当前 <code>src/protocol.rs</code> 的 <code>initialize_result()</code> 已宣告 <code>loadSession: true</code>，并且分发器确实处理这两个方法。以当前代码为准，应以源码行为而不是过时的 README 描述判断能力。<h2 id=run-qing-qiu-fen-fa-qi-zen-yang-gong-zuo><a aria-label="Anchor link for: run-qing-qiu-fen-fa-qi-zen-yang-gong-zuo" class=zola-anchor href=#run-qing-qiu-fen-fa-qi-zen-yang-gong-zuo><code>run</code>：请求分发器怎样工作？</a></h2><p><code>protocol::run</code> 创建三个核心对象：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> writer</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Arc</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">Writer</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> sessions</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Arc</span><span>&lt;</span><span class="z-l-8 z-d-10">Mutex</span><span>&lt;</span><span class="z-l-8 z-d-10">HashMap</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>,</span><span class="z-l-8 z-d-10"> Arc</span><span>&lt;</span><span class="z-l-8 z-d-10">Session</span><span>></span><span>></span><span>></span><span>></span><span class=z-d-8> =</span><span class=z-d-8> ...</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> pending</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Option</span><span>&lt;</span><span class="z-l-8 z-d-10">String</span><span>></span><span class=z-d-8> =</span><span class=z-d-8> ...</span><span>;</span></span></code></pre><p>它循环读取 stdin：<ol><li>优先消费 <code>acp_stdin()</code> 探测时可能已经读到的第一行；<li>等待下一行 JSON；<li>读取 method 和 id；<li>根据 <code>(id, method)</code> 分发；<li>响应写回 stdout。</ol><p>支持的主要客户端请求是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>initialize</span></span>
+<span class=giallo-l><span>session/new</span></span>
+<span class=giallo-l><span>session/prompt</span></span>
+<span class=giallo-l><span>session/load</span></span>
+<span class=giallo-l><span>session/resume</span></span></code></pre><p>支持的通知包括：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>session/cancel</span></span></code></pre><p>客户端返回的、没有 method 的 JSON-RPC 消息，则用于响应 rpi 发出的反向请求，例如权限确认。<p>未知方法返回 JSON-RPC <code>-32601</code>。stdin EOF 时，服务会关闭 Writer，杀掉所有 Session 子进程，并把停止原因写入 stderr。<h2 id=session-new-zhen-zheng-de-gong-zuo-jin-cheng-zai-na-li><a aria-label="Anchor link for: session-new-zhen-zheng-de-gong-zuo-jin-cheng-zai-na-li" class=zola-anchor href=#session-new-zhen-zheng-de-gong-zuo-jin-cheng-zai-na-li><code>session/new</code>：真正的工作进程在哪里？</a></h2><p>收到 <code>session/new</code> 后，代码读取 <code>params.cwd</code>，默认是 <code>.</code>，再调用 <code>open_session</code>。它先检查：<ul><li>cwd 必须是绝对路径；<li>cwd 必须是已经存在的目录。</ul><p>然后 <code>Session::spawn</code> 启动：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi --mode rpc</span></span>
+<span class=giallo-l><span>  --session-dir &lt;ACP session directory></span></span>
+<span class=giallo-l><span>  --session-id &lt;session id></span></span>
+<span class=giallo-l><span>  --permission-gate</span></span></code></pre><p>子进程的 current directory 就是 ACP 客户端传入的 workspace cwd。stdin/stdout/stderr 都被管道接管：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>ACP Server</span></span>
+<span class=giallo-l><span>  ├── 写 prompt → child stdin</span></span>
+<span class=giallo-l><span>  ├── 读事件   ← child stdout</span></span>
+<span class=giallo-l><span>  └── 读日志   ← child stderr</span></span></code></pre><p>子进程启动后，父进程发送 <code>get_state</code>，等待带有相同 id 的 RPC response，确认后端确实打开了预期 session。确认失败或超时，Session 会被杀掉，不会把一个未初始化的子进程放进 sessions 表。<p>整个 <code>session/new</code> 的启动流程可以画成：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TD</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    N</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Zed: session/new&lt;br/>携带 cwd</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> --></span><span class="z-l-3 z-d-10"> C</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">cwd 是绝对路径&lt;br/>且目录存在</span><span>？</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">否</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">返回 ACP 错误</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">是</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> S</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Session::spawn</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    S </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5">> P[启动 rpi </span><span class="z-l-13 z-d-8">--</span><span class="z-l-3 z-d-10">mode </span><span class="z-l-3 z-d-10">rpc</span><span>&lt;</span><span class="z-l-3 z-d-10">br</span><span>/></span><span class="z-l-3 z-d-10">设置 </span><span class="z-l-3 z-d-10">cwd</span><span>/</span><span class="z-l-3 z-d-10">session </span><span class="z-l-3 z-d-10">参数</span><span>]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    P </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> G</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">发送 get_state</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    G </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> Q</span><span class="z-l-13 z-d-8">{</span><span class="z-l-12 z-d-5">收到匹配 id 的&lt;br/>成功 response</span><span>？</span><span class="z-l-13 z-d-8">}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    Q </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">否</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> K</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">杀掉子进程并返回错误</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    Q </span><span class="z-l-13 z-d-8">-->|</span><span class="z-l-12 z-d-5">是</span><span class="z-l-13 z-d-8">|</span><span class="z-l-3 z-d-10"> OK</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">保存 Session&lt;br/>返回 sessionId</span><span class="z-l-13 z-d-8">]</span></span></code></pre><p><em>图：<code>session/new</code> 不只是创建一个 UUID，还要确认后端 rpi session 已经真正启动。</em><h2 id=yi-ci-session-prompt-de-diao-yong-lian><a aria-label="Anchor link for: yi-ci-session-prompt-de-diao-yong-lian" class=zola-anchor href=#yi-ci-session-prompt-de-diao-yong-lian>一次 <code>session/prompt</code> 的调用链</a></h2><p>这是整个 package 最重要的一条链：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">sequenceDiagram</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> Z</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> Zed</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> A</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> rpi</span><span>-acp</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> R</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> rpi </span><span>--mode rpc</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> M</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 模型与工具循环</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    Z</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> session/prompt</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 订阅 broadcast 事件</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">R</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> {type: "prompt", content: ...}</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">M</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 执行模型与工具循环</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">R</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> text/thinking/tool/plan 事件</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> JSONL 事件</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">Z</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> session/update</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    M</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">R</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> response completed/aborted/failed</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    R</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">A</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> final response</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">Z</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> stopReason</span></span></code></pre><p>这条调用链也可以用源码函数来定位：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Zed: session/prompt</span></span>
+<span class=giallo-l><span>  → protocol.rs 找到 Session</span></span>
+<span class=giallo-l><span>    → session.prompt</span></span>
+<span class=giallo-l><span>      → 订阅 child event broadcast</span></span>
+<span class=giallo-l><span>      → child stdin 写入 {type:"prompt", content:...}</span></span>
+<span class=giallo-l><span>      → 读取 rpi --mode rpc 事件</span></span>
+<span class=giallo-l><span>      → 转成 ACP session/update</span></span>
+<span class=giallo-l><span>      → child response 完成</span></span>
+<span class=giallo-l><span>    → 返回 {stopReason: ...}</span></span></code></pre><p>图中 <code>session/update</code> 是流式过程，<code>stopReason</code> 是本轮 prompt 的最终响应；两者不是同一条消息。<h3 id=shu-ru-acp-content-block-zhuan-cheng-dan-wen-ben><a aria-label="Anchor link for: shu-ru-acp-content-block-zhuan-cheng-dan-wen-ben" class=zola-anchor href=#shu-ru-acp-content-block-zhuan-cheng-dan-wen-ben>输入：ACP content block 转成单文本</a></h3><p>代码支持三种输入块：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-8 z-d-10">Text</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">ResourceLink</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">Resource</span></span></code></pre><p>图片、音频等其他 block 会落入 <code>ContentBlock::Other</code>，随后被忽略。<code>prompt_text</code> 会把文本、资源链接和嵌入资源转换成一个文本 prompt，因为 <code>rpi --mode rpc</code> 当前接收的是单个文本提示，而不是完整多模态消息。<p>这也是一个实际限制：ACP 能表达的输入比当前 rpi backend 能消费的输入更丰富，package 只实现了其中一部分。<h3 id=zhong-jian-tai-broadcast-bao-zheng-shi-jian-bu-diu><a aria-label="Anchor link for: zhong-jian-tai-broadcast-bao-zheng-shi-jian-bu-diu" class=zola-anchor href=#zhong-jian-tai-broadcast-bao-zheng-shi-jian-bu-diu>中间态：<code>broadcast</code> 保证事件不丢</a></h3><p>每个 Session 启动一个 stdout reader，把子进程每行 JSON 解析后发送到 <code>broadcast::Sender&lt;Value></code>。<p><code>prompt()</code> 会先订阅，再向子进程发送 prompt：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class="z-l-2 z-d-8"> mut</span><span class=z-l-3> rx</span><span class=z-d-8> =</span><span class="z-l-2 z-d-2"> self</span><span class=z-d-8>.</span><span>events</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">subscribe</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">self</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">send</span><span>(</span><span class="z-l-9 z-d-6">json!</span><span>(</span><span>{</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">id</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class=z-l-3> id</span><span>,</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">type</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">prompt</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">content</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class=z-l-3> content</span><span>}</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>    .</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>;</span></span></code></pre><p>先订阅再发送是关键。如果先发送再订阅，子进程可能快速返回第一条事件，导致流式内容丢失。<p><code>prompt_lock</code> 保证一个 ACP session 同时只能有一个 prompt；如果上一个 prompt 还在运行，新的请求直接返回 <code>a prompt is already running</code>。<h3 id=shu-chu-rpi-rpc-shi-jian-ying-she-wei-acp-update><a aria-label="Anchor link for: shu-chu-rpi-rpc-shi-jian-ying-she-wei-acp-update" class=zola-anchor href=#shu-chu-rpi-rpc-shi-jian-ying-she-wei-acp-update>输出：rpi RPC 事件映射为 ACP update</a></h3><p>代码中的映射关系是：<table><thead><tr><th>rpi RPC 事件<th>ACP 更新<tbody><tr><td><code>message_update</code> / <code>text_delta</code><td><code>agent_message_chunk</code><tr><td><code>message_update</code> / <code>thinking_delta</code><td><code>agent_thought_chunk</code><tr><td>工具开始执行<td><code>tool_call</code>，状态 <code>in_progress</code><tr><td><code>edit</code> / <code>write</code> 开始<td><code>tool_call</code>，附带 ACP <code>diff</code> 内容<tr><td>工具执行更新<td><code>tool_call_update</code><tr><td>工具执行结束<td><code>tool_call_update</code>，状态 <code>completed</code> 或 <code>failed</code><tr><td><code>plan_mode_complete</code><td><code>plan</code></table><p>这些更新通过：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">jsonrpc</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">2.0</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">method</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">session/update</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">params</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">sessionId</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">update</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">sessionUpdate</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">...</span><span class="z-l-12 z-d-5">"</span><span>}</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>发送给 Zed。代码还处理一个实际问题：后端的文本事件可能是累计快照，也可能是增量 delta，最终 response 里还可能有 <code>finalText</code>。<code>StreamText</code> 会比较累计文本和最终文本，在结束前补发缺失内容，并避免重复发送已经交给客户端的片段。<p>因此这里不是简单的“收到一行就转发一行”，而是一个带文本修复的事件适配器。<h2 id=wan-cheng-shi-bai-he-qu-xiao-ru-he-chuan-di><a aria-label="Anchor link for: wan-cheng-shi-bai-he-qu-xiao-ru-he-chuan-di" class=zola-anchor href=#wan-cheng-shi-bai-he-qu-xiao-ru-he-chuan-di>完成、失败和取消如何传递？</a></h2><p>当子进程返回最终 response：<ul><li><code>outcome: completed</code> → ACP <code>stopReason: end_turn</code>；<li><code>outcome: aborted</code> → <code>stopReason: cancelled</code>；<li>输出达到长度限制 → <code>stopReason: max_tokens</code>；<li>后端错误 → JSON-RPC error。</ul><p>客户端发送 <code>session/cancel</code> 时，<code>Session::abort</code> 会：<ol><li>增加 cancellation generation；<li>向子进程发送：</ol><pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">abort</span><span class="z-l-12 z-d-5">"</span><span>}</span></span></code></pre><ol start=3><li>取消尚未完成的权限 dialog；<li>继续排空事件，直到后端返回终态。</ol><p>这说明“取消”不是直接杀掉整个 session 子进程。正常取消只中止当前 prompt，session 本身仍可以继续接收下一次 prompt。<h2 id=quan-xian-que-ren-fan-xiang-qing-qiu-de-wan-zheng-lu-jing><a aria-label="Anchor link for: quan-xian-que-ren-fan-xiang-qing-qiu-de-wan-zheng-lu-jing" class=zola-anchor href=#quan-xian-que-ren-fan-xiang-qing-qiu-de-wan-zheng-lu-jing>权限确认：反向请求的完整路径</a></h2><p>子进程如果通过 permission gate 触发 UI dialog，<code>session.rs</code> 会识别 <code>ui_dialog_request</code>，再调用 Writer 向 Zed 发出：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>session/request_permission</span></span></code></pre><p>Zed 返回用户选择后，Writer 的 pending request 表找到对应 oneshot，Session 再把选择转成：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span><span class="z-l-6 z-d-3">"</span><span class="z-l-6 z-d-3">type</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">ui_dialog_response</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-14 z-d-9 z-d-i"> .</span><span class="z-l-14 z-d-9 z-d-i">.</span><span class="z-l-14 z-d-9 z-d-i">.</span><span>}</span></span></code></pre><p>发送给子进程。<p>默认情况下，子进程会带 <code>--permission-gate</code> 启动；设置：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>RPI_ACP_NO_PERMISSION_GATE=1</span></span></code></pre><p>可以关闭这一行为。当前只有带 <code>purpose: "permission"</code> 的 <code>confirm</code> / <code>selector</code> 对话会映射为 ACP 权限请求，普通问题没有通用问答 UI，会被取消。<p>这条路径体现了 ACP Server 的特殊性：它不仅向客户端推送状态，也可能在 Agent 执行工具时反过来向客户端请求用户决定。<h2 id=session-li-shi-ci-pan-bao-cun-dan-hui-fu-reng-you-tiao-jian><a aria-label="Anchor link for: session-li-shi-ci-pan-bao-cun-dan-hui-fu-reng-you-tiao-jian" class=zola-anchor href=#session-li-shi-ci-pan-bao-cun-dan-hui-fu-reng-you-tiao-jian>Session 历史：磁盘保存，但恢复仍有条件</a></h2><p>新 ACP session 使用稳定 UUID，并把原生 rpi JSONL 历史保存到：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>~/.rpi/agent/acp/sessions</span></span></code></pre><p><code>RPI_ACP_SESSION_DIR</code> 可以覆盖目录。创建 child 时，代码传入：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>--session-dir &lt;directory></span></span>
+<span class=giallo-l><span>--session-id &lt;id></span></span></code></pre><p><code>session/load</code> 和 <code>session/resume</code> 的区别是：<ul><li><code>session/load</code>：恢复后回放当前 branch 的用户消息、助手文本/思考、工具调用和结果；<li><code>session/resume</code>：只恢复 backend context，不重新回放客户端已经拥有的 transcript。</ul><p>如果找不到 session，代码返回错误，而不是悄悄创建一个空会话。这避免用户以为自己恢复了历史，实际上得到的是一段全新的对话。<h3 id=yi-zed-wei-li-zhu-ce-pei-zhi-bu-shi-shou-gong-json-pin-jie><a aria-label="Anchor link for: yi-zed-wei-li-zhu-ce-pei-zhi-bu-shi-shou-gong-json-pin-jie" class=zola-anchor href=#yi-zed-wei-li-zhu-ce-pei-zhi-bu-shi-shou-gong-json-pin-jie>以 Zed 为例：注册配置不是手工 JSON 拼接</a></h3><p><code>src/zed.rs</code> 负责查找和修改 Zed 的 <code>settings.json</code>。这是仓库提供的一个客户端集成示例；其他 ACP Client 不需要使用这套配置文件，只需要能够启动对应命令并连接其 stdin/stdout。代码和 README 特别强调它把文件视为 JSONC：允许注释和 trailing comma，因此不会用普通 JSON parser 重新格式化整个文件。<p>注册动作有三个入口：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>rpi --install-zed</span></span>
+<span class=giallo-l><span>rpi --print-zed</span></span>
+<span class=giallo-l><span>rpi-acp-bridge --install-zed</span></span></code></pre><p>实现特点包括：<ul><li>幂等：已经存在就不重复写；<li>原子写入；<li>第一次修改时保留 <code>settings.json.rpi-bak</code>；<li>保留原有注释和格式；<li><code>--print-zed</code> 只打印，不写文件；<li><code>RPI_ACP_NO_AUTO_REGISTER_ZED=1</code> 禁止 <code>--acp</code> 启动时自动注册。</ul><p>这里的自动注册发生在 <code>rpi --acp</code> 启动时，但如果注册失败，代码不会让 ACP Server 因为编辑器配置写入失败而完全无法启动，只会写诊断日志。<h2 id=shi-ji-xian-zhi-bu-yao-ba-ta-miao-shu-cheng-wan-zheng-acp-shi-xian><a aria-label="Anchor link for: shi-ji-xian-zhi-bu-yao-ba-ta-miao-shu-cheng-wan-zheng-acp-shi-xian" class=zola-anchor href=#shi-ji-xian-zhi-bu-yao-ba-ta-miao-shu-cheng-wan-zheng-acp-shi-xian>实际限制：不要把它描述成完整 ACP 实现</a></h2><p>阅读代码后，当前 package 的边界很明确：<ul><li>只实现 ACP v1；<li>prompt 输入支持 text、resource_link、embedded resource；<li>不处理 image/audio 输入；<li>不使用 ACP Client 的 <code>fs/*</code> 和 <code>terminal/*</code>，而是使用 rpi 自己的 <code>read</code>、<code>write</code>、<code>edit</code>、<code>bash</code>；<li>只发送 message、thought、tool call、tool update 和 plan 更新；<li>prompt template / slash command 不作为 <code>available_commands_update</code> 宣告；<li>普通用户问答没有通用 UI，只处理权限确认；<li>没有认证方法。</ul><p>本文中的 ACP 实现是 <strong>ACP v1 + JSON-RPC 2.0 + stdio</strong>，对接对象是 Zed 等 Agent Client；它的能力边界应以 <code>rpi-acp</code> 当前源码为准。<h2 id=ru-he-yun-xing-he-pai-cuo><a aria-label="Anchor link for: ru-he-yun-xing-he-pai-cuo" class=zola-anchor href=#ru-he-yun-xing-he-pai-cuo>如何运行和排错？</a></h2><p>安装：<pre class="giallo z-l-code z-d-code"><code data-lang=powershell><span class=giallo-l><span>rpi install rpi</span><span class=z-d-8>-</span><span>acp</span></span></code></pre><p>或在 <code>rpi-packages</code> 仓库中：<pre class="giallo z-l-code z-d-code"><code data-lang=powershell><span class=giallo-l><span>task install</span></span></code></pre><p>独立 bridge：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">cargo</span><span class="z-l-12 z-d-5"> build</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-release</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">p</span><span class="z-l-12 z-d-5"> rpi-acp</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-bin</span><span class="z-l-12 z-d-5"> rpi-acp-bridge</span></span></code></pre><p>手工探测初始化时，stdout 必须只有 JSON-RPC 响应，日志全部走 stderr。<code>rpi-acp</code> 不能直接在普通终端里裸跑，因为它需要 ACP Client 通过管道发送请求；终端启动会快速失败并提示使用 <code>rpi --install-zed</code>。<p>排错可以设置：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>RPI_ACP_DEBUG=1</span></span></code></pre><p>它会在 stderr 记录：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>[rpi-acp] &lt;- initialize 0</span></span>
+<span class=giallo-l><span>[rpi-acp] &lt;- session/new 1</span></span></code></pre><p>Zed 报 “incoming transport closed” 时，先查看 Zed 日志中的 agent stderr，再看 <code>[rpi-acp] server stopping (...)</code> 和每个 session 记录的 child executable 路径。源码把这些诊断放在 stderr，正是为了不污染 stdout 的 ACP JSON-RPC 流。<h2 id=zui-hou-yi-tiao-yuan-ma-yue-du-lu-jing><a aria-label="Anchor link for: zui-hou-yi-tiao-yuan-ma-yue-du-lu-jing" class=zola-anchor href=#zui-hou-yi-tiao-yuan-ma-yue-du-lu-jing>最后：一条源码阅读路径</a></h2><p>如果继续研究这个 package，建议按下面顺序打开文件：<ol><li><code>src/lib.rs</code>：理解插件如何声明 <code>ownsStdio</code>，以及 ACP Server 何时启动；<li><code>src/main.rs</code>：理解独立 bridge 与 Zed 注册命令；<li><code>src/protocol.rs</code>：理解 JSON-RPC 分发、Writer 和 session 方法；<li><code>src/session.rs</code>：跟踪子进程、事件广播和 prompt 生命周期；<li><code>src/history.rs</code>：查看会话文件和 replay；<li><code>src/zed.rs</code>：查看 JSONC 配置的幂等修改。</ol><p>这个 package 的核心设计不是“把 rpi 改写成 Zed 插件”，而是保留 rpi 原有的模型、工具和权限行为，再用一个薄的 ACP stdio 层把它们包装成任何兼容客户端可以启动和观察的外部 Agent。Zed 只是当前仓库中最完整的集成示例。<h2 id=zhe-pian-wen-zhang-xin-zeng-de-xie-yi-he-dui-ru-kou><a aria-label="Anchor link for: zhe-pian-wen-zhang-xin-zeng-de-xie-yi-he-dui-ru-kou" class=zola-anchor href=#zhe-pian-wen-zhang-xin-zeng-de-xie-yi-he-dui-ru-kou>这篇文章新增的协议核对入口</a></h2><p>本文对 ACP 的角色、消息类型和生命周期，按 ACP v1 文档核对：<ul><li>协议总览：<a rel="noopener noreferrer external" href=https://agentclientprotocol.com/protocol/v1/overview target=_blank>https://agentclientprotocol.com/protocol/v1/overview</a><li>初始化与能力协商：<a rel="noopener noreferrer external" href=https://agentclientprotocol.com/protocol/v1/initialization target=_blank>https://agentclientprotocol.com/protocol/v1/initialization</a><li>Session 创建、加载与恢复：<a rel="noopener noreferrer external" href=https://agentclientprotocol.com/protocol/v1/session-setup target=_blank>https://agentclientprotocol.com/protocol/v1/session-setup</a><li>Prompt turn、更新、取消与停止原因：<a rel="noopener noreferrer external" href=https://agentclientprotocol.com/protocol/v1/prompt-turn target=_blank>https://agentclientprotocol.com/protocol/v1/prompt-turn</a></ul><p>这些规范示例用于解释 ACP 的消息形状和语义；<code>rpi-acp</code> 是否实现某项能力，仍以本文对应版本的 Rust 源码为准。<h2 id=dai-ma-ru-kou><a aria-label="Anchor link for: dai-ma-ru-kou" class=zola-anchor href=#dai-ma-ru-kou>代码入口</a></h2><ul><li>项目说明：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/README.md target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/README.md</a><li>插件生命周期：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/lib.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/lib.rs</a><li>独立 bridge：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/main.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/main.rs</a><li>ACP 协议分发：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/protocol.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/protocol.rs</a><li>Session 驱动：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/session.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/session.rs</a><li>历史管理：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/history.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/history.rs</a><li>Zed 注册：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/zed.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/master/packages/rpi-acp/src/zed.rs</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/acp/>ACP</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/zed/>Zed</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/yuan-ma-fen-xi/>源码分析</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261014-0004-mcpshi-shen-me/><span class=mr-1.5>‹</span><span>rpi-mcp-adapter 源码解读：一个 Rust MCP 适配器如何管理工具调用</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261012-rpi-runtime/><span>如果你想拥有自己的 Agent，为什么值得从 rpi 开始</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

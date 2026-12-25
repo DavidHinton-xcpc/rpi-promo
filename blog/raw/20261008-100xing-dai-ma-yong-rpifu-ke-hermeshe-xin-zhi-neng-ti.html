@@ -1,0 +1,661 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体" property=og:title><meta content="用约 100 行核心代码实现 Hermes 式 Agent 的工具调用与上下文循环，再通过 rpi-im-message 扩展接入飞书。" name=description><meta content="用约 100 行核心代码实现 Hermes 式 Agent 的工具调用与上下文循环，再通过 rpi-im-message 扩展接入飞书。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/ rel=canonical><meta content=article property=og:type><meta content=2026-10-08T00:00:00+00:00 property=article:published_time><meta content=rpi property=article:tag><meta content=Hermes property=article:tag><meta content=飞书 property=article:tag><meta content=Lark property=article:tag><meta content=Agent property=article:tag><meta content=Rust property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体" name=twitter:title><meta content="用约 100 行核心代码实现 Hermes 式 Agent 的工具调用与上下文循环，再通过 rpi-im-message 扩展接入飞书。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体",
+  "description": "用约 100 行核心代码实现 Hermes 式 Agent 的工具调用与上下文循环，再通过 rpi-im-message 扩展接入飞书。",
+  "url": "https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-08T00:00:00+00:00",
+  "dateModified": "2026-10-08T00:00:00+00:00",
+  "keywords": "rpi, Hermes, 飞书, Lark, Agent, Rust",
+  "wordCount": 4748,
+  "timeRequired": "PT11M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体", "item": "https://blog.bigfisharc.cn/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">我用 100 行核心代码，做了一个能接入飞书的 Hermes 式智能体</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-08T00:00:00+00:00>2026年10月8日</time><span class=middot></span><time datetime=PT0H11M0S>11 分钟</time><span class=middot></span><span>4,748 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/hermes/>#Hermes</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/fei-shu/>#飞书</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/lark/>#Lark</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261008-100xing-dai-ma-yong-rpifu-ke-hermeshe-xin-zhi-neng-ti/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-kan-zui-zhong-xiao-guo>先看最终效果</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-yong-100-xing-dai-ma-kan-dong-agent-he-xin>先用 100 行代码看懂 Agent 核心</a><li class=ps-0.5><a class="no-underline hover:underline" href=#dai-ma-xie-ming-bai-liao-fei-shu-jie-ru-jiao-gei-yi-you-kuo-zhan>代码写明白了，飞书接入交给已有扩展</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-yi-bu-zhun-bei-fei-shu-ying-yong>第一步：准备飞书应用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-er-bu-an-zhuang-rpi-de-fei-shu-kuo-zhan>第二步：安装 rpi 的飞书扩展</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-san-bu-xie-yi-fen-zui-xiao-pei-zhi>第三步：写一份最小配置</a><li class=ps-0.5><a class="no-underline hover:underline" href=#qi-dong-rang-agent-liu-zai-fei-shu-li-gong-zuo>启动：让 Agent 留在飞书里工作</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ta-wei-shen-me-you-dian-xiang-hermes>它为什么有点像 Hermes</a><li class=ps-0.5><a class="no-underline hover:underline" href=#fei-shu-li-de-hui-hua-zen-me-chu-li>飞书里的会话怎么处理</a><li class=ps-0.5><a class="no-underline hover:underline" href=#gua-he-yong-ta-zuo-shen-me>适合用它做什么</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#1-tuan-dui-nei-bu-de-xiang-mu-zhu-shou>1. 团队内部的项目助手</a><li class=ps-0.5><a class="no-underline hover:underline" href=#2-yuan-cheng-chu-li-chang-ren-wu>2. 远程处理长任务</a><li class=ps-0.5><a class="no-underline hover:underline" href=#3-ba-nei-bu-liu-cheng-bian-cheng-skill>3. 把内部流程变成 Skill</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-bu-shi-zhuang-wan-jiu-neng-zi-dong-gong-zuo-de-mo-fa>这不是装完就能自动工作的魔法</a><li class=ps-0.5><a class="no-underline hover:underline" href=#jie-wei-zhen-zheng-de-fan-chai-bu-shi-dai-ma-shao>结尾：真正的反差不是“代码少”</a><li class=ps-0.5><a class="no-underline hover:underline" href=#can-kao-zi-liao>参考资料</a></ul></details></nav><section><p>很多人看到 Hermes Agent 的体验，第一反应是：<blockquote><p>我也要把自己的 Agent 接进飞书。</blockquote><p>然后就开始设计 Webhook、消息签名、事件回调、会话表、流式输出和重试队列。还没让 Agent 回第一句话，网关已经先写了一半。<p><strong>其实，最简单的方式不是再造一个飞书机器人服务，而是直接让 rpi 接管这条长连接。</strong><p>rpi 的 <code>rpi-im-message</code> 扩展已经把飞书接入层包起来：飞书消息通过官方 Rust SDK 的 WebSocket 长连接进入 rpi，rpi 负责调用 Agent，模型的最终回复再发回原来的会话。你需要配置飞书应用和模型，不需要从零实现一套消息网关。<p>这篇文章会分成两层：先用约 100 行代码把 Hermes 式 Agent 的核心循环讲清楚，再告诉你真正接入飞书时为什么不必自己写网关。<strong>代码用来理解原理，扩展用来减少接入成本。</strong></p><span id=continue-reading></span><h2 id=xian-kan-zui-zhong-xiao-guo><a aria-label="Anchor link for: xian-kan-zui-zhong-xiao-guo" class=zola-anchor href=#xian-kan-zui-zhong-xiao-guo>先看最终效果</a></h2><p>下面是实际运行截图。第一张用于展示 Agent 在飞书中的对话入口，第二张用于展示工具执行过程和最终回复。截图保留了手机端的完整上下文，读者可以重点看消息是否回到了原来的飞书会话，以及工具状态是否单独反馈。</p><img alt="rpi Agent 接入飞书后的对话截图" style="width:100%;max-width:420px;height:auto;margin:1.25rem auto;display:block" src=/img/rpi-feishu/Screenshot_20261009_223942.jpg><p><em>图 1：飞书消息进入 rpi Agent 后的实际回复。入口是飞书，任务执行仍发生在运行 rpi 的工作环境中。具体回复内容取决于当前模型、工作目录和任务。</em></p><img alt="rpi Agent 在飞书中反馈工具执行状态的截图" style="width:100%;max-width:420px;height:auto;margin:1.25rem auto;display:block" src=/img/rpi-feishu/Screenshot_20261009_223952.jpg><p><em>图 2：工具调用过程在飞书中单独反馈，最终回答完成后再发送结果。截图只证明当次运行中的显示结果，不等于完成了安全审计或性能测试。</em><h2 id=xian-yong-100-xing-dai-ma-kan-dong-agent-he-xin><a aria-label="Anchor link for: xian-yong-100-xing-dai-ma-kan-dong-agent-he-xin" class=zola-anchor href=#xian-yong-100-xing-dai-ma-kan-dong-agent-he-xin>先用 100 行代码看懂 Agent 核心</a></h2><p>先说明代码的性质：下面不是从扩展里复制出来、可以直接编译的完整文件，而是根据 <code>rpi-im-message</code> 当前源码压缩出的 100 行阅读版。它保留真实的函数职责和调用顺序，省略了配置校验、ABI 字符串管理、线程同步、错误处理等外围代码。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">const</span><span class=z-d-2> EVENT_TYPE_MESSAGE</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">im.message.receive_v1</span><span class="z-l-12 z-d-5">"</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> MessageHandler</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    state</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Arc</span><span>&lt;</span><span class="z-l-8 z-d-10">RuntimeState</span><span>></span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    commands</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Sender</span><span>&lt;</span><span class="z-l-8 z-d-10">Command</span><span>></span><span>,</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">impl</span><span class="z-l-8 z-d-10"> EventHandler</span><span class="z-l-13 z-d-8"> for</span><span class="z-l-8 z-d-10"> MessageHandler</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    fn</span><span class="z-l-9 z-d-6"> event_type</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span> {</span></span>
+<span class=giallo-l><span class=z-d-2>        EVENT_TYPE_MESSAGE</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    fn</span><span class="z-l-9 z-d-6"> handle</span><span>(</span><span class=z-d-8>&</span><span class="z-l-2 z-d-2">self</span><span>,</span><span class=z-l-3> event</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Event</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> HandlerFuture</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        let</span><span class=z-l-3> state</span><span class=z-d-8> =</span><span class="z-l-2 z-d-2"> self</span><span class=z-d-8>.</span><span>state</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        let</span><span class=z-l-3> commands</span><span class=z-d-8> =</span><span class="z-l-2 z-d-2"> self</span><span class=z-d-8>.</span><span>commands</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">        Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">pin</span><span>(</span><span class="z-l-2 z-d-8">async</span><span class="z-l-2 z-d-8"> move</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            let</span><span class=z-l-3> event</span><span class=z-d-8> =</span><span class=z-l-3> event</span><span class=z-d-8>.</span><span>event</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">ok_or</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">empty event</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            let</span><span class=z-l-3> message</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> MessageEvent</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> serde_json</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_value</span><span>(</span><span class=z-l-3>event</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            //</span><span class="z-l-5 z-d-4"> 机器人自己的消息不能再次进入 Agent，否则会自我触发。</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span class=z-l-3> message</span><span class=z-d-8>.</span><span>sender</span><span class=z-d-8>.</span><span>sender_type</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">as_deref</span><span>(</span><span>)</span><span class=z-d-8> ==</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">app</span><span class="z-l-12 z-d-5">"</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">                return</span><span class="z-l-8 z-d-10"> Ok</span><span>(</span><span class="z-l-8 z-d-10">None</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>            }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            let</span><span class=z-l-3> chat_id</span><span class=z-d-8> =</span><span class=z-l-3> message</span><span class=z-d-8>.</span><span>message</span><span class=z-d-8>.</span><span>chat_id</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">unwrap_or_default</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span class=z-d-8> !</span><span class=z-l-3>state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>allow_chats</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>                &&</span><span class=z-d-8> !</span><span class=z-l-3>state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>allow_chats</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">contains</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>chat_id</span><span>)</span></span>
+<span class=giallo-l><span>            {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">                return</span><span class="z-l-8 z-d-10"> Ok</span><span>(</span><span class="z-l-8 z-d-10">None</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>            }</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>mention_required</span></span>
+<span class=giallo-l><span class=z-d-8>                &&</span><span class=z-l-3> message</span><span class=z-d-8>.</span><span>message</span><span class=z-d-8>.</span><span>mentions</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">as_ref</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">map_or</span><span>(</span><span class="z-l-2 z-d-2">true</span><span>,</span><span class="z-l-8 z-d-10"> Vec</span><span class=z-d-8>::</span><span class=z-l-3>is_empty</span><span>)</span></span>
+<span class=giallo-l><span>            {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">                return</span><span class="z-l-8 z-d-10"> Ok</span><span>(</span><span class="z-l-8 z-d-10">None</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>            }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            let</span><span class=z-l-3> text</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> extract_message_text</span><span>(</span></span>
+<span class=giallo-l><span class=z-d-8>                &</span><span class=z-l-3>message</span><span class=z-d-8>.</span><span>message</span><span class=z-d-8>.</span><span>message_type</span><span>,</span></span>
+<span class=giallo-l><span class=z-d-8>                &</span><span class=z-l-3>message</span><span class=z-d-8>.</span><span>message</span><span class=z-d-8>.</span><span>content</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">unwrap_or_default</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>            )</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">            let</span><span class=z-l-3> message_id</span><span class=z-d-8> =</span><span class=z-l-3> message</span><span class=z-d-8>.</span><span>message</span><span class=z-d-8>.</span><span>message_id</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">unwrap_or_default</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            //</span><span class="z-l-5 z-d-4"> 先让用户知道消息已经收到。</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>ack_reaction </span><span>{</span></span>
+<span class=giallo-l><span class=z-l-3>                commands</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">send</span><span>(</span><span class="z-l-8 z-d-10">Command</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">React</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>                    message_id</span><span class=z-d-8>:</span><span class=z-l-3> message_id</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>                    emoji_type</span><span class=z-d-8>:</span><span class="z-l-9 z-d-6"> random_ack_reaction</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>                }</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span>            }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">            //</span><span class="z-l-5 z-d-4"> 把原始消息放入接收队列，供 receive 动作读取。</span></span>
+<span class=giallo-l><span class=z-l-3>            state</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push_message</span><span>(</span><span class="z-l-9 z-d-6">json!</span><span>(</span><span>{</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">                "</span><span class="z-l-12 z-d-5">type</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">message</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">                "</span><span class="z-l-12 z-d-5">provider</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">feishu</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">                "</span><span class="z-l-12 z-d-5">messageId</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class=z-l-3> message_id</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">                "</span><span class="z-l-12 z-d-5">conversationId</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class=z-l-3> chat_id</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-12 z-d-5">                "</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class=z-l-3> text</span><span>,</span></span>
+<span class=giallo-l><span>            }</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">            if</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>auto_reply </span><span class=z-d-8>&&</span><span class=z-d-8> !</span><span class=z-l-3>text</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">trim</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                let</span><span class=z-l-3> runtime</span><span class=z-d-8> =</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span>host_runtime</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">ok_or</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">runtime unavailable</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                let</span><span class=z-l-3> chat</span><span class=z-d-8> =</span><span class=z-l-3> chat_id</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                let</span><span class=z-l-3> model</span><span class=z-d-8> =</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>auto_reply_model</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                let</span><span class=z-l-3> timeout</span><span class=z-d-8> =</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span>profile</span><span class=z-d-8>.</span><span>auto_reply_timeout</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">                tokio</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">spawn</span><span>(</span><span class="z-l-2 z-d-8">async</span><span class="z-l-2 z-d-8"> move</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                    let</span><span class=z-l-3> result</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> tokio</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">task</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">spawn_blocking</span><span>(</span><span class="z-l-2 z-d-8">move</span><span class=z-d-8> |</span><span class=z-d-8>|</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                        let</span><span class=z-l-3> _lock</span><span class=z-d-8> =</span><span class=z-d-2> AUTO_REPLY_LOCK</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">lock</span><span>(</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">                        let</span><span class=z-l-3> _prompt_scope</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> FeishuPromptScope</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">enter</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">                        //</span><span class="z-l-5 z-d-4"> 优先进入当前 rpi Harness。</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">                        match</span><span class="z-l-9 z-d-6"> invoke_runtime_action</span><span>(</span></span>
+<span class=giallo-l><span class=z-d-8>                            &</span><span class=z-l-3>runtime</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">                            RuntimeActionId</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">SendUserMessage</span><span>,</span></span>
+<span class=giallo-l><span class=z-d-8>                            &</span><span class="z-l-9 z-d-6">json!</span><span>(</span><span>{</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>:</span><span class=z-l-3> text</span><span>}</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>                        )</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">                            Ok</span><span>(</span><span class=z-l-3>result</span><span>)</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> Ok</span><span>(</span><span class=z-l-3>result</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">                            Err</span><span>(</span><span class=z-l-3>error</span><span>)</span><span class="z-l-13 z-d-8"> if</span><span class=z-l-3> error</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">contains</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">before harness was built</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8> =></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">                                //</span><span class="z-l-5 z-d-4"> 没有 Harness 时，使用无 TUI 的 rpi 进程。</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">                                invoke_print_with_retry</span><span>(</span></span>
+<span class=giallo-l><span class=z-d-8>                                    &</span><span class=z-l-3>text</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>chat</span><span>,</span><span class=z-l-3> model</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">as_deref</span><span>(</span><span>)</span><span>,</span><span class=z-l-3> timeout</span><span>,</span></span>
+<span class=giallo-l><span>                                )</span></span>
+<span class=giallo-l><span>                            }</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">                            Err</span><span>(</span><span class=z-l-3>error</span><span>)</span><span class=z-d-8> =></span><span class="z-l-8 z-d-10"> Err</span><span>(</span><span class=z-l-3>error</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>                        }</span></span>
+<span class=giallo-l><span>                    }</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">                    if</span><span class="z-l-2 z-d-8"> let</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>reply</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> result</span><span>[</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">text</span><span class="z-l-12 z-d-5">"</span><span>]</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">as_str</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>                        commands</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">send</span><span>(</span><span class="z-l-8 z-d-10">Command</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">SendAsync</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>                            conversation_id</span><span class=z-d-8>:</span><span class=z-l-3> chat</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>                            content</span><span class=z-d-8>:</span><span class="z-l-9 z-d-6"> auto_reply_content</span><span>(</span><span class=z-l-3>reply</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>                        }</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span>                    }</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">                    Ok</span><span class=z-d-8>::</span><span>&lt;</span><span class=z-l-3>_</span><span>,</span><span class="z-l-8 z-d-10"> anyhow</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Error</span><span>></span><span>(</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>                }</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>            }</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">            Ok</span><span>(</span><span class="z-l-8 z-d-10">None</span><span>)</span></span>
+<span class=giallo-l><span>        }</span><span>)</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">async</span><span class="z-l-2 z-d-8"> fn</span><span class="z-l-9 z-d-6"> run_server</span><span>(</span><span class=z-l-3>profile</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> Profile</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> Result</span><span>&lt;</span><span>(</span><span>)</span><span>></span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> client</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> Client</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">Config</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">builder</span><span>(</span></span>
+<span class=giallo-l><span class=z-d-8>        &</span><span class=z-l-3>profile</span><span class=z-d-8>.</span><span>app_id</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>profile</span><span class=z-d-8>.</span><span>app_secret</span></span>
+<span class=giallo-l><span>    )</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">base_url</span><span>(</span><span class=z-d-2>FEISHU_BASE_URL</span><span>)</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">build</span><span>(</span><span>)</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> dispatcher</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> EventDispatcher</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">EventDispatcherConfig</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span><span>,</span><span class="z-l-9 z-d-6"> noop_logger</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    dispatcher</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">register_handler</span><span>(</span><span class="z-l-8 z-d-10">Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">MessageHandler</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        state</span><span class=z-d-8>:</span><span class=z-l-3> state</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        commands</span><span class=z-d-8>:</span><span class=z-l-3> command_sender</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>    }</span><span>)</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> stream</span><span class=z-d-8> =</span><span class=z-l-3> client</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">stream</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>        .</span><span class="z-l-9 z-d-6">stream_config</span><span>(</span><span class="z-l-8 z-d-10">StreamConfig</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>            .</span><span class="z-l-9 z-d-6">auto_reconnect</span><span>(</span><span class=z-l-3>profile</span><span class=z-d-8>.</span><span>auto_reconnect</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>            .</span><span class="z-l-9 z-d-6">reconnect_interval</span><span>(</span><span class=z-l-3>profile</span><span class=z-d-8>.</span><span>reconnect_interval</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>            .</span><span class="z-l-9 z-d-6">reconnect_count</span><span>(</span><span class=z-d-8>-</span><span class="z-l-7 z-d-2">1</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>        .</span><span class="z-l-9 z-d-6">event_dispatcher</span><span>(</span><span class=z-l-3>dispatcher</span><span>)</span></span>
+<span class=giallo-l><span class=z-d-8>        .</span><span class="z-l-9 z-d-6">build</span><span>(</span><span>)</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    tokio</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">select!</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        result</span><span class=z-d-8> =</span><span class=z-l-3> stream</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">start</span><span>(</span><span>)</span><span class=z-d-8> =></span><span class=z-l-3> result</span><span class=z-d-8>?</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        command</span><span class=z-d-8> =</span><span class=z-l-3> commands</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">recv</span><span>(</span><span>)</span><span class=z-d-8> =></span><span class="z-l-9 z-d-6"> handle_command</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>client</span><span>,</span><span class=z-l-3> command</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>,</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Ok</span><span>(</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>这段代码对应的真实源码并不只做“收消息、发回复”两件事。它还处理了会话选择、工具进度、自动重连、消息队列、飞书 Markdown/Card 格式和失败重试。<p>但核心闭环可以压缩成一句话：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>飞书事件 → MessageHandler → rpi Agent → 工具进度 → SendAsync → 飞书回复</span></span></code></pre><p>模型并没有直接操作飞书，也没有直接读取项目文件。扩展负责把飞书事件转换成 rpi 能理解的用户消息，再把 Agent 的结果转换回飞书消息。这正是 Hermes 式智能体最关键的“渠道层 + Agent 层”分工。<p>源码里的真实链路比上面的 100 行更完整。可以按下面几个位置阅读：<ul><li><code>MessageHandler::handle</code>：接收 <code>im.message.receive_v1</code>，过滤机器人自己发出的消息、允许的群聊和是否必须 @，然后提取文本。<li><code>autoReply</code> 分支：如果开启自动回复，优先通过 ABI v2 的 <code>RuntimeActionId::SendUserMessage</code> 把文本交给当前 rpi Agent；如果 Harness 尚未准备好，则退回到受限的 <code>rpi --print --no-extensions</code> 子进程。<li><code>Progress::event</code>：把工具开始、成功、失败和未完成状态转换成简短的飞书文本。<li><code>run_server</code>：创建飞书 SDK 客户端、注册事件分发器、建立 WebSocket 长连接，并消费发送、进度更新和停止命令。<li><code>send_message</code>：根据 <code>text</code>、<code>markdown</code> 或 <code>card</code> 选择飞书消息格式。</ul><p>这也解释了为什么文章要把“100 行核心代码”和“已有扩展”分开：前者展示 Agent 如何工作，后者解决生产接入中的长连接、队列、会话、重试和消息格式问题。<p>对应源码：<ul><li><code>MessageHandler::handle</code>：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/lib.rs#L874-L1119 target=_blank>https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/lib.rs#L874-L1119</a><li><code>start_server</code> 与 <code>run_server</code>：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/lib.rs#L1190-L1386 target=_blank>https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/lib.rs#L1190-L1386</a><li>工具进度状态：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/progress.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/progress.rs</a><li>会话选择与 <code>/new</code>、<code>/sessions</code>、<code>/session</code>：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/sessions.rs target=_blank>https://github.com/pi-rust/rpi-package/blob/main/packages/rpi-im-message/src/sessions.rs</a></ul><h2 id=dai-ma-xie-ming-bai-liao-fei-shu-jie-ru-jiao-gei-yi-you-kuo-zhan><a aria-label="Anchor link for: dai-ma-xie-ming-bai-liao-fei-shu-jie-ru-jiao-gei-yi-you-kuo-zhan" class=zola-anchor href=#dai-ma-xie-ming-bai-liao-fei-shu-jie-ru-jiao-gei-yi-you-kuo-zhan>代码写明白了，飞书接入交给已有扩展</a></h2><p>飞书机器人常见的接入方式有两类：Webhook 回调和长连接。<p>Webhook 需要你提供一个公网可访问的服务端点，处理飞书发来的 HTTP 请求，再自己维护签名校验、响应时限和异步任务。它适合已经有后端服务的团队，但对于“我只是想把 Agent 放进飞书”这个目标来说，外围工作比较多。<p><code>rpi-im-message</code> 走的是飞书官方 SDK 支持的 WebSocket 长连接。rpi 进程主动连接飞书，不需要先部署一个公网 HTTP 接收端点，消息接收和发送都由扩展处理。<p>这并不意味着长连接自动解决了所有问题：进程需要持续运行，飞书应用仍然需要配置权限和事件订阅，模型调用也需要自己的凭据。但接入边界清楚了：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>飞书开放平台：负责应用身份和消息权限</span></span>
+<span class=giallo-l><span>rpi-im-message：负责飞书长连接与消息收发</span></span>
+<span class=giallo-l><span>rpi Agent：负责上下文、模型和工具循环</span></span>
+<span class=giallo-l><span>模型服务：负责生成下一步决策和回复</span></span></code></pre><h2 id=di-yi-bu-zhun-bei-fei-shu-ying-yong><a aria-label="Anchor link for: di-yi-bu-zhun-bei-fei-shu-ying-yong" class=zola-anchor href=#di-yi-bu-zhun-bei-fei-shu-ying-yong>第一步：准备飞书应用</a></h2><p>登录飞书开放平台，创建一个企业自建应用，并为应用启用机器人能力。<p>需要准备两项信息：<ul><li><code>App ID</code>，通常形如 <code>cli_xxx</code>。<li><code>App Secret</code>，用于应用鉴权。</ul><p>然后在事件订阅中选择 <strong>长连接</strong>，订阅接收消息事件 <code>im.message.receive_v1</code>，并为机器人开通发送和接收消息所需的权限。<p>不同租户、版本和管理员策略下，权限名称可能略有差异。不要只复制一份配置文件就认为接入完成：启动 rpi 后，如果连接成功但收不到消息，优先回到飞书开放平台检查机器人是否启用、事件是否订阅，以及当前账号是否有权使用该应用。<p>建议先在一个测试群里验证，不要一开始就把机器人加入所有业务群。<h2 id=di-er-bu-an-zhuang-rpi-de-fei-shu-kuo-zhan><a aria-label="Anchor link for: di-er-bu-an-zhuang-rpi-de-fei-shu-kuo-zhan" class=zola-anchor href=#di-er-bu-an-zhuang-rpi-de-fei-shu-kuo-zhan>第二步：安装 rpi 的飞书扩展</a></h2><p>安装 <code>rpi-im-message</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> install</span><span class="z-l-12 z-d-5"> rpi-im-message</span></span></code></pre><p>扩展的职责不是创建一个新的 Agent，而是把飞书接入到现有 rpi 运行时。它提供消息服务、状态查看、收发消息等动作；打开自动回复后，收到的文本会交给当前 rpi Agent。<p>如果你的环境需要固定版本，建议根据当前扩展仓库和本地 rpi 版本指定版本号，不要盲目复制旧文章里的版本。扩展仓库地址是：<p><a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-im-message target=_blank>https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-im-message</a><h2 id=di-san-bu-xie-yi-fen-zui-xiao-pei-zhi><a aria-label="Anchor link for: di-san-bu-xie-yi-fen-zui-xiao-pei-zhi" class=zola-anchor href=#di-san-bu-xie-yi-fen-zui-xiao-pei-zhi>第三步：写一份最小配置</a></h2><p>可以把配置放在项目的 <code>.rpi/im.json</code>。下面是一份最小示例：<pre class="giallo z-l-code z-d-code"><code data-lang=json><span class=giallo-l><span>{</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">defaultProfile</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">feishu-main</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">  "</span><span class="z-l-6 z-d-3">profiles</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">    "</span><span class="z-l-6 z-d-3">feishu-main</span><span class="z-l-6 z-d-3">"</span><span>:</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">provider</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">feishu</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">domain</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">feishu</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">appId</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">cli_xxx</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">appSecretEnv</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">RPI_FEISHU_APP_SECRET</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">transport</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">long_connection</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">mentionRequired</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">autoReply</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-3">      "</span><span class="z-l-6 z-d-3">autoReconnect</span><span class="z-l-6 z-d-3">"</span><span>:</span><span class="z-l-2 z-d-2"> true</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>  }</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>把密钥放到环境变量中：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-2 z-d-8">export</span><span class=z-l-3> RPI_FEISHU_APP_SECRET</span><span class=z-d-8>=</span><span class="z-l-12 z-d-5">'</span><span class="z-l-12 z-d-5">替换成飞书应用的 App Secret</span><span class="z-l-12 z-d-5">'</span></span></code></pre><p>Windows PowerShell 可以这样设置：<pre class="giallo z-l-code z-d-code"><code data-lang=powershell><span class=giallo-l><span class=z-l-3>$</span><span class="z-l-3 z-d-2">env:</span><span class=z-l-3>RPI_FEISHU_APP_SECRET</span><span class=z-d-8> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">替换成飞书应用的 App Secret</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p>不要把 <code>appSecret</code> 直接提交到 Git。扩展支持直接写入配置，但共享机器和团队仓库更适合使用 <code>appSecretEnv</code>。<p>配置中的几个字段分别表示：<table><thead><tr><th>字段<th>作用<tbody><tr><td><code>appId</code><td>飞书应用 ID<tr><td><code>appSecretEnv</code><td>从哪个环境变量读取应用密钥<tr><td><code>transport</code><td>使用飞书长连接<tr><td><code>mentionRequired</code><td>群聊中是否必须 @ 机器人<tr><td><code>autoReply</code><td>是否把收到的消息交给 Agent 自动回复<tr><td><code>autoReconnect</code><td>长连接断开后是否自动重连</table><h2 id=qi-dong-rang-agent-liu-zai-fei-shu-li-gong-zuo><a aria-label="Anchor link for: qi-dong-rang-agent-liu-zai-fei-shu-li-gong-zuo" class=zola-anchor href=#qi-dong-rang-agent-liu-zai-fei-shu-li-gong-zuo>启动：让 Agent 留在飞书里工作</a></h2><p>用无 TUI 的服务模式启动：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-im-message-server</span></span></code></pre><p>如果配置了多个飞书应用，可以指定 profile：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-im-message-server</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-im-profile</span><span class="z-l-12 z-d-5"> feishu-main</span></span></code></pre><p>看到长连接建立后，把机器人加入测试群，@ 它发送一句简单的问题：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>你好，请告诉我你现在能做什么？</span></span></code></pre><p>第一轮不要直接测试复杂的代码修改。先确认三件事：<ol><li>飞书应用能收到消息。<li>rpi 能把消息交给模型。<li>模型回复能回到同一个飞书会话。</ol><p>这三步打通后，再打开文件工具、命令工具或项目 Skills。否则遇到问题时，很难判断是飞书权限、模型配置还是工具执行失败。<h2 id=ta-wei-shen-me-you-dian-xiang-hermes><a aria-label="Anchor link for: ta-wei-shen-me-you-dian-xiang-hermes" class=zola-anchor href=#ta-wei-shen-me-you-dian-xiang-hermes>它为什么有点像 Hermes</a></h2><p>Hermes 让人印象深刻的地方，不只是“可以在聊天软件里问 AI”，而是聊天消息背后仍然是一个会执行任务的 Agent：它能调用工具，维持上下文，处理长任务，还可以从多个渠道进入同一套运行环境。<p>用 rpi 接入飞书，最先复用的是这条核心路径：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>飞书消息</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>rpi-im-message 长连接</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>rpi Agent 上下文</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>模型决定是否调用工具</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>rpi 执行工具并回传结果</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>最终回复发送回飞书</span></span></code></pre><p>在工具执行期间，扩展还可以把工具调用状态作为普通文本消息发送，并在工具成功、失败或中断时更新状态。最终回答单独发送，避免用户只看到一条“处理中”然后不知道发生了什么。<p>这就是推广 rpi 时最值得讲的一点：<strong>你接入的不是一个只会回固定文本的机器人，而是一个可以沿用 rpi 工具和会话能力的 Agent 入口。</strong><h2 id=fei-shu-li-de-hui-hua-zen-me-chu-li><a aria-label="Anchor link for: fei-shu-li-de-hui-hua-zen-me-chu-li" class=zola-anchor href=#fei-shu-li-de-hui-hua-zen-me-chu-li>飞书里的会话怎么处理</a></h2><p>自动回复模式下，扩展会为飞书会话维护对应的 rpi session。常用命令包括：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>/new       创建并切换到一个新会话</span></span>
+<span class=giallo-l><span>/sessions  查看当前聊天最近的会话</span></span>
+<span class=giallo-l><span>/session   查看当前会话和帮助</span></span>
+<span class=giallo-l><span>/session ID 切换到指定会话</span></span></code></pre><p>这让飞书不只是一个消息入口，也能成为一个轻量的 Agent 工作台：<ul><li>一个群聊用于项目日常问答。<li>一个会话用于排查线上问题。<li>另一个会话用于整理发布清单。</ul><p>如果要切换模型，可以使用 rpi 支持的模型配置；如果要切换工作方式，可以通过项目里的规则文件和 Skills 约束 Agent。<p>但要注意，<strong>会话隔离不等于权限隔离</strong>。不同会话仍可能共享同一个工作目录和工具权限。涉及代码修改、生产文件或敏感数据时，仍然要配置允许范围和人工审批。<h2 id=gua-he-yong-ta-zuo-shen-me><a aria-label="Anchor link for: gua-he-yong-ta-zuo-shen-me" class=zola-anchor href=#gua-he-yong-ta-zuo-shen-me>适合用它做什么</a></h2><p>这个接入方式适合几类场景。<h3 id=1-tuan-dui-nei-bu-de-xiang-mu-zhu-shou><a aria-label="Anchor link for: 1-tuan-dui-nei-bu-de-xiang-mu-zhu-shou" class=zola-anchor href=#1-tuan-dui-nei-bu-de-xiang-mu-zhu-shou>1. 团队内部的项目助手</a></h3><p>把 Agent 放在项目群里，成员可以直接问：<ul><li>最近一次构建失败的原因是什么？<li>这个模块的入口在哪里？<li>帮我整理一下当前 TODO。<li>读取变更记录，生成一份发布摘要。</ul><p>机器人不需要把整个代码库预先塞进 prompt，而是根据任务调用读取和检查工具。<h3 id=2-yuan-cheng-chu-li-chang-ren-wu><a aria-label="Anchor link for: 2-yuan-cheng-chu-li-chang-ren-wu" class=zola-anchor href=#2-yuan-cheng-chu-li-chang-ren-wu>2. 远程处理长任务</a></h3><p>Agent 在服务器上运行，开发者通过飞书发起任务、查看进度。即使人不在电脑前，也能知道它正在读取什么、执行什么、最后得到什么结果。<p>这也是“把 Agent 接进飞书”比“给飞书加一个问答机器人”更有价值的地方：飞书成为入口，真正的执行环境仍然在 rpi 所在的机器上。<h3 id=3-ba-nei-bu-liu-cheng-bian-cheng-skill><a aria-label="Anchor link for: 3-ba-nei-bu-liu-cheng-bian-cheng-skill" class=zola-anchor href=#3-ba-nei-bu-liu-cheng-bian-cheng-skill>3. 把内部流程变成 Skill</a></h3><p>例如把发布流程写成 <code>skills/release-checklist.md</code>：<pre class="giallo z-l-code z-d-code"><code data-lang=markdown><span class=giallo-l><span class="z-l-6 z-d-10">1.</span><span> 检查工作区是否有未提交改动</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-10">2.</span><span> 读取 CHANGELOG.md</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-10">3.</span><span> 运行项目指定的检查命令</span></span>
+<span class=giallo-l><span class="z-l-6 z-d-10">4.</span><span> 汇总结果，等待人工确认后再发布</span></span></code></pre><p>以后在飞书里说“按发布清单检查一下”，Agent 就可以按这套工作方法执行。<p>Skill 负责描述流程，工具负责真正执行，飞书只负责让人更容易发起和跟踪任务。三者不要混在一起。<h2 id=zhe-bu-shi-zhuang-wan-jiu-neng-zi-dong-gong-zuo-de-mo-fa><a aria-label="Anchor link for: zhe-bu-shi-zhuang-wan-jiu-neng-zi-dong-gong-zuo-de-mo-fa" class=zola-anchor href=#zhe-bu-shi-zhuang-wan-jiu-neng-zi-dong-gong-zuo-de-mo-fa>这不是装完就能自动工作的魔法</a></h2><p>为了让推广内容可信，有几件事必须说清楚。<p><strong>第一，仍然需要配置飞书应用。</strong> App ID、App Secret、机器人能力、事件订阅和消息权限缺一不可。<p><strong>第二，仍然需要配置模型。</strong> rpi-im-message 负责把消息接进来，不会替你提供模型账号，也不会让模型调用成本消失。<p><strong>第三，长连接进程必须持续运行。</strong> 本地测试可以直接启动；团队使用时，需要用服务管理器、容器或其他可靠方式守护进程。<p><strong>第四，插件接口不是沙箱。</strong> 如果 Agent 能读写文件或执行命令，它就拥有对应运行环境的能力。飞书群里的任何成员都不应该默认拥有生产环境操作权限。<p><strong>第五，自动回复不是自动审批。</strong> 涉及删除、发布、发送外部消息等副作用操作，应在工具层增加权限判断和人工确认。<p>这些限制不会削弱这个方案，反而说明它的边界比较清楚：rpi 负责 Agent 运行机制，飞书负责消息入口，权限和部署由使用者决定。<h2 id=jie-wei-zhen-zheng-de-fan-chai-bu-shi-dai-ma-shao><a aria-label="Anchor link for: jie-wei-zhen-zheng-de-fan-chai-bu-shi-dai-ma-shao" class=zola-anchor href=#jie-wei-zhen-zheng-de-fan-chai-bu-shi-dai-ma-shao>结尾：真正的反差不是“代码少”</a></h2><p>很多人想把 Agent 接进飞书，先想到的是写一个机器人服务；真正应该先问的是：<strong>消息接进来以后，谁负责上下文、工具调用、会话和取消？</strong><p>如果这些能力已经在 rpi 里，飞书接入就不必重新实现一遍 Agent。安装扩展、配置应用、启动长连接，先让机器人在群里回复起来，再逐步增加工具和 Skills。<p>Hermes 式体验的核心并不在于界面有多复杂，而在于聊天消息背后有一个真正能工作的 Agent。<p>这次最简单的接入路径可以压缩成三步：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>安装 rpi-im-message</span></span>
+<span class=giallo-l><span>→ 配置飞书 App 和长连接</span></span>
+<span class=giallo-l><span>→ 启动 rpi --im-message-server</span></span></code></pre><p>如果你已经在使用 rpi，最短路径就是：<ol><li>安装 <code>rpi-im-message</code>。<li>配置飞书 App ID、App Secret 和长连接事件。<li>打开 <code>autoReply</code>。<li>启动 <code>rpi --im-message-server</code>。</ol><p>先在测试群里让机器人回复一句话，再逐步开放文件、命令和项目工具。这样可以先验证消息链路，再决定要不要把它变成团队里的项目助手。<h2 id=can-kao-zi-liao><a aria-label="Anchor link for: can-kao-zi-liao" class=zola-anchor href=#can-kao-zi-liao>参考资料</a></h2><ul><li>rpi 官网与文档：<a rel="noopener noreferrer external" href=https://rpi.laofu.online/ target=_blank>https://rpi.laofu.online/</a><li>rpi 核心仓库：<a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust target=_blank>https://github.com/bigfish1913/pi-rust</a><li><code>rpi-im-message</code> 扩展：<a rel="noopener noreferrer external" href=https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-im-message target=_blank>https://github.com/pi-rust/rpi-package/tree/main/packages/rpi-im-message</a><li>飞书开放平台：<a rel="noopener noreferrer external" href=https://open.feishu.cn/ target=_blank>https://open.feishu.cn/</a></ul></section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/hermes/>Hermes</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/fei-shu/>飞书</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/lark/>Lark</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261011-0903-rpigong-ju-di-tu/><span class=mr-1.5>‹</span><span>rpi 这些扩展到底怎么选？一张工具地图看懂 16 个 Rust 插件</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/><span>Rust 无栈协程如何暂停和恢复？从 Future 与 poll 走完一次 HTTP 请求</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

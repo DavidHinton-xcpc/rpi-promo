@@ -1,0 +1,506 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>100 万个任务同时等待，Rust 比 Go 少用 86% 内存 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="100 万个任务同时等待，Rust 比 Go 少用 86% 内存" property=og:title><meta content="实际创建并挂起 100 万个独立任务，Go 的等待态进程 RSS 约为 2.56 GiB，Rust/Tokio 约为 0.36 GiB。从 goroutine 的可增长栈与 Rust Future 状态机，解释无栈协程在大量等待任务上的内存优势。" name=description><meta content="实际创建并挂起 100 万个独立任务，Go 的等待态进程 RSS 约为 2.56 GiB，Rust/Tokio 约为 0.36 GiB。从 goroutine 的可增长栈与 Rust Future 状态机，解释无栈协程在大量等待任务上的内存优势。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/ property=og:url><link href=https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/ rel=canonical><meta content=article property=og:type><meta content=2026-10-19T22:45:00+08:00 property=article:published_time><meta content=Go property=article:tag><meta content=Rust property=article:tag><meta content=Tokio property=article:tag><meta content=协程 property=article:tag><meta content=异步 property=article:tag><meta content=性能 property=article:tag><meta content=基准测试 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="100 万个任务同时等待，Rust 比 Go 少用 86% 内存" name=twitter:title><meta content="实际创建并挂起 100 万个独立任务，Go 的等待态进程 RSS 约为 2.56 GiB，Rust/Tokio 约为 0.36 GiB。从 goroutine 的可增长栈与 Rust Future 状态机，解释无栈协程在大量等待任务上的内存优势。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "100 万个任务同时等待，Rust 比 Go 少用 86% 内存",
+  "description": "实际创建并挂起 100 万个独立任务，Go 的等待态进程 RSS 约为 2.56 GiB，Rust/Tokio 约为 0.36 GiB。从 goroutine 的可增长栈与 Rust Future 状态机，解释无栈协程在大量等待任务上的内存优势。",
+  "url": "https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-19T22:45:00+08:00",
+  "dateModified": "2026-10-19T22:45:00+08:00",
+  "keywords": "Go, Rust, Tokio, 协程, 异步, 性能, 基准测试",
+  "wordCount": 2930,
+  "timeRequired": "PT7M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "100 万个任务同时等待，Rust 比 Go 少用 86% 内存", "item": "https://blog.bigfisharc.cn/blog/go-rust-stackless-task-memory/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">100 万个任务同时等待，Rust 比 Go 少用 86% 内存</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-19T22:45:00+08:00>2026年10月19日</time><span class=middot></span><time datetime=PT0H7M0S>7 分钟</time><span class=middot></span><span>2,930 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/go/>#Go</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/tokio/>#Tokio</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xie-cheng/>#协程</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/yi-bu/>#异步</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/xing-neng/>#性能</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/ji-zhun-ce-shi/>#基准测试</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/go-rust-stackless-task-memory/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#tong-yang-deng-dai-go-bao-liu-diao-yong-zhan-rust-bao-cun-zhuang-tai>同样等待，Go 保留调用栈，Rust 保存状态</a><li class=ps-0.5><a class="no-underline hover:underline" href=#ba-ren-wu-shu-cong-1-mo-zeng-jia-dao-100-mo>把任务数从 1 万增加到 100 万</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wu-zhan-de-you-shi-luo-zai-da-liang-deng-dai-ren-wu-de-chang-zhu-cheng-ben-shang>无栈的优势，落在大量等待任务的常驻成本上</a><li class=ps-0.5><a class="no-underline hover:underline" href=#future-ke-yi-hen-xiao-ye-neng-bei-kua-deng-dai-de-shu-ju-cheng-da>Future 可以很小，也能被跨等待的数据撑大</a><li class=ps-0.5><a class="no-underline hover:underline" href=#zhe-lun-ju-ti-zen-me-pao>这轮具体怎么跑</a></ul></details></nav><section><p>同样创建 100 万个任务，让它们都停下来等待一个信号，需要多少内存？<p>这次本地测试中，Go 的进程 RSS 约为 <strong>2.56 GiB</strong>，Rust/Tokio 约为 <strong>0.36 GiB</strong>。按未舍入的中位数计算，Rust 低约 <strong>85.9%</strong>。<p>这里的 Rust 任务已经交给 Tokio、实际执行并进入等待。测量后，两端都广播唤醒信号，核对了全部 100 万个任务的完成数。<p>这组差异，适合用来理解 Rust 无栈协程的价值：一个任务暂时没事可做时，程序需要为它保留多少东西？</p><span id=continue-reading></span><h2 id=tong-yang-deng-dai-go-bao-liu-diao-yong-zhan-rust-bao-cun-zhuang-tai><a aria-label="Anchor link for: tong-yang-deng-dai-go-bao-liu-diao-yong-zhan-rust-bao-cun-zhuang-tai" class=zola-anchor href=#tong-yang-deng-dai-go-bao-liu-diao-yong-zhan-rust-bao-cun-zhuang-tai>同样等待，Go 保留调用栈，Rust 保存状态</a></h2><p>先看一个动作：等到信号，再继续工作。<p>Go 可以直接创建 goroutine，在里面接收 channel：<pre class="giallo z-l-code z-d-code"><code data-lang=go><span class=giallo-l><span class="z-l-13 z-d-8">go</span><span class="z-l-2 z-d-8"> func</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-d-8>    &lt;-</span><span class=z-l-3>gate</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 收到信号后继续工作</span></span>
+<span class=giallo-l><span>}</span><span>(</span><span>)</span></span></code></pre><p>goroutine 有自己的调用栈。等待 channel 时，运行时可以让执行它的线程去处理其他 goroutine，但这条 goroutine 的调用现场仍要保留，以便以后恢复。<p>Go 的栈起步较小，能按需要增长。本次使用的 Go 实现中，<code>stackMin</code> 为 2,048 字节；真实分配还要结合平台、调用深度和运行时规则。它已经比一任务一条 OS 线程轻很多，但同时保留大量任务时，这部分成本仍会累积。固定版本源码见：<a rel="noopener noreferrer external" href=https://raw.githubusercontent.com/golang/go/go1.26.1/src/runtime/stack.go target=_blank>https://raw.githubusercontent.com/golang/go/go1.26.1/src/runtime/stack.go</a>。<p>Rust 的写法可以是：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-8 z-d-10">tokio</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">spawn</span><span>(</span><span class="z-l-2 z-d-8">async</span><span class="z-l-2 z-d-8"> move</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    gate</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">notified</span><span>(</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">    //</span><span class="z-l-5 z-d-4"> 收到信号后继续工作</span></span>
+<span class=giallo-l><span>}</span><span>)</span><span>;</span></span></code></pre><p><code>async</code> 产生一个实现 <code>Future</code> 的状态对象。执行器调用它的 <code>poll</code>；暂时不能继续时，返回 <code>Pending</code>。跨过等待点仍要使用的数据，保存在 Future 中。Rust Reference 用“每个等待点对应一种状态”的形式解释这种表示，具体布局没有稳定承诺：<a rel="noopener noreferrer external" href=https://doc.rust-lang.org/reference/expressions/block-expr.html#async-blocks target=_blank>https://doc.rust-lang.org/reference/expressions/block-expr.html#async-blocks</a>。<p>于是，两边都能让线程去执行其他工作，等待现场的保存方式却不同。<table><thead><tr><th>任务正在等待时<th>Go goroutine<th>Rust async Future<tbody><tr><td>进度主要保存在哪里<td>专属调用栈与运行时上下文<td>Future 的状态、字段与子 Future<tr><td>下一次怎样继续<td>恢复 goroutine 的执行现场<td>再次调用 <code>poll</code>，根据状态推进<tr><td>每个等待任务是否要保留专属协程栈<td>需要<td>不需要</table><p><strong>无栈省掉的是每份等待计算的专属协程栈。</strong> 执行 <code>poll</code> 时仍然会使用工作线程的普通调用栈；Tokio 的任务对象、唤醒信息和等待结构也都需要内存。<p>Future 与独立 task 还要分开。直接在一个 async 函数里 <code>.await</code> 子 Future，会沿父子调用关系推进，不等于为每个等待点都创建一个独立调度任务。相关语义见：<a rel="noopener noreferrer external" href=https://doc.rust-lang.org/reference/expressions/await-expr.html target=_blank>https://doc.rust-lang.org/reference/expressions/await-expr.html</a>。本轮仍为每份工作创建独立 Tokio task，避免利用不同的任务粒度放大优势。<h2 id=ba-ren-wu-shu-cong-1-mo-zeng-jia-dao-100-mo><a aria-label="Anchor link for: ba-ren-wu-shu-cong-1-mo-zeng-jia-dao-100-mo" class=zola-anchor href=#ba-ren-wu-shu-cong-1-mo-zeng-jia-dao-100-mo>把任务数从 1 万增加到 100 万</a></h2><p>为了观察这部分等待成本，测试没有接 HTTP、数据库或文件 I/O。每个任务只做三件事：进入等待、被广播唤醒、增加完成计数。<p>Go 使用独立 goroutine 等待共享 channel；Rust 使用 <code>tokio::spawn</code> 创建独立 task，等待共享 <code>Notify</code>。Rust 端先登记通知，再报告就绪，避免广播时遗漏还没登记的任务。<p>每个组合运行 3 个独立进程，两种实现交替顺序。全部任务报告就绪后，再等 500 ms，让尾部调度趋于稳定；随后连续读取 5 次进程 RSS，间隔 50 ms。先取每个进程这 5 次的中位数，再对 3 个进程取中位数。<table><thead><tr><th style=text-align:right>同时等待的任务数<th style=text-align:right>Go 进程 RSS<th style=text-align:right>Rust/Tokio 进程 RSS<th style=text-align:right>Rust 低多少<tbody><tr><td style=text-align:right>1 万<td style=text-align:right>28.25 MiB<td style=text-align:right>6.25 MiB<td style=text-align:right>77.9%<tr><td style=text-align:right>10 万<td style=text-align:right>264.25 MiB<td style=text-align:right>39.25 MiB<td style=text-align:right>85.1%<tr><td style=text-align:right>50 万<td style=text-align:right>1,312.00 MiB<td style=text-align:right>185.50 MiB<td style=text-align:right>85.9%<tr><td style=text-align:right>100 万<td style=text-align:right>2,619.80 MiB<td style=text-align:right>368.50 MiB<td style=text-align:right>85.9%</table><p><img alt="Go 与 Rust 在四档等待任务规模下的进程 RSS，中位数与各次独立运行结果" decoding=async loading=lazy src=/images/go-rust-stackless-task-memory/waiting-rss.png><p><em>RSS 是整个进程驻留在物理内存中的大小，不是虚拟地址空间，也不是单独的栈或堆。点表示各次独立进程的结果，条形表示中位数；四个面板刻度独立，均从零开始，越低越好。1 GiB = 1,024 MiB。</em><p>100 万任务时，两端的三次结果分别落在约 2,619.10～2,620.82 MiB，以及 368.50～368.75 MiB。差距在本轮重复中方向一致。<p>原始记录还保留了创建任务前的基线。将每次等待 RSS 减去对应基线，再按任务数平均，100 万档约为 Go <strong>2,745 字节/任务</strong>、Rust <strong>384 字节/任务</strong>。<p>这里先对每个进程减去基线，再取三个独立进程的中位数，最后除以任务数。这个平均数包含分配器、调度、等待结构等开销，不能当成语言保证的固定任务大小。<h2 id=wu-zhan-de-you-shi-luo-zai-da-liang-deng-dai-ren-wu-de-chang-zhu-cheng-ben-shang><a aria-label="Anchor link for: wu-zhan-de-you-shi-luo-zai-da-liang-deng-dai-ren-wu-de-chang-zhu-cheng-ben-shang" class=zola-anchor href=#wu-zhan-de-you-shi-luo-zai-da-liang-deng-dai-ren-wu-de-chang-zhu-cheng-ben-shang>无栈的优势，落在大量等待任务的常驻成本上</a></h2><p>这组程序刻意让每个任务保持很少的业务状态。Rust 不需要给每个任务留下一份专属协程栈，Future 加上运行时存储和通知结构，就能表示“我在等什么、接下来做什么”。<p>Go 端的运行时指标提供了一个补充观察：100 万任务时，<code>StackInuse</code> 中位数约为 <strong>1,953.47 MiB</strong>，接近 100 万份 2 KiB 栈的量级。它与栈成本有关，但不是 Linux RSS 的可直接相减分项，不能据此做精确的跨运行时内存归因。<p>从 1 万到 100 万任务，Rust 的等待态 RSS 一直更低。对大量空闲连接、等待通知的工作项、许多异步状态同时存在的应用，这是一项值得在真实负载里继续验证的优势。<p>不过，100 万个等待任务还不是 100 万个网络连接。连接的 socket、协议、TLS、读写缓冲和内核开销，这次没有测。程序也没有业务对象，不能把这张表直接当成生产服务容量。<h2 id=future-ke-yi-hen-xiao-ye-neng-bei-kua-deng-dai-de-shu-ju-cheng-da><a aria-label="Anchor link for: future-ke-yi-hen-xiao-ye-neng-bei-kua-deng-dai-de-shu-ju-cheng-da" class=zola-anchor href=#future-ke-yi-hen-xiao-ye-neng-bei-kua-deng-dai-de-shu-ju-cheng-da>Future 可以很小，也能被跨等待的数据撑大</a></h2><p>无栈给了编译器按状态保存数据的空间，但不会消除必须保留的数据。<p>测试程序附带了一个布局观察：一个持有数组、等待通知、醒来后仍使用数组的异步函数，数组为 64 字节时，Future 大小为 152 字节；数组换成 64 KiB 时，Future 大小变为 65,624 字节。<p>这只说明该示例在本次编译条件下的 Future 布局，不是完整 Tokio task 大小。它也提示了一个实际优化方向：减少跨 <code>await</code> 保留的业务数据，或者缩短大对象的存活范围。需要大缓冲时，仍要支付相应存储成本。<p>另外，Rust async 的调度需要代码配合。<code>poll</code> 应快速返回；直接执行长时间阻塞操作或长计算，会占住执行它的工作线程。<code>Pending</code> 后通常由 Waker 通知再推进，不是不断忙等所有 Future。相关约定见：<a rel="noopener noreferrer external" href=https://doc.rust-lang.org/std/future/trait.Future.html target=_blank>https://doc.rust-lang.org/std/future/trait.Future.html</a>。<h2 id=zhe-lun-ju-ti-zen-me-pao><a aria-label="Anchor link for: zhe-lun-ju-ti-zen-me-pao" class=zola-anchor href=#zhe-lun-ju-ti-zen-me-pao>这轮具体怎么跑</a></h2><p>环境为 Ryzen 9 7950X、WSL2 Linux 6.6.87.2、x86-64；Go 1.26.1、rustc 1.97.1、Tokio 1.53.2。Go 为普通优化构建，Rust 为 release 构建。<p>两端都绑定逻辑 CPU 0～3。Go 设置 <code>GOMAXPROCS=4</code>，Tokio 设置 4 个 worker；Go 使用 <code>GOGC=100</code>、不设置内存软上限，没有强制 GC 或手动归还内存，也没有人为设置进程内存上限。<p>共 4 档规模、2 种实现、每组 3 次，得到 24 个正式样本。它们都核对了开始与完成计数。Go 在采样时的 goroutine 数均为任务数加主 goroutine；Rust 所有任务均登记等待，并在广播后完成。<p>Go channel 与 Tokio Notify 的具体实现不同。分配器、GC、任务元数据与等待队列都会影响进程 RSS；这份测试比较的是两套可运行实现，不是只测语言语法或协程栈。WSL2 和宿主机调度也会影响结果，跨机器需要重新验证。<p>原始结果：<p><a href=/benchmarks/go-rust-coroutines-20261019/results.json>下载 24 个正式样本及环境记录</a><p>源码、锁定依赖与复现脚本：<p><a href=/benchmarks/go-rust-coroutines-20261019/source.zip>下载基准源码包</a><p>解压后在已有相应 Go、Rust 工具链的 Linux 环境运行 <code>python3 run.py</code>。脚本默认 Go 路径为 <code>/opt/go1.26.1/bin/go</code>，离线 Cargo 构建要求依赖已经缓存；更换机器时需按实际路径调整。报告包含源码与二进制哈希，便于核对。<p>关于 Future 的调用关系与状态保存，站内详细解释见 <a href=https://blog.bigfisharc.cn/blog/rust-stackless-future-poll-waker/>《Rust 无栈协程如何暂停和恢复？》</a>。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/go/>Go</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/tokio/>Tokio</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xie-cheng/>协程</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/yi-bu/>异步</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/xing-neng/>性能</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/ji-zhun-ce-shi/>基准测试</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/><span class=mr-1.5>‹</span><span>把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/rust-agent-runtime-worth/><span>Rust 重写 Pi：会话启动耗时降 91%，就绪内存少 78%</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

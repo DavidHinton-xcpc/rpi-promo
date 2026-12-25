@@ -1,0 +1,652 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的" property=og:title><meta content="从最小 Rust cdylib 插件、rpi_plugin_register 和工具生命周期出发，沿着 rpi 源码解释动态库发现、注册表合并，以及当前项目级 package 的构建与加载流程。" name=description><meta content="从最小 Rust cdylib 插件、rpi_plugin_register 和工具生命周期出发，沿着 rpi 源码解释动态库发现、注册表合并，以及当前项目级 package 的构建与加载流程。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/ rel=canonical><meta content=article property=og:type><meta content=2026-10-15T09:00:00+08:00 property=article:published_time><meta content=rpi property=article:tag><meta content=Rust property=article:tag><meta content=ABI property=article:tag><meta content=插件 property=article:tag><meta content=架构 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的" name=twitter:title><meta content="从最小 Rust cdylib 插件、rpi_plugin_register 和工具生命周期出发，沿着 rpi 源码解释动态库发现、注册表合并，以及当前项目级 package 的构建与加载流程。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的",
+  "description": "从最小 Rust cdylib 插件、rpi_plugin_register 和工具生命周期出发，沿着 rpi 源码解释动态库发现、注册表合并，以及当前项目级 package 的构建与加载流程。",
+  "url": "https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-15T09:00:00+08:00",
+  "dateModified": "2026-10-15T09:00:00+08:00",
+  "keywords": "rpi, Rust, ABI, 插件, 架构",
+  "wordCount": 5838,
+  "timeRequired": "PT14M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的", "item": "https://blog.bigfisharc.cn/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">从一个 helloworld 动态库到 rpi package：ABI 插件是怎样被加载的</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-15T09:00:00+08:00>2026年10月15日</time><span class=middot></span><time datetime=PT0H14M0S>14 分钟</time><span class=middot></span><span>5,838 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rpi/>#rpi</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/abi/>#ABI</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/cha-jian/>#插件</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>#架构</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261015-0900-rpicha-jian-abijia-zai-ji-zhi/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-cong-helloworld-dong-tai-ku-bei-jia-zai-de-na-yi-ke-kai-shi>先从 helloworld 动态库被加载的那一刻开始</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-yi-bu-xian-ba-helloworld-bian-yi-cheng-cdylib>第一步：先把 helloworld 编译成 cdylib</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-er-bu-xian-xie-chu-helloworld-de-diao-yong-zhuang-tai>第二步：先写出 helloworld 的调用状态</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zai-ba-helloworld-jie-dao-rpi-plugin-sdk>再把 helloworld 接到 rpi-plugin-sdk</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#di-san-bu-wei-shen-me-abi-bu-zhi-jie-chuan-rust-lei-xing>第三步：为什么 ABI 不直接传 Rust 类型</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-si-bu-yi-ge-gong-ju-ru-he-wan-cheng-yi-ci-diao-yong>第四步：一个工具如何完成一次调用</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-wu-bu-cong-dao-chu-fu-hao-dao-zhu-ce-biao>第五步：从导出符号到注册表</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-liu-bu-rpi-dao-di-cong-na-li-fa-xian-dong-tai-ku>第六步：rpi 到底从哪里发现动态库</a><li class=ps-0.5><a class="no-underline hover:underline" href=#di-qi-bu-cong-dong-tai-ku-mu-lu-yan-jin-dao-package>第七步：从动态库目录演进到 package</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yi-tiao-lian-lu-kan-wan-package-mei-you-qu-dai-abi>一条链路看完：package 没有取代 ABI</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yuan-ma-yue-du-ru-kou-yu-shi-shi-bian-jie>源码阅读入口与事实边界</a></ul></details></nav><section><p>很多人第一次看到 rpi 的 Rust 插件，会把它理解成“编译出一个动态库，然后让 rpi 找到它”。这句话方向没错，但省略了最关键的部分：动态库如何证明自己是一个 rpi 插件？注册的工具如何跨过 Rust 边界？一次调用结束后，插件里的内存由谁释放？源码目录里的 crate 又是怎样变成项目里的 package 的？<p>这篇文章从 <code>examples/plugin-stub</code> 这样的最小 demo 开始。我们可以先从这个简单例子入手，再沿着 <code>rpi-plugin-sdk</code>、<code>rpi-extensions</code> 和 <code>rpi-cli</code> 的实现，解释这条链路：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> LR</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">插件源码\nRust crate</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> --></span><span class="z-l-3 z-d-10"> B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">cdylib\n.dll / .so / .dylib</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> C</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi 加载器\nlibloading</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi_plugin_register</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">HostApi + ExtensionRegistry</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> F</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">RegistrySnapshot</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    F </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> G</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Agent 会话中的工具\n事件与其他扩展能力</span><span class="z-l-13 z-d-8">]</span></span></code></pre><p>这里的“插件”指 rpi 的 Rust 原生 ABI 扩展，不是 MCP Server，也不是一个通过 HTTP 或 stdio 运行的外部进程。我们可以先把它看成宿主进程里的一段本机可信代码：它和宿主运行在同一个进程里，因此能力强、开销低，但也意味着 ABI、内存所有权和生命周期必须非常明确。<p>本文讨论的是 rpi 的原生 ABI 插件机制。由于 ABI、loader 和 package 命令会随仓库版本变化，下面的文件名、符号名和命令都应与所读源码版本一起核对；代码块中明确标注为“示意”的部分，不等于可直接复制运行的最小插件。文章关注一条主线：插件如何从动态库进入注册表，再被会话驱动；不把它扩展成完整的 Rust FFI 教程。</p><span id=continue-reading></span><h2 id=xian-cong-helloworld-dong-tai-ku-bei-jia-zai-de-na-yi-ke-kai-shi><a aria-label="Anchor link for: xian-cong-helloworld-dong-tai-ku-bei-jia-zai-de-na-yi-ke-kai-shi" class=zola-anchor href=#xian-cong-helloworld-dong-tai-ku-bei-jia-zai-de-na-yi-ke-kai-shi>先从 helloworld 动态库被加载的那一刻开始</a></h2><p>为了让链路足够具体，我们先假设有一个只做一件事的 <code>helloworld</code> 插件：宿主调用它，它返回一段问候文本。仓库里的 <code>examples/plugin-stub</code> 实际注册的工具名是 <code>echo</code>，下面把它当作这个 helloworld 示例来讲；工具名不同，不影响动态库加载和 ABI 注册流程。<p>我们先不要从 ABI 结构体或 package 命令开始。假设这个 helloworld demo 已经编译出一个动态库，rpi 启动时拿到这个文件。宿主侧发生的事情可以压缩成下面八步：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>1. 找到插件文件</span></span>
+<span class=giallo-l><span>   → 2. libloading 打开动态库</span></span>
+<span class=giallo-l><span>   → 3. 查找 rpi_plugin_register 符号</span></span>
+<span class=giallo-l><span>   → 4. 创建该插件自己的 HostApi / ExtensionRegistry</span></span>
+<span class=giallo-l><span>   → 5. 调用注册入口</span></span>
+<span class=giallo-l><span>   → 6. 插件登记 helloworld 的 schema 和函数表</span></span>
+<span class=giallo-l><span>   → 7. 保存 Library 句柄与注册结果</span></span>
+<span class=giallo-l><span>   → 8. 合并 RegistrySnapshot，交给 Agent 会话</span></span></code></pre><p>关键点是第 5 步：<strong>加载动态库并不等于加载出一个可用工具。</strong> <code>Library::new</code> 只让宿主拿到了代码，<code>rpi_plugin_register</code> 才让插件把“我提供什么能力、怎样调用、怎样释放”交给宿主。注册入口返回成功后，宿主才有机会把 <code>helloworld</code> 放进统一注册表；用户后续调用它时，才会沿着注册时保存的函数表回到插件。<p>我们把这条链分成两个时间点更容易理解：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>启动阶段：动态库 → 入口符号 → 注册表</span></span>
+<span class=giallo-l><span>调用阶段：注册表中的函数表 → execute → poll → destroy</span></span></code></pre><p>我们接下来按这个顺序展开。第一部分看 demo 产物和 ABI 合约，第二部分回到 loader，第三部分再解释 package 如何把产物放到宿主能发现的位置。<h2 id=di-yi-bu-xian-ba-helloworld-bian-yi-cheng-cdylib><a aria-label="Anchor link for: di-yi-bu-xian-ba-helloworld-bian-yi-cheng-cdylib" class=zola-anchor href=#di-yi-bu-xian-ba-helloworld-bian-yi-cheng-cdylib>第一步：先把 helloworld 编译成 cdylib</a></h2><p>一个最小扩展至少需要一个 Cargo crate，并把库类型声明为 <code>cdylib</code>。下面是构建形状；SDK 版本故意不写死，避免把示意版本误当成当前 ABI 兼容版本：<pre class="giallo z-l-code z-d-code"><code data-lang=toml><span class=giallo-l><span>[</span><span class=z-d-10>package</span><span>]</span></span>
+<span class=giallo-l><span class=z-l-3>name</span><span> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">my-rpi-extension</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class=z-l-3>version</span><span> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">0.1.0</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l><span class=z-l-3>edition</span><span> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">2021</span><span class="z-l-12 z-d-5">"</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>[</span><span class=z-d-10>lib</span><span>]</span></span>
+<span class=giallo-l><span class=z-l-3>crate-type</span><span> =</span><span> [</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">cdylib</span><span class="z-l-12 z-d-5">"</span><span>,</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">rlib</span><span class="z-l-12 z-d-5">"</span><span>]</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>[</span><span class=z-d-10>dependencies</span><span>]</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">#</span><span class="z-l-5 z-d-4"> rpi-plugin-sdk 的版本或 workspace path 以所读源码仓库为准</span></span>
+<span class=giallo-l><span class=z-l-3>serde_json</span><span> =</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">1</span><span class="z-l-12 z-d-5">"</span></span></code></pre><p><code>cdylib</code> 是宿主实际加载的产物；保留 <code>rlib</code> 则方便写普通 Rust 单元测试。插件只应该依赖 <code>rpi-plugin-sdk</code>，而不要依赖 <code>rpi-cli</code>、<code>rpi-extensions</code> 或 harness。后面三个 crate 是宿主实现，插件如果反过来链接它们，就失去了边界，也容易把宿主内部改动变成插件的编译负担。<h2 id=di-er-bu-xian-xie-chu-helloworld-de-diao-yong-zhuang-tai><a aria-label="Anchor link for: di-er-bu-xian-xie-chu-helloworld-de-diao-yong-zhuang-tai" class=zola-anchor href=#di-er-bu-xian-xie-chu-helloworld-de-diao-yong-zhuang-tai>第二步：先写出 helloworld 的调用状态</a></h2><p>我们在进入 <code>rpi-plugin-sdk</code> 之前，先把插件真正要做的事情写成普通 Rust 状态机。这样可以把“业务逻辑”和“ABI 胶水”分开：前者只负责保存本次调用的状态，后者负责把 C ABI 的指针、状态码和 JSON 接到宿主。<p>下面是一个教学版的 helloworld 核心。它不是仓库 SDK 的逐字源码，因此不能直接替代 <code>plugin-stub</code> 编译；它刻意保留了真实 ABI 驱动器必须面对的四个动作：创建状态、轮询状态、请求取消、销毁状态。<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">use</span><span class="z-l-8 z-d-10"> std</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">sync</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">atomic</span><span class=z-d-8>::</span><span>{</span><span class="z-l-8 z-d-10">AtomicBool</span><span>,</span><span class="z-l-8 z-d-10"> Ordering</span><span>}</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> 一次 helloworld 调用自己的状态。</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> 宿主拿到的 StepHandle 最终会指向这一块状态。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">struct</span><span class="z-l-8 z-d-10"> HelloWorldCall</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    cancelled</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> AtomicBool</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>    finished</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> bool</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> execute：每次工具调用只创建一次状态。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> hello_execute</span><span>(</span><span class=z-l-3>_input_json</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">str</span><span>)</span><span class=z-d-8> -></span><span class=z-d-8> *</span><span class="z-l-2 z-d-8">mut</span><span class="z-l-8 z-d-10"> HelloWorldCall</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">into_raw</span><span>(</span><span class="z-l-8 z-d-10">Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-8 z-d-10">HelloWorldCall</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        cancelled</span><span class=z-d-8>:</span><span class="z-l-8 z-d-10"> AtomicBool</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class="z-l-2 z-d-2">false</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        finished</span><span class=z-d-8>:</span><span class="z-l-2 z-d-2"> false</span><span>,</span></span>
+<span class=giallo-l><span>    }</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> poll：必须能够返回 Pending，不能把驱动线程永久堵住。</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> 这里用返回值模拟 SDK 的 Pending/Done/Err 三种 ABI 状态。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> hello_poll</span><span>(</span><span class=z-l-3>call</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-2 z-d-8">mut</span><span class="z-l-8 z-d-10"> HelloWorldCall</span><span>)</span><span class=z-d-8> -></span><span class="z-l-8 z-d-10"> PollResult</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> call</span><span class=z-d-8>.</span><span>cancelled</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">load</span><span>(</span><span class="z-l-8 z-d-10">Ordering</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Acquire</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class="z-l-8 z-d-10"> PollResult</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Err</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">helloworld cancelled</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> call</span><span class=z-d-8>.</span><span>finished </span><span>{</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class="z-l-8 z-d-10"> PollResult</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">Done</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello, world!</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class=z-l-3>    call</span><span class=z-d-8>.</span><span>finished </span><span class=z-d-8>=</span><span class="z-l-2 z-d-2"> true</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    PollResult</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">Done</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">hello, world!</span><span class="z-l-12 z-d-5">"</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">into</span><span>(</span><span>)</span><span>)</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> cancel：只改变状态，不释放 call。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> hello_cancel</span><span>(</span><span class=z-l-3>call</span><span class=z-d-8>:</span><span class=z-d-8> &</span><span class="z-l-8 z-d-10">HelloWorldCall</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>    call</span><span class=z-d-8>.</span><span>cancelled</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">store</span><span>(</span><span class="z-l-2 z-d-2">true</span><span>,</span><span class="z-l-8 z-d-10"> Ordering</span><span class=z-d-8>::</span><span class="z-l-8 z-d-10">Release</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">///</span><span class="z-l-5 z-d-4"> destroy：只有宿主不再 poll 之后才能调用。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">fn</span><span class="z-l-9 z-d-6"> hello_destroy</span><span>(</span><span class=z-l-3>call</span><span class=z-d-8>:</span><span class=z-d-8> *</span><span class="z-l-2 z-d-8">mut</span><span class="z-l-8 z-d-10"> HelloWorldCall</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-d-8> !</span><span class=z-l-3>call</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_null</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-5 z-d-4">        //</span><span class="z-l-5 z-d-4"> 这里重新取得 Box 的所有权，离开作用域时释放状态。</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">        unsafe</span><span> {</span><span class="z-l-9 z-d-6"> drop</span><span>(</span><span class="z-l-8 z-d-10">Box</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">from_raw</span><span>(</span><span class=z-l-3>call</span><span>)</span><span>)</span><span>;</span><span> }</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">enum</span><span class="z-l-8 z-d-10"> PollResult</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Pending</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    Done</span><span>(</span><span class="z-l-8 z-d-10">String</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">    Err</span><span>(</span><span class="z-l-8 z-d-10">String</span><span>)</span><span>,</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p>我们看这段代码时，重点不是返回了哪句文本，而是指针的生命周期：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>execute  创建 Box&lt;HelloWorldCall>，交出裸指针</span></span>
+<span class=giallo-l><span>poll     借用裸指针指向的状态，不取得所有权</span></span>
+<span class=giallo-l><span>cancel   修改状态，不释放指针</span></span>
+<span class=giallo-l><span>poll     看到取消并返回终态</span></span>
+<span class=giallo-l><span> destroy 重新取得 Box 所有权，只执行一次释放</span></span></code></pre><p>如果 <code>cancel</code> 里直接执行 <code>Box::from_raw</code>，宿主随后还可能继续调用 <code>poll</code>，这就是 use-after-free；如果 <code>destroy</code> 和错误分支都各自释放一次，就是 double-free。ABI 函数表的设计，本质上是在把这条生命周期交给两个独立编译的组件共同遵守。<h3 id=zai-ba-helloworld-jie-dao-rpi-plugin-sdk><a aria-label="Anchor link for: zai-ba-helloworld-jie-dao-rpi-plugin-sdk" class=zola-anchor href=#zai-ba-helloworld-jie-dao-rpi-plugin-sdk>再把 helloworld 接到 rpi-plugin-sdk</a></h3><p>SDK 的真实函数签名、字段顺序和状态码必须以当前仓库为准。为了看清注册动作，可以先把注册入口写成下面这种“接口适配层”示意：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-8 z-d-10">rpi_plugin_sdk</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">export_plugin!</span><span>(</span><span class=z-d-8>|</span><span class=z-l-3>api</span><span class=z-d-8>|</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class="z-l-8 z-d-10"> Some</span><span>(</span><span class=z-l-3>register_tool</span><span>)</span><span class=z-d-8> =</span><span class=z-l-3> api</span><span class=z-d-8>.</span><span>register_tool </span><span class="z-l-13 z-d-8">else</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        return</span><span class="z-l-7 z-d-2"> 1</span><span>;</span></span>
+<span class=giallo-l><span>    }</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> schema</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> StableToolSchema</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        name</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">helloworld</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        description</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> "</span><span class="z-l-12 z-d-5">Return a hello-world message</span><span class="z-l-12 z-d-5">"</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        input_schema</span><span class=z-d-8>:</span><span class="z-l-12 z-d-5"> r</span><span class="z-l-12 z-d-5">#</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">{"type":"object"}</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">#</span><span>,</span></span>
+<span class=giallo-l><span>    }</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> callbacks</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> ToolCallbacks</span><span> {</span></span>
+<span class=giallo-l><span class=z-l-3>        execute</span><span class=z-d-8>:</span><span class=z-l-3> hello_execute_abi</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        poll</span><span class=z-d-8>:</span><span class=z-l-3> hello_poll_abi</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        cancel</span><span class=z-d-8>:</span><span class=z-l-3> hello_cancel_abi</span><span>,</span></span>
+<span class=giallo-l><span class=z-l-3>        destroy</span><span class=z-d-8>:</span><span class=z-l-3> hello_destroy_abi</span><span>,</span></span>
+<span class=giallo-l><span>    }</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-9 z-d-6">    register_tool</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>schema</span><span>,</span><span class=z-l-3> callbacks</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-7 z-d-2">    0</span></span>
+<span class=giallo-l><span>}</span><span>)</span><span>;</span></span></code></pre><p>这段代码的每一行，都对应着我们与宿主之间的一次跨边界承诺：<ul><li><code>export_plugin!</code>：导出宿主要查找的 <code>rpi_plugin_register</code>；<li><code>StableToolSchema</code>：告诉宿主工具叫什么、如何展示、参数是什么形状；<li><code>ToolCallbacks</code>：把工具的四个生命周期函数交给宿主保存；<li><code>register_tool</code>：把这条能力写入当前插件自己的 <code>ExtensionRegistry</code>；<li>返回 <code>0</code>：表示注册成功；非零返回表示插件没有完成注册。</ul><p>这里的 <code>hello_execute_abi</code> 等函数不是直接把上面的安全 Rust 函数原样暴露出去。它们还要做 ABI 转换：从 <code>StbString</code> 读取 JSON、把 <code>*mut HelloWorldCall</code> 包成不透明 <code>StepHandle</code>、把 <code>PollResult</code> 映射为 SDK 状态码，并用 <code>catch_unwind</code> 防止 panic 穿过 <code>extern "C"</code> 边界。真实 <code>plugin-stub</code> 的价值，就是把这层转换和宿主驱动约定落实下来。<p>我们读 demo 时可以分两遍：第一遍只看 <code>HelloWorldCall</code> 如何活着、完成、取消和释放；第二遍再看 SDK 如何把它包装成 <code>StbString</code>、函数指针和 <code>StepHandle</code>。<h2 id=di-san-bu-wei-shen-me-abi-bu-zhi-jie-chuan-rust-lei-xing><a aria-label="Anchor link for: di-san-bu-wei-shen-me-abi-bu-zhi-jie-chuan-rust-lei-xing" class=zola-anchor href=#di-san-bu-wei-shen-me-abi-bu-zhi-jie-chuan-rust-lei-xing>第三步：为什么 ABI 不直接传 Rust 类型</a></h2><p>插件和宿主虽然都用 Rust 编写，但动态库边界不能随意传 <code>String</code>、<code>Vec</code>、<code>Option&lt;String></code>、<code>serde_json::Value</code> 或带 <code>Drop</code> 的结构体。两边可能使用不同的 Rust 编译器、不同版本的 SDK，Rust 类型布局和析构约定不应被当作稳定 ABI。<p><code>rpi-plugin-sdk</code> 因此手工定义了一组稳定类型，核心规则是：<ul><li>跨边界的结构体使用 <code>#[repr(C)]</code>；<li>枚举固定为明确宽度的整数表示；<li>结构化数据以 JSON 字符串传输，而不是直接传 <code>serde_json::Value</code>；<li>字符串以 <code>StbString</code> 的 <code>ptr + len</code> 表示；<li>谁产生一块拥有的数据，谁同时提供释放函数；<li><code>extern "C"</code> 调用不能让 panic 穿过边界。</ul><p>对我们来说，这使得 ABI 的重点不在“Rust 类型能不能被另一个 Rust crate 识别”，而在“双方是否遵守同一份内存和调用协议”。<code>ptr + len</code> 只描述一段内存，并不能单独说明谁负责释放；输入通常是借用的数据，输出、回调参数和注册表中保存的字符串则要分别按照 SDK 的 owner/free 约定处理。我们阅读这部分源码时，应同时找到产生指针的一方、消费它的一方和对应的释放函数，不能根据字段名猜所有权。<p>这也是为什么插件开发不能只写业务逻辑。一个工具至少要同时考虑参数解析、结果编码、所有权、panic 保护和取消路径。<h2 id=di-si-bu-yi-ge-gong-ju-ru-he-wan-cheng-yi-ci-diao-yong><a aria-label="Anchor link for: di-si-bu-yi-ge-gong-ju-ru-he-wan-cheng-yi-ci-diao-yong" class=zola-anchor href=#di-si-bu-yi-ge-gong-ju-ru-he-wan-cheng-yi-ci-diao-yong>第四步：一个工具如何完成一次调用</a></h2><p>SDK 为插件工具定义了四个函数：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>execute → StepHandle</span></span>
+<span class=giallo-l><span>poll    → Pending / Done / Err</span></span>
+<span class=giallo-l><span>cancel  → 设置取消状态，不释放 handle</span></span>
+<span class=giallo-l><span>destroy → 最终释放 handle</span></span></code></pre><p><code>execute</code> 收到宿主传入的 JSON，创建本次调用自己的状态，并返回一个不透明的 <code>StepHandle</code>。在 demo 中，这通常是 <code>Box::into_raw</code> 得到的指针。<p><code>poll</code> 必须是非阻塞的。它可以通过 <code>partial_cb</code> 报告中间进度，然后返回 <code>Pending</code>；完成时返回 <code>Done</code>，失败时返回 <code>Err</code>。宿主侧的 <code>PluginToolAdapter</code> 会在 <code>spawn_blocking</code> 中反复驱动 <code>poll</code>，将部分结果转发回异步 Agent 循环。<p>取消和销毁是两个不同的动作：<ul><li><code>cancel</code> 只通知插件停止工作，必须幂等，也不能释放 handle；<li><code>destroy</code> 由宿主驱动器在轮询结束后调用一次，负责最终释放内存。</ul><p>把二者混为一谈，会在驱动器仍然使用 handle 时提前释放它，形成 use-after-free；或者在多个路径重复释放，形成 double-free。<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">sequenceDiagram</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> H</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> rpi PluginToolAdapter</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    participant</span><span class="z-l-3 z-d-10"> T</span><span class="z-l-13 z-d-8"> as</span><span class="z-l-12 z-d-5"> 插件工具</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">T</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> execute(JSON 参数)</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    T</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">H</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> StepHandle</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    loop</span><span class="z-l-12 z-d-5"> spawn_blocking 驱动</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        H</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">T</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> poll(handle)</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        T</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">H</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> Pending / partial</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    end</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    alt</span><span class="z-l-12 z-d-5"> 用户取消</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        H</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">T</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> cancel(handle)</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        T</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">H</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> 后续 poll 返回终态</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    else</span><span class="z-l-12 z-d-5"> 正常完成</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">        T</span><span class="z-l-13 z-d-8">-->></span><span class="z-l-3 z-d-10">H</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> Done / Err</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    end</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H</span><span class="z-l-13 z-d-8">->></span><span class="z-l-3 z-d-10">T</span><span class="z-l-13 z-d-8">:</span><span class="z-l-12 z-d-5"> destroy(handle)</span></span></code></pre><p>这里的 <code>spawn_blocking</code> 不是让插件可以无限阻塞。ABI 约定仍要求 <code>poll</code> 非阻塞，并且取消后在有限次数内进入终态，否则宿主的阻塞驱动可能永远无法结束。<h2 id=di-wu-bu-cong-dao-chu-fu-hao-dao-zhu-ce-biao><a aria-label="Anchor link for: di-wu-bu-cong-dao-chu-fu-hao-dao-zhu-ce-biao" class=zola-anchor href=#di-wu-bu-cong-dao-chu-fu-hao-dao-zhu-ce-biao>第五步：从导出符号到注册表</a></h2><p>真正加载插件的是 <code>crates/rpi-extensions/src/loader.rs</code>。我们先把它看成一段宿主侧伪代码，后面再对应每一步的 ABI 含义：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> library</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class="z-l-8 z-d-10"> Library</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class=z-l-3>path</span><span>)</span><span class=z-d-8>?</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> register</span><span class=z-d-8> =</span><span class="z-l-2 z-d-8"> unsafe</span><span> {</span><span class=z-l-3> library</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">get</span><span>(</span><span class="z-l-12 z-d-5">b</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">rpi_plugin_register</span><span class="z-l-12 z-d-5">"</span><span>)</span><span class=z-d-8>?</span><span> }</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> registry</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> ExtensionRegistry</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> api</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> HostApi</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">for_registry</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>registry</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> plugin_api</span><span class=z-d-8> =</span><span class="z-l-8 z-d-10"> PluginApi</span><span class=z-d-8>::</span><span class="z-l-9 z-d-6">new</span><span>(</span><span class=z-l-3>api</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">let</span><span class=z-l-3> status</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> register</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>plugin_api</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">if</span><span class=z-l-3> status</span><span class=z-d-8> !=</span><span class="z-l-7 z-d-2"> 0</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    return</span><span class="z-l-8 z-d-10"> Err</span><span>(</span><span class="z-l-12 z-d-5">"</span><span class="z-l-12 z-d-5">plugin registration failed</span><span class="z-l-12 z-d-5">"</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-8 z-d-10">Ok</span><span>(</span><span class="z-l-8 z-d-10">LoadedPlugin</span><span> {</span><span class=z-l-3> library</span><span>,</span><span class=z-l-3> registry</span><span> }</span><span>)</span></span></code></pre><p>上面是帮助阅读调用关系的伪代码，不是可直接复制的真实函数签名；真实类型、<code>unsafe</code> 范围和错误类型以 loader 源码为准。它表达的重点是：注册函数调用期间，插件只是在宿主提供的 API 上登记能力，真正的工具执行发生在之后。<p><code>load_one</code> 的步骤很固定：<ol><li>使用 <code>libloading::Library</code> 打开动态库；<li>查找 <code>rpi_plugin_register</code>；<li>为这个插件创建独立的 <code>ExtensionRegistry</code> 和 <code>HostApi</code>；<li>构造 <code>PluginApi</code>，调用注册入口；<li>注册成功后取出注册表；<li>把动态库句柄和注册结果放入 <code>LoadedPlugin</code>。</ol><p>加载器会处理几类失败：动态库打不开、符号不存在、注册函数返回非零，以及 ABI 版本不匹配。单个插件失败不会污染其他插件的注册表；注册过程中已经写入的内容会随该插件的失败一起丢弃。<p>ABI 版本和结构体大小放在 <code>PluginApi</code> 等 ABI 数据里，而不是藏在符号名中。加载器会按 SDK 规定检查 ABI 版本和布局是否兼容；本文不把某个具体 ABI 数字泛化为所有 rpi 版本的永久约定。这样做的好处是入口符号保持稳定，宿主可以在真正调用注册逻辑前发现兼容性问题。<p>插件注册时，<code>HostApi</code> 的各个函数指针会把请求累积到注册表。例如，一个工具注册项不仅包含名称和 schema，也包含 <code>execute</code>、<code>poll</code>、<code>cancel</code>、<code>destroy</code> 这些函数句柄。事件处理器、Provider、slash command、renderer、resources discover 等能力也通过类似的可选注册槽位加入注册表。<p>所有插件注册完成后，loader 再把各个注册表合并为一个 <code>RegistrySnapshot</code>，交给会话使用。加载器还会保留 <code>Library</code> 句柄：注册表里保存着指向动态库代码的函数指针，如果句柄提前析构，后续调用就会跳进已经卸载的代码。因此，动态库的存活期至少要覆盖整个使用它的会话。<h2 id=di-liu-bu-rpi-dao-di-cong-na-li-fa-xian-dong-tai-ku><a aria-label="Anchor link for: di-liu-bu-rpi-dao-di-cong-na-li-fa-xian-dong-tai-ku" class=zola-anchor href=#di-liu-bu-rpi-dao-di-cong-na-li-fa-xian-dong-tai-ku>第六步：rpi 到底从哪里发现动态库</a></h2><p>loader 只负责“给定目录或文件后如何加载”。目录从哪里来，则由 <code>rpi-cli</code> 根据运行模式组织：项目扩展目录、配置目录、全局扩展目录，以及命令行显式指定的 <code>--extensions-dir</code>；单个文件也可以通过 <code>--extension</code> 传入。<p>普通启动时，<code>session.rs</code> 会把这些目录交给 <code>load_session_mixed</code>。loader 对目录做非递归扫描，只识别源码当前支持的平台动态库后缀。常见形式是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>.dll   Windows</span></span>
+<span class=giallo-l><span>.so    Linux</span></span>
+<span class=giallo-l><span>.dylib macOS</span></span></code></pre><p>具体后缀应以 loader 的实现为准；不要因为某个平台也能加载其他 PE 动态库，就把该后缀写成 rpi 已支持的插件格式。<p>目录顺序会影响同名能力的优先级。源码注释明确规定：默认目录先加载，命令行追加目录后加载；合并注册表时，先出现的插件在工具或命令重名时优先。<p>我们开发时也可以绕过目录扫描，直接使用：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-extension</span><span class="z-l-12 z-d-5"> ./target/debug/my_rpi_extension.dll</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-2 z-d-2"> -</span><span class="z-l-2 z-d-2">-extensions-dir</span><span class="z-l-12 z-d-5"> ./target/debug</span></span></code></pre><p><code>rpi dev</code> 则在构建后使用版本化 staging，避免正在运行的进程直接覆盖已加载的 DLL。尤其在 Windows 上，已加载 DLL 通常不能原地替换，所以不应该手工把 Cargo 产物复制成一个固定文件名。<h2 id=di-qi-bu-cong-dong-tai-ku-mu-lu-yan-jin-dao-package><a aria-label="Anchor link for: di-qi-bu-cong-dong-tai-ku-mu-lu-yan-jin-dao-package" class=zola-anchor href=#di-qi-bu-cong-dong-tai-ku-mu-lu-yan-jin-dao-package>第七步：从动态库目录演进到 package</a></h2><p>只让用户记住一个 <code>target/debug</code> 路径，适合 demo，不适合项目协作。当前 rpi 的项目级 package 机制把构建产物和资源组织到项目的 <code>.rpi</code> 目录中。<p>我们执行：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> package</span><span class="z-l-12 z-d-5"> link</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-path</span><span class="z-l-12 z-d-5"> ../my-rpi-extension</span><span class="z-l-17 z-d-8"> \</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-2">  -</span><span class="z-l-2 z-d-2">-package</span><span class="z-l-12 z-d-5"> my-rpi-extension</span></span></code></pre><p><code>rpi-cli/src/packages.rs</code> 会完成几件事：<ol><li>对源码目录运行 <code>cargo metadata</code>，找到目标 Cargo package；<li>确认其中存在 <code>cdylib</code> target；<li>按 release（或 <code>--debug</code>）构建动态库；<li>把产物复制到项目的 <code>.rpi/packages/&lt;name>/extensions/</code>；<li>把名称、版本、源码路径、Cargo package 名和 artifacts 写入 <code>.rpi/packages.json</code>。</ol><p>最终目录大致是：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>.rpi/</span></span>
+<span class=giallo-l><span>├── packages.json</span></span>
+<span class=giallo-l><span>└── packages/</span></span>
+<span class=giallo-l><span>    └── my-rpi-extension/</span></span>
+<span class=giallo-l><span>        ├── extensions/</span></span>
+<span class=giallo-l><span>        │   └── my_rpi_extension.dll</span></span>
+<span class=giallo-l><span>        ├── skills/       # 可选</span></span>
+<span class=giallo-l><span>        ├── prompts/      # 可选</span></span>
+<span class=giallo-l><span>        └── themes/       # 可选</span></span></code></pre><p>这里的 package 不是 npm package，也不是一个远程协议服务。它是 rpi 项目级的 Rust 扩展交付单元：动态库负责 ABI 能力，旁边的 <code>skills</code>、<code>prompts</code>、<code>themes</code> 提供可被项目发现的资源。<p>启动时，CLI 读取 <code>.rpi/packages.json</code>，把每个 package 的 <code>extensions</code> 目录交给扩展 loader，把资源目录交给相应的资源发现流程。也就是说，package 并没有另造一套 ABI 加载器；它只是把“构建、登记、放置和发现”这些步骤固定下来，最后仍然回到 <code>load_session</code>、<code>load_dir</code> 和同一个 <code>rpi_plugin_register</code>。<p>更新和移除也围绕这份项目注册表进行：<pre class="giallo z-l-code z-d-code"><code data-lang=shellscript><span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> package</span><span class="z-l-12 z-d-5"> list</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> package</span><span class="z-l-12 z-d-5"> update</span><span class="z-l-12 z-d-5"> my-rpi-extension</span></span>
+<span class=giallo-l><span class="z-l-9 z-d-10">rpi</span><span class="z-l-12 z-d-5"> package</span><span class="z-l-12 z-d-5"> unlink</span><span class="z-l-12 z-d-5"> my-rpi-extension</span></span></code></pre><p><code>update</code> 会根据注册表中记录的源码路径和 Cargo package 重新构建并替换产物；<code>unlink</code> 删除项目 package 目录和登记项。<code>--force</code> 用于允许 link 覆盖已有 package。<h2 id=yi-tiao-lian-lu-kan-wan-package-mei-you-qu-dai-abi><a aria-label="Anchor link for: yi-tiao-lian-lu-kan-wan-package-mei-you-qu-dai-abi" class=zola-anchor href=#yi-tiao-lian-lu-kan-wan-package-mei-you-qu-dai-abi>一条链路看完：package 没有取代 ABI</a></h2><p>我们把几个阶段合在一起，当前流程是：<pre class="giallo z-l-code z-d-code"><code data-lang=mermaid><span class=giallo-l><span class="z-l-13 z-d-8">flowchart</span><span class="z-l-9 z-d-6"> TD</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    A</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">开发者编写 Rust 扩展</span><span class="z-l-13 z-d-8">]</span><span class="z-l-13 z-d-8"> --></span><span class="z-l-3 z-d-10"> B</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">export_plugin!</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    B </span><span class="z-l-13 z-d-8">--</span><span class="z-l-12 z-d-5">> C[cargo build </span><span class="z-l-13 z-d-8">--</span><span class="z-l-3 z-d-10">release</span><span>\</span><span class="z-l-3 z-d-10">n生成 </span><span class="z-l-3 z-d-10">cdylib</span><span>]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    C </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> D</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi package link</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    D </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> E</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">.rpi/packages/name/extensions</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    E </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> F</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">rpi 读取 packages.json</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    F </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> G</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">按目录扫描 cdylib</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    G </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> H</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">libloading 打开动态库</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    H </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> I</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">查找 rpi_plugin_register</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    I </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> J</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">校验 ABI 并调用注册入口</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    J </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> K</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">HostApi 累积到 ExtensionRegistry</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    K </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> L</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">合并 RegistrySnapshot</span><span class="z-l-13 z-d-8">]</span></span>
+<span class=giallo-l><span class="z-l-3 z-d-10">    L </span><span class="z-l-13 z-d-8">--></span><span class="z-l-3 z-d-10"> M</span><span class="z-l-13 z-d-8">[</span><span class="z-l-12 z-d-5">Agent 会话驱动工具</span><span>、</span><span class="z-l-12 z-d-5">事件和资源</span><span class="z-l-13 z-d-8">]</span></span></code></pre><p>所以“package 加载”不是另一种插件协议。它解决的是分发和项目隔离；ABI 解决的是动态库和宿主之间如何安全地交换能力；registry 解决的是注册结果如何进入 Agent 会话。三层职责分开后，源码路径、构建产物和运行时调用链就不再混成一个概念。<h2 id=yuan-ma-yue-du-ru-kou-yu-shi-shi-bian-jie><a aria-label="Anchor link for: yuan-ma-yue-du-ru-kou-yu-shi-shi-bian-jie" class=zola-anchor href=#yuan-ma-yue-du-ru-kou-yu-shi-shi-bian-jie>源码阅读入口与事实边界</a></h2><p>我们建议按这条顺序打开源码，而不是先从 package 命令倒推运行时：<ol><li><code>examples/plugin-stub</code>：看 <code>echo</code> 工具如何构造 handle、返回状态并注册入口；<li><code>rpi-plugin-sdk</code>：看 <code>export_plugin!</code>、ABI 结构体、字符串和工具函数表；<li><code>rpi-extensions/src/loader.rs</code>：看动态库、符号、ABI 校验和 <code>Library</code> keepalive；<li><code>rpi-extensions</code> 的 registry/adapter：看注册项如何变成会话可以调用的工具；<li><code>rpi-cli/src/session.rs</code>：看扩展目录如何进入一次会话；<li><code>rpi-cli/src/packages.rs</code>：看 package link、构建、登记和更新。</ol><p>本文解释的是这条源码关系，不把示意 Cargo 配置、命令行和 Mermaid 图当作已经在当前环境中实测通过的步骤。具体 ABI 版本、SDK 依赖版本、动态库后缀和 package 参数，应以目标仓库对应提交的源码为准。<p>这套机制适合本地工具、系统集成、纯 Rust 能力和对调用开销敏感的扩展。插件可以注册工具、事件处理器、Provider、渲染器、资源发现等能力，且不需要启动额外进程。<p>代价也同样明确：<ul><li>动态库是本机代码，不能把不可信插件当作沙箱；<li>ABI 变化必须考虑版本、结构体大小和所有权兼容；<li>插件崩溃、错误的指针或错误的释放策略可能影响宿主进程；<li>需要跨语言、跨机器或独立部署时，MCP 这类进程边界协议更合适；<li>package 的资源和动态库来自本地项目，登记前应确认源码和构建产物可信。</ul><p>当我们从 <code>helloworld</code> demo（仓库中的 <code>echo</code> 工具）一路看到 package，真正演进的不是“把一个函数变成了安装命令”，而是把同一条 ABI 合约逐层产品化：先让一个 cdylib 能注册，接着让宿主可靠地驱动它，再让项目能够记录、更新和加载它。理解这条链路，也就理解了当前 rpi Rust 插件系统的大部分边界。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rpi/>rpi</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/abi/>ABI</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/cha-jian/>插件</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>架构</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask flex min-w-[50%] grow items-center rounded-l-md p-6 pr-3 font-semibold no-underline" accesskey=, href=https://blog.bigfisharc.cn/blog/20261017-1810-ba-providerchai-chu-agenthe-xin/><span class=mr-1.5>‹</span><span>Provider 不属于 Agent 核心：rpi 的分层理由与收益</span></a><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261014-2312-jevdao-di-shi-shen-me-yu-llmfen-lei-mo-xing-he-agentjue-ce-de-qu-bie/><span>Jev 到底是什么？一个不聊天、只做判断的模型</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>

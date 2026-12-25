@@ -1,0 +1,571 @@
+<!doctype html><html class="not-ready lg:text-base overflow-y-scroll scroll-pt-14 scheme-light dark:scheme-dark" lang=zh-CN><head prefix="og: https://ogp.me/ns# article: https://ogp.me/ns/article#"><meta charset=utf-8><meta content="IE=edge" http-equiv=X-UA-Compatible><meta content="width=device-width,initial-scale=1,shrink-to-fit=no" name=viewport><meta content="Zola v0.23.6" name=generator><title>从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合 | bigfish的网络博客</title><meta content=bigfish的网络博客 property=og:site_name><meta content="从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合" property=og:title><meta content="从一次 edit_file 任务出发，逐层比较 rpi Agent Loop、Cordis 与 Cordis agent-loop 插件的职责边界、工程取舍和组合方式。" name=description><meta content="从一次 edit_file 任务出发，逐层比较 rpi Agent Loop、Cordis 与 Cordis agent-loop 插件的职责边界、工程取舍和组合方式。" property=og:description><meta content=https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/ property=og:url><link href=https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/ rel=canonical><meta content=article property=og:type><meta content=2026-10-25T14:30:00+08:00 property=article:published_time><meta content=Agent property=article:tag><meta content=Rust property=article:tag><meta content=TypeScript property=article:tag><meta content=架构 property=article:tag><meta content=源码解读 property=article:tag><meta content=https://blog.bigfisharc.cn/og-cover.png property=og:image><meta content=bigfish的网络博客 property=og:image:alt><link title="bigfish的网络博客 | Atom" href=https://blog.bigfisharc.cn/atom.xml rel=alternate type=application/atom+xml><link title="bigfish的网络博客 | RSS" href=https://blog.bigfisharc.cn/rss.xml rel=alternate type=application/rss+xml><link href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh rel=license><link href="https://blog.bigfisharc.cn/giallo-light.css?h=8992adfe8a7ba58d0f9d" media="(prefers-color-scheme: light)" rel=stylesheet><link href="https://blog.bigfisharc.cn/giallo-dark.css?h=4a0b2da28e4f1959e1b4" media="(prefers-color-scheme: dark)" rel=stylesheet><link href="https://blog.bigfisharc.cn/main.min.css?h=61cbfa708f74411bdc36" rel=stylesheet><link href="https://blog.bigfisharc.cn/icons.css?h=81655df04d88df81ae81" rel=stylesheet><link href="https://blog.bigfisharc.cn/admonition.css?h=7f7d6f5f57a05ec1ba7c" rel=stylesheet><style>:root{--bg:#f4f4f5;--header:#e4e4e7}:root.dark{--bg:#18181b;--header:#27272a}</style><script src="https://blog.bigfisharc.cn/js/zola-theme.min.js?h=11a0f44fbe01f53dbaf9"></script><link href=https://blog.bigfisharc.cn/favicon.ico rel=icon type=image/x-icon><link href=https://blog.bigfisharc.cn/apple-touch-icon.png rel=apple-touch-icon type=image/png><link href=https://blog.bigfisharc.cn/android-icon.png rel=icon type=image/png><meta content=zh_CN property=og:locale><meta content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" name=robots><link href=https://blog.bigfisharc.cn/sitemap.xml rel=sitemap title=Sitemap type=application/xml><style>:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):before,:where(code):not(:where([class~=not-prose],[class~=not-prose] *)):after{content:none!important}</style><meta content=summary_large_image name=twitter:card><meta content="从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合" name=twitter:title><meta content="从一次 edit_file 任务出发，逐层比较 rpi Agent Loop、Cordis 与 Cordis agent-loop 插件的职责边界、工程取舍和组合方式。" name=twitter:description><meta content=https://blog.bigfisharc.cn/og-cover.png name=twitter:image><meta content=bigfish的网络博客 name=twitter:image:alt><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合",
+  "description": "从一次 edit_file 任务出发，逐层比较 rpi Agent Loop、Cordis 与 Cordis agent-loop 插件的职责边界、工程取舍和组合方式。",
+  "url": "https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/",
+  "mainEntityOfPage": { "@type": "WebPage", "@id": "https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/" },
+  "inLanguage": "zh-CN",
+  "image": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png", "width": 1200, "height": 630 },
+  "author": {
+    "@type": "Person",
+    "name": "bigfish",
+    "url": "https://blog.bigfisharc.cn"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "bigfish的网络博客",
+    "logo": { "@type": "ImageObject", "url": "https://blog.bigfisharc.cn/og-cover.png" }
+  },
+  "datePublished": "2026-10-25T14:30:00+08:00",
+  "dateModified": "2026-10-25T14:30:00+08:00",
+  "keywords": "Agent, Rust, TypeScript, 架构, 源码解读",
+  "wordCount": 9664,
+  "timeRequired": "PT23M",
+  "isAccessibleForFree": true
+}
+</script><script type=application/ld+json>
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "bigfish的网络博客", "item": "https://blog.bigfisharc.cn" },
+    { "@type": "ListItem", "position": 2, "name": "从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合", "item": "https://blog.bigfisharc.cn/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/" }
+  ]
+}
+</script><script data-domains=blog.laofu.online,blog.bigfisharc.cn data-performance=true data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/script.js></script><script data-website-id=355a9974-21d0-4b4d-84a2-820942ba1d4e defer src=https://stat.bigfisharc.cn/recorder.js></script><style>body>header>div.mx-auto,body>footer.mx-auto{max-width:48rem;padding-inline:1rem}@media screen and (width>=1024px){body>header>div.mx-auto,main.prose,body>footer.mx-auto{width:calc(100% - 2rem);max-width:72rem}}main.prose>article,main.prose>section,main.prose>.block-bg{max-width:none}</style><style>.article-image-lightbox{z-index:1000;cursor:zoom-out;background:#000000d1;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-image-lightbox[hidden]{display:none}.article-image-lightbox__image{object-fit:contain;cursor:default;border-radius:.5rem;width:auto;max-width:min(96vw,1600px);height:auto;max-height:90vh;box-shadow:0 1rem 3rem #00000073}.article-image-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-image-lightbox__close:hover,.article-image-lightbox__close:focus-visible{background:#fff3}.article-image-lightbox__caption{color:#ffffffd9;text-align:center;text-shadow:0 1px 2px #000;position:absolute;bottom:1rem;left:1rem;right:1rem}.article-content-image{cursor:zoom-in}.article-mermaid--zoomable{cursor:zoom-in;outline:none}.article-mermaid--zoomable:focus-visible{border-radius:.5rem;box-shadow:0 0 0 3px #3b82f68c}.article-mermaid-lightbox{z-index:1000;cursor:zoom-out;background:#000000db;place-items:center;padding:clamp(1rem,4vw,3rem);display:grid;position:fixed;inset:0}.article-mermaid-lightbox[hidden]{display:none}.article-mermaid-lightbox__canvas{background:var(--color-bg,white);cursor:default;border-radius:.5rem;place-items:center;width:min(96vw,1800px);max-height:90vh;padding:1rem;display:grid;overflow:auto;box-shadow:0 1rem 3rem #00000073}.article-mermaid-lightbox__canvas svg{width:auto;min-width:min(760px,88vw);max-width:none;height:auto;max-height:84vh;display:block}.article-mermaid-lightbox__close{color:#fff;width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#00000059;border:1px solid #ffffff59;border-radius:999px;font-size:1.5rem;line-height:1;position:absolute;top:1rem;right:1rem}.article-mermaid-lightbox__close:hover,.article-mermaid-lightbox__close:focus-visible{background:#fff3}.article-mermaid-lightbox__toolbar,.article-image-lightbox__toolbar{z-index:1;gap:.35rem;display:flex;position:absolute;top:1rem;left:50%;transform:translate(-50%)}.article-mermaid-lightbox__toolbar button,.article-image-lightbox__toolbar button{color:#fff;min-width:2.5rem;height:2.5rem;font:inherit;cursor:pointer;background:#0000008c;border:1px solid #ffffff59;border-radius:.4rem;padding:0 .65rem}.article-mermaid-lightbox__toolbar button:hover,.article-mermaid-lightbox__toolbar button:focus-visible,.article-image-lightbox__toolbar button:hover,.article-image-lightbox__toolbar button:focus-visible{background:#ffffff38}.article-mermaid-lightbox__canvas.article-pan--ready,.article-image-lightbox.article-pan--ready{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging,.article-image-lightbox.article-pan--dragging{cursor:grabbing}.article-mermaid-lightbox__canvas.article-pan--ready *,.article-image-lightbox.article-pan--ready *{cursor:grab}.article-mermaid-lightbox__canvas.article-pan--dragging *,.article-image-lightbox.article-pan--dragging *{cursor:grabbing}</style><body class="text-black duration-100 ease-out dark:text-white"><header class="blur-header fixed top-0 z-40 mx-auto min-h-13 w-full"><div class="mx-auto w-full max-w-4xl p-2.5 lg:flex lg:justify-between"><div class="flex justify-between"><div class="flex items-center min-h-8 overflow-hidden"><a class="text-2xl font-semibold truncate" title="转到主页 [Alt + !]" accesskey=! href=https://blog.bigfisharc.cn/>bigfish的网络博客</a><button class="btn-dark ml-4 h-6 w-6 shrink-0 cursor-pointer text-[0px] bg-center bg-no-repeat bg-cover [background-image:var(--icons-btn-dark,url(icons/btn-dark.svg))] dark:[background-image:var(--icons-btn-light,url(icons/btn-light.svg))] dark:invert" title="切换颜色方案 [Alt + $]" accesskey=$ onclick=window.zolaTheme.color.toggle(); type=button></button></div><div class="btn-menu relative z-50 flex h-8 w-8 shrink-0 cursor-pointer select-none flex-col items-center justify-center gap-2.5 lg:hidden" onkeydown="(event.keyCode == 13 || event.keyCode == 32) ? event.preventDefault() || window.zolaTheme.menu.toggleHeader() : true;" title="导航 [Alt + `+`]" accesskey=+ onclick=window.zolaTheme.menu.toggleHeader(); role=button tabindex=0></div></div><nav class="flex w-full items-center lg:w-auto"><menu class="nav-wrapper flex w-full flex-col py-2 lg:w-auto lg:flex-row lg:self-center lg:py-0"><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/archive/>归档</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/tags/>标签</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/about/>关于</a><li><a class="primary-link block py-2 text-center text-lg font-medium lg:px-3 lg:py-0" href=https://blog.bigfisharc.cn/pages/resources/>资源推荐</a></menu></nav></div></header><main class="prose prose-neutral dark:prose-invert prose-pre:rounded-lg prose-img:rounded-lg relative mx-auto min-h-[calc(100vh-4rem)] max-w-3xl px-4 pt-28 lg:pt-32 pb-12 wrap-break-word"><article><header class=mb-16><h1 class="my-0! pb-3">从 Loop 到 Runtime：rpi Agent Loop 与 Cordis 的边界、取舍与组合</h1><div class="text-sm antialiased opacity-80"><time datetime=2026-10-25T14:30:00+08:00>2026年10月25日</time><span class=middot></span><time datetime=PT0H23M0S>23 分钟</time><span class=middot></span><span>9,664 字</span><span class=middot></span><a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/agent/>#Agent</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/rust/>#Rust</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/typescript/>#TypeScript</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>#架构</a> <a class="no-underline hover:underline" href=https://blog.bigfisharc.cn/tags/yuan-ma-jie-du/>#源码解读</a><span class=middot></span><span class=umami-page-stats data-umami-path=/blog/20261025-1430-cong-loopdao-runtime-rpi-agent-loopyu-cordisde-bian-jie-qu-she-yu-zu-he/ hidden>浏览量：<span data-umami-pageviews>—</span> · 访客：<span data-umami-visitors>—</span></span></div></header><nav class="block-bg prose-a:secondary-link mb-12 rounded-lg p-2 text-lg"><details><summary accesskey="=" class="select-none py-0.5 lg:py-1 pl-3.5" title="[Alt + =]"><span class="cursor-pointer ml-0.5">目录</span></summary> <ul class=ps-8><li class=ps-0.5><a class="no-underline hover:underline" href=#xian-cong-yi-ci-gong-ju-diao-yong-kai-shi>先从一次工具调用开始</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-agent-loop-ba-zhi-xing-bu-bian-liang-ji-zhong-zai-yi-tiao-lu-jing-shang>rpi Agent Loop：把执行不变量集中在一条路径上</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#tong-yi-ge-edit-file-ru-he-zou-guo-rpi>同一个 edit_file 如何走过 rpi</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-ba-na-xie-bu-bian-liang-fang-zai-loop-li>rpi 把哪些不变量放在 loop 里</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#cordis-wen-ti-bian-cheng-ying-yong-li-zhuang-liao-shen-me>Cordis：问题变成“应用里装了什么”</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#cordis-li-de-agent-loop-dao-di-shi-shen-me>Cordis 里的 agent-loop 到底是什么</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#yan-zhao-tong-yi-ge-edit-file-zai-shen-ru-yi-ceng>沿着同一个 edit_file 再深入一层</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-xian-jin-ru-loop-zai-chuan-guo-ke-ti-huan-jie-kou>rpi：先进入 loop，再穿过可替换接口</a><li class=ps-0.5><a class="no-underline hover:underline" href=#cordis-xian-jin-ru-context-zai-you-fu-wu-zu-zhuang-chu-loop>Cordis：先进入 Context，再由服务组装出 loop</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#you-que-dian-bu-shi-gong-neng-qing-dan-er-shi-kong-zhi-quan-jiao-huan>优缺点不是功能清单，而是控制权交换</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-agent-loop-de-you-shi>rpi Agent Loop 的优势</a><li class=ps-0.5><a class="no-underline hover:underline" href=#rpi-agent-loop-de-dai-jia>rpi Agent Loop 的代价</a><li class=ps-0.5><a class="no-underline hover:underline" href=#cordis-de-you-shi>Cordis 的优势</a><li class=ps-0.5><a class="no-underline hover:underline" href=#cordis-de-dai-jia>Cordis 的代价</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zen-yang-gong-ping-di-bi-jiao-liang-zhe>怎样公平地比较两者</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#wen-ti-yi-ni-shi-zai-jie-jue-yi-ci-zhi-xing-huan-shi-zu-zhi-yi-ge-ying-yong>问题一：你是在解决一次执行，还是组织一个应用？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wen-ti-er-ni-xu-yao-ti-huan-neng-li-huan-shi-xu-yao-guan-li-neng-li-de-sheng-ming-zhou-qi>问题二：你需要替换能力，还是需要管理能力的生命周期？</a><li class=ps-0.5><a class="no-underline hover:underline" href=#wen-ti-san-ni-yuan-yi-ba-kong-zhi-liu-fen-san-dao-duo-shao-bian-jie>问题三：你愿意把控制流分散到多少边界？</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#xuan-ze-jian-yi-san-chong-gui-mo-san-chong-zu-he>选择建议：三种规模，三种组合</a> <ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zhi-xiang-qian-ru-yi-ge-ke-kao-de-agent-bi-huan>只想嵌入一个可靠的 Agent 闭环</a><li class=ps-0.5><a class="no-underline hover:underline" href=#xu-yao-duo-fu-wu-duo-cha-jian-he-dong-tai-sheng-ming-zhou-qi>需要多服务、多插件和动态生命周期</a><li class=ps-0.5><a class="no-underline hover:underline" href=#da-xing-xi-tong-fen-ceng-zu-he-er-bu-shi-er-xuan-yi>大型系统：分层组合，而不是二选一</a></ul><li class=ps-0.5><a class="no-underline hover:underline" href=#zui-hou-xian-wen-zi-ji-que-de-shi-na-yi-chong-bu-bian-liang>最后：先问自己缺的是哪一种“不变量”</a><li class=ps-0.5><a class="no-underline hover:underline" href=#yuan-ma-ru-kou-yu-ban-ben-bian-jie>源码入口与版本边界</a></ul></details></nav><section><p>“把这个配置里的端口改成 8080。”<p>模型可以提出一个 <code>edit_file</code> 调用，却不会因为自己输出了 JSON，文件就真的发生变化。程序要找到工具、校验参数、执行修改，把结果写回上下文，再决定是否请求模型下一轮。<p>如果只看这一件事，Agent Loop 已经足够说明问题。但当 Agent 变成一个完整应用，事情会继续扩大：模型服务要替换，工具要按插件装卸，会话要持久化，任务要取消，运行中的副作用要在作用域结束时清理，甚至同一套能力还要按不同配置隔离。<p>这时，rpi Agent Loop 和 Cordis 会同时出现在讨论里。它们都能被描述为“Agent 框架”，也都能参与模型和工具的调用，但它们解决的不是同一个层次的问题。<p>结论先放在这里：<blockquote><p><strong>rpi Agent Loop 主要负责一次任务怎样向前推进；Cordis 主要负责一个 Agent 应用由哪些服务和插件组成，以及这些部件怎样被注入、替换、隔离和销毁。</strong><p>Cordis 的 <code>agent-loop</code> 插件本身确实实现了具体的 Agent 执行循环。因此，准确的比较对象不是“rpi loop 对 Cordis 核心”，而是“rpi-agent loop 对 Cordis 的 agent-loop 插件”，或者比较两套完整 runtime。</blockquote><p>本文沿着同一个 <code>edit_file</code> 动作，从简单闭环一路看到运行时边界，再讨论各自的优缺点和组合方式。源码事实以 rpi 提交 <code>27bc919df41cc08846682774b48bd2aa0a33e158</code>、rpi 0.5.0，以及 deepseek-harness 提交 <code>47f943859bef60e4160492346772ded9b24f765a</code>、vendor Cordis 4.0.1、agent-loop <code>0.1.0-rc.5</code> 为基线。没有同条件性能测试，本文不把 Rust 和 TypeScript 的语言差异写成吞吐结论。</p><span id=continue-reading></span><h2 id=xian-cong-yi-ci-gong-ju-diao-yong-kai-shi><a aria-label="Anchor link for: xian-cong-yi-ci-gong-ju-diao-yong-kai-shi" class=zola-anchor href=#xian-cong-yi-ci-gong-ju-diao-yong-kai-shi>先从一次工具调用开始</a></h2><p>先暂时不看插件、事件总线和会话恢复，只看最小任务：模型需要修改一个文件。<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>用户：把 config.toml 里的 port 改成 8080</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>模型：请求调用 edit_file(path, old, new)</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>程序：找到 edit_file，检查参数并执行</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>程序：得到成功或失败结果</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>把 assistant 调用和 tool result 放回上下文</span></span>
+<span class=giallo-l><span>  ↓</span></span>
+<span class=giallo-l><span>模型：根据结果回复“已修改”或继续处理错误</span></span></code></pre><p>这里有一个经常被忽略的事实：<strong>模型提出的是结构化动作，程序才是动作的执行者。</strong><p>因此，最小的 Agent Loop 可以写成下面这样。它是解释流程的伪代码，不是任一项目的完整实现：<pre class="giallo z-l-code z-d-code"><code data-lang=rust><span class=giallo-l><span class="z-l-13 z-d-8">loop</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> assistant</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> call_model</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>messages</span><span>,</span><span class=z-d-8> &</span><span class=z-l-3>tools</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span class=z-d-8>?</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">push</span><span>(</span><span class=z-l-3>assistant</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">clone</span><span>(</span><span>)</span><span>)</span><span>;</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> calls</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> collect_tool_calls</span><span>(</span><span class=z-d-8>&</span><span class=z-l-3>assistant</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">    if</span><span class=z-l-3> calls</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">is_empty</span><span>(</span><span>)</span><span> {</span></span>
+<span class=giallo-l><span class="z-l-13 z-d-8">        break</span><span>;</span></span>
+<span class=giallo-l><span>    }</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span class="z-l-2 z-d-8">    let</span><span class=z-l-3> results</span><span class=z-d-8> =</span><span class="z-l-9 z-d-6"> execute_tools</span><span>(</span><span class=z-l-3>calls</span><span>)</span><span class=z-d-8>.</span><span class="z-l-13 z-d-8">await</span><span>;</span></span>
+<span class=giallo-l><span class=z-l-3>    messages</span><span class=z-d-8>.</span><span class="z-l-9 z-d-6">extend</span><span>(</span><span class=z-l-3>results</span><span>)</span><span>;</span></span>
+<span class=giallo-l><span>}</span></span></code></pre><p><code>messages.push(assistant.clone())</code> 不能省略。工具结果需要对应前面的调用 ID，下一次模型请求也需要看到“模型刚才要求做什么”。只把“修改成功”塞回上下文，模型会丢失这条结果属于哪一个调用。<p>这个小循环还没有处理很多现实问题：<ul><li>同一条 assistant 消息中的多个工具调用是串行还是并行；<li>工具参数不合法时，是让模型修正，还是直接终止；<li>模型输出被截断时，半个 JSON 能不能执行；<li>用户在工具执行期间发来新要求，什么时候消费；<li>取消发生后，已经写入磁盘的修改怎么办；<li>一次任务结束后，未完成的后续任务放在哪里。</ul><p>这些问题仍然属于“执行控制流”。它们关心的是：当前这一步完成后，下一步是什么。<p>更准确地说，这些问题属于执行控制流；“取消后文件是否回滚”还涉及工具副作用和上层事务边界，不能只靠 loop 解决。<h2 id=rpi-agent-loop-ba-zhi-xing-bu-bian-liang-ji-zhong-zai-yi-tiao-lu-jing-shang><a aria-label="Anchor link for: rpi-agent-loop-ba-zhi-xing-bu-bian-liang-ji-zhong-zai-yi-tiao-lu-jing-shang" class=zola-anchor href=#rpi-agent-loop-ba-zhi-xing-bu-bian-liang-ji-zhong-zai-yi-tiao-lu-jing-shang>rpi Agent Loop：把执行不变量集中在一条路径上</a></h2><p>rpi 的 <code>rpi-agent</code> 把循环需要的几类输入拆成了明确接口：<ul><li><code>AgentContext</code>：系统提示词、已有消息和工具集合；<li><code>StreamFn</code>：向模型发起请求并消费流式响应的入口；<li><code>AgentTool</code>：工具的 schema、参数处理、执行和进度回调；<li><code>AgentLoopConfig</code>：模型配置、取消信号、执行模式和 hooks；<li><code>AgentEmitter</code>：把消息、工具和轮次进度通知给宿主。</ul><p>调用方不需要把具体 Provider、终端 UI 或某个会话存储实现塞进 loop。它提供模型请求函数、工具对象和事件出口，loop 负责把这几种能力串起来。<h3 id=tong-yi-ge-edit-file-ru-he-zou-guo-rpi><a aria-label="Anchor link for: tong-yi-ge-edit-file-ru-he-zou-guo-rpi" class=zola-anchor href=#tong-yi-ge-edit-file-ru-he-zou-guo-rpi>同一个 <code>edit_file</code> 如何走过 rpi</a></h3><p>从固定提交的 <code>agent_loop.rs</code> 看，一次运行大致经过下面这条路径：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>run_agent_loop</span></span>
+<span class=giallo-l><span>  → 合并 prompts 与 AgentContext</span></span>
+<span class=giallo-l><span>  → run_loop</span></span>
+<span class=giallo-l><span>  → stream_assistant_response</span></span>
+<span class=giallo-l><span>  → convert_to_llm / StreamFn</span></span>
+<span class=giallo-l><span>  → 收到完整 Assistant 消息</span></span>
+<span class=giallo-l><span>  → execute_tool_calls</span></span>
+<span class=giallo-l><span>  → prepare_tool_call</span></span>
+<span class=giallo-l><span>  → AgentTool::execute</span></span>
+<span class=giallo-l><span>  → 构造 ToolResult</span></span>
+<span class=giallo-l><span>  → 回写 current_context.messages</span></span>
+<span class=giallo-l><span>  → 再次请求模型，或进入停止判断</span></span></code></pre><p><code>run_agent_loop</code> 先把本次新增的 <code>prompts</code> 合并进已有 context。随后 <code>run_loop</code> 驱动内层的模型—工具往返。<p><code>stream_assistant_response</code> 负责把 Agent 内部消息转换成模型层能理解的上下文，提取工具 schema，然后通过 <code>StreamFn</code> 获取响应流。流式增量可以及时发给 UI。当前 assistant 消息通常要等到终止事件，才会形成可执行的最终版本。<p>界面看见了一段工具调用增量，不代表程序已经可以执行它。只有完整消息进入工具调用提取阶段后，程序才会把其中的 <code>ToolCall</code> 交给执行路径。<p><code>execute_tool_calls</code> 之后还有一层准备工作。程序按调用名称查找 <code>AgentTool</code>，运行工具自己的参数准备逻辑，再按 schema 校验参数。随后它执行 <code>before_tool_call</code> 等检查。校验通过后，程序才调用工具的 <code>execute</code>，并把结果包装成带有 <code>tool_call_id</code>、<code>tool_name</code>、内容和错误标志的 <code>ToolResult</code>。<p>工具失败通常也会变成工具结果，而不是立刻丢掉整个上下文。比如 <code>edit_file</code> 没找到目标文本，模型下一轮可以看到失败原因，再决定重新读取文件或调整替换范围。<p>需要把 <code>rpi-agent</code> 和完整 rpi runtime 分开。<code>rpi-agent</code> 的 <code>current_context.messages</code> 是当前运行中的工作上下文，不等于已经落盘的 session。<p>沿着同一个 <code>edit_file</code> 任务继续向外看，<code>rpi-harness</code> 的 <code>run_core_with_entry</code> 先保存用户输入，再构造 AgentContext。运行期间，<code>FrameRecordingEmitter</code> 记录流式进度，<code>SettlingEmitter</code> 在消息定稿和工具开始等边界提交需要持久化的记录。运行结束后，harness 再处理未提交的新增消息和恢复状态。<p>loop 负责让结果回到下一次请求，harness 才负责让这次运行在进程重启后有可追踪的记录。<p>取消也有同样的边界：<code>AgentLoopConfig.signal</code> 会把信号传给 Provider 和工具的子 token，但它不会撤销已经写入文件的副作用。工具实现、harness 的记录层和上层应用要共同决定取消后的状态；rpi-agent 不会替它们提供事务回滚。<h3 id=rpi-ba-na-xie-bu-bian-liang-fang-zai-loop-li><a aria-label="Anchor link for: rpi-ba-na-xie-bu-bian-liang-fang-zai-loop-li" class=zola-anchor href=#rpi-ba-na-xie-bu-bian-liang-fang-zai-loop-li>rpi 把哪些不变量放在 loop 里</a></h3><p>rpi 的优势不只是“代码少”，而是很多执行规则能在一处被看见和测试：<table><thead><tr><th>执行问题<th>rpi 中的承担者<th>直接收益<th>付出的代价<tbody><tr><td>模型消息何时可执行<td><code>stream_assistant_response</code> 与 <code>run_loop</code><td>不会把半截流式 JSON 直接当作工具调用<td>宿主必须理解最终消息与增量事件的区别<tr><td>工具如何匹配和校验<td><code>prepare_tool_call</code> 与工具 schema<td>未知工具和坏参数能变成明确结果<td>权限边界仍要由工具和宿主另行实现<tr><td>工具结果如何续接<td><code>execute_tool_calls</code> 与 context 回写<td>下一次请求有稳定的调用—结果对应关系<td>context 仍是当前运行内存，不自动等于持久化会话<tr><td>多工具如何排序<td>loop 的串行/并行策略<td>完成事件可以按实际完成顺序发布，结果消息仍可按原调用顺序整理<td>并行工具的副作用冲突要由工具声明和宿主负责<tr><td>何时停止<td>stop reason、取消信号、轮末 hook、工具终止结果<td>停止入口相对集中，容易建立测试矩阵<td>复杂应用若有很多外围状态，仍要自己接入这些检查点</table><p>有一个特别能说明 rpi 执行语义的例子：如果模型因为长度限制结束，而当前消息中有工具调用，代码会把这批调用视为截断失败，不执行其中任何一个。它没有根据“某个参数看上去已经完整”做局部猜测。<p>并行工具还体现出两种顺序：工具完成事件可以先报告较快完成的 B，但批次结果回写时仍按模型提出的 A、B 顺序整理。这样，UI 的即时进度和 transcript 的稳定顺序可以同时保留。<p>rpi 还区分内外两层循环。内层处理工具续接和 steering 消息，外层检查当前任务本来要结束时是否又来了 follow-up。因而“模型这次没有工具调用”不一定意味着整个 Agent 运行马上结束。<p>这就是 rpi Agent Loop 的核心本质：它把一次运行中的控制流、消息顺序和停止语义集中起来，让调用方替换模型和工具，却不必重新发明这条闭环。<h2 id=cordis-wen-ti-bian-cheng-ying-yong-li-zhuang-liao-shen-me><a aria-label="Anchor link for: cordis-wen-ti-bian-cheng-ying-yong-li-zhuang-liao-shen-me" class=zola-anchor href=#cordis-wen-ti-bian-cheng-ying-yong-li-zhuang-liao-shen-me>Cordis：问题变成“应用里装了什么”</a></h2><p>再看同一个 <code>edit_file</code>。如果只需要一个模型、几个工具和一次调用，rpi 的边界已经足够清楚。但一个完整 Agent 应用通常还会遇到另一类问题：<ul><li>当前应用启用了哪些服务；<li><code>agent</code> 依赖哪个 LLM、工具注册表和 session；<li>不同用户或不同 profile 是否使用不同配置；<li>一个插件撤销时，谁清理它创建的事件监听和异步任务；<li>热替换或隔离运行时，旧实例怎样退出；<li>事件应该广播给所有监听者，还是按顺序、串行或 waterfall 传递。</ul><p>这些问题不是某一轮要不要继续，而是<strong>整个应用怎样组织和收回能力</strong>。<p>Cordis 的核心抽象是 Context。它可以理解为一个带有依赖注入和生命周期的服务容器。服务被挂到 context 上，其他模块通过 <code>inject</code> 获取服务，不必到处直接 import 全局单例。<p>在 Cordis 的事件系统里，事件可以使用不同的分发语义：普通 <code>emit</code>、<code>parallel</code>、<code>serial</code> 和 <code>waterfall</code>。它们分别表达监听者是否并行、是否按顺序完成，以及前一个结果是否影响后一个处理者。<p>Fiber 提供运行作用域。通过 effect 注册的异步工作可以被追踪；作用域取消时，任务收到取消信号；作用域进入空闲状态后，运行时等待清理，最终由 <code>scope.dispose</code> 收回资源。<p>它解决的不是“这一次工具调用返回什么”，而是“这个服务创建的工作在它不再存在后还会不会继续跑”。<p>因此 Cordis 的主要收益来自组合能力：服务、插件、配置、事件和生命周期可以被应用装配，而不是全部硬编码进一个 Agent 类。<h3 id=cordis-li-de-agent-loop-dao-di-shi-shen-me><a aria-label="Anchor link for: cordis-li-de-agent-loop-dao-di-shi-shen-me" class=zola-anchor href=#cordis-li-de-agent-loop-dao-di-shi-shen-me>Cordis 里的 <code>agent-loop</code> 到底是什么</a></h3><p>这里要拆开三个名称：<ol><li><strong><code>agent</code> 抽象</strong>：应用侧可以创建、注册和管理 Agent；<li><strong><code>agent-loop</code> 插件</strong>：提供默认的 Agent Loop driver 和具体执行实现；<li><strong>Cordis runtime</strong>：承载 Context、依赖注入、事件、Fiber、作用域和插件生命周期。</ol><p>在 deepseek-harness 的架构里，可以看到类似这样的关系：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Cordis Context</span></span>
+<span class=giallo-l><span>  ├─ ctx.agents</span></span>
+<span class=giallo-l><span>  ├─ ctx.agentLoop</span></span>
+<span class=giallo-l><span>  ├─ ctx.llm</span></span>
+<span class=giallo-l><span>  ├─ ctx.tools</span></span>
+<span class=giallo-l><span>  ├─ ctx.sessions</span></span>
+<span class=giallo-l><span>  └─ system prompt / profile / events</span></span>
+<span class=giallo-l></span>
+<span class=giallo-l><span>agent-loop 插件</span></span>
+<span class=giallo-l><span>  ├─ AgentLoop service</span></span>
+<span class=giallo-l><span>  └─ ReactLoopAgent</span></span>
+<span class=giallo-l><span>       ├─ send / wakeDriver</span></span>
+<span class=giallo-l><span>       ├─ preStep</span></span>
+<span class=giallo-l><span>       ├─ turn / step</span></span>
+<span class=giallo-l><span>       ├─ buildRequest</span></span>
+<span class=giallo-l><span>       ├─ ctx.llm</span></span>
+<span class=giallo-l><span>       ├─ ctx.tools</span></span>
+<span class=giallo-l><span>       └─ session events</span></span></code></pre><p><code>AgentLoop</code> 服务负责创建或恢复具体的 <code>ReactLoopAgent</code>。<p>在 <code>index.ts</code> 中，<code>prepare</code>、<code>createAgent</code> 和 <code>setupAndPublish</code> 把实例接入当前 Context。实例沿 <code>send</code>、<code>wakeDriver</code>、<code>preStep</code>、<code>turn</code>、<code>step</code> 和 <code>buildRequest</code> 推进。<p><code>agent.ts</code> 中的请求路径再调用 <code>ctx.llm</code> 和 <code>ctx.tools</code>，并把 request、assistant、tool 等事件追加到 session。<p>实例结束时，<code>dispose</code> 负责拆除发布的服务和相关作用域。Fiber 的取消、空闲等待与 <code>scope.dispose</code> 共同决定异步工作何时真正收回。<p>这里也有一个边界：Cordis 的作用域可以停止运行中的任务，但已经由 <code>edit_file</code> 写入磁盘的内容不会因为 <code>scope.dispose</code> 自动恢复。取消和外部副作用仍需要工具或业务层提供更高层的补偿策略。<p>这条链路说明 Cordis 的 <code>agent-loop</code> 插件确实拥有具体执行逻辑。它把结果记录和资源收回放在更多服务与生命周期边界上，而不是全部收拢在一个 loop 函数里。<p>所以，Cordis 并没有把循环“变没”。它把循环放进了一个可以被注入和替换的服务里。LLM、工具调度、session 日志和作用域清理，都可以成为循环穿过的服务边界。<p>这张图只回答层级关系，不回答谁更快。上半部分是 rpi 集中的一次执行闭环，下半部分是 Cordis 承载 <code>agent-loop</code>、LLM、工具、session 和 Fiber 的应用运行时。图中的箭头表示职责或调用关系，不表示性能数据。<div aria-label="rpi Agent Loop 与 Cordis 运行时关系图，窄屏可横向滚动" role=region style=overflow-x:auto tabindex=0><a href=/diagrams/rpi-agent-loop-vs-cordis.html> <img alt="上方是 rpi 的 Agent Loop 执行闭环，下方是 Cordis Context 承载 agent-loop、ReactLoopAgent、LLM、工具、session 和 Fiber 的运行时关系图" src=/images/rpi-agent-loop-vs-cordis.png style=width:100%;min-width:920px;max-width:1100px;display:block> </a></div><p><em>图 1：rpi Agent Loop 与 Cordis + agent-loop 的层级关系。图中函数和服务来自固定版本源码；箭头表示调用、注入、观察或生命周期关系，不表示吞吐和延迟。点击图片可打开交互版本。</em><h2 id=yan-zhao-tong-yi-ge-edit-file-zai-shen-ru-yi-ceng><a aria-label="Anchor link for: yan-zhao-tong-yi-ge-edit-file-zai-shen-ru-yi-ceng" class=zola-anchor href=#yan-zhao-tong-yi-ge-edit-file-zai-shen-ru-yi-ceng>沿着同一个 <code>edit_file</code> 再深入一层</a></h2><p>你只需要先记住这个结论：rpi 的 loop 把执行控制集中在一条路径上，Cordis 把应用组织拆到服务和作用域里。下面继续看同一个 <code>edit_file</code> 动作如何分别走过两种边界。<h3 id=rpi-xian-jin-ru-loop-zai-chuan-guo-ke-ti-huan-jie-kou><a aria-label="Anchor link for: rpi-xian-jin-ru-loop-zai-chuan-guo-ke-ti-huan-jie-kou" class=zola-anchor href=#rpi-xian-jin-ru-loop-zai-chuan-guo-ke-ti-huan-jie-kou>rpi：先进入 loop，再穿过可替换接口</a></h3><pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>调用方</span></span>
+<span class=giallo-l><span>  → run_agent_loop</span></span>
+<span class=giallo-l><span>  → AgentContext + prompts</span></span>
+<span class=giallo-l><span>  → run_loop</span></span>
+<span class=giallo-l><span>  → StreamFn 请求模型</span></span>
+<span class=giallo-l><span>  → 提取 ToolCall</span></span>
+<span class=giallo-l><span>  → AgentTool 查找、校验、执行</span></span>
+<span class=giallo-l><span>  → ToolResult 写回 transcript/context</span></span>
+<span class=giallo-l><span>  → stop / next turn / follow-up</span></span></code></pre><p>在这条路径里，控制中心是 loop。<code>StreamFn</code> 和 <code>AgentTool</code> 是可替换的能力边界，但它们被同一个 loop 约束在统一的消息和停止语义下。<p>如果调用方要接入自己的 UI，可以订阅 <code>AgentEvent</code>；如果要接入持久化，可以在 loop 外由 harness 保存消息和运行记录。rpi-agent 不会自动把宿主应用的所有服务装配好，这正是它保持简单的原因，也是它的边界。<h3 id=cordis-xian-jin-ru-context-zai-you-fu-wu-zu-zhuang-chu-loop><a aria-label="Anchor link for: cordis-xian-jin-ru-context-zai-you-fu-wu-zu-zhuang-chu-loop" class=zola-anchor href=#cordis-xian-jin-ru-context-zai-you-fu-wu-zu-zhuang-chu-loop>Cordis：先进入 Context，再由服务组装出 loop</a></h3><pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>Harness 应用</span></span>
+<span class=giallo-l><span>  → mount / patch Cordis Context</span></span>
+<span class=giallo-l><span>  → inject AgentLoop service</span></span>
+<span class=giallo-l><span>  → create / resume ReactLoopAgent</span></span>
+<span class=giallo-l><span>  → preStep / turn / step</span></span>
+<span class=giallo-l><span>  → buildRequest</span></span>
+<span class=giallo-l><span>  → ctx.llm.stream</span></span>
+<span class=giallo-l><span>  → ctx.tools 执行</span></span>
+<span class=giallo-l><span>  → session.append 事件</span></span>
+<span class=giallo-l><span>  → inbox / next step</span></span>
+<span class=giallo-l><span>  → Fiber 取消、whenIdle、scope.dispose</span></span></code></pre><p>在这条路径里，具体 Agent 仍然要循环，但它不再独自拥有所有依赖。模型、工具、session 和系统提示词从 context 服务中取得；运行记录是事件的一部分；任务的结束还要和 Fiber 作用域、插件 dispose 对齐。<p>这会带来一个重要变化：rpi 的主要不变量集中在 loop 里，Cordis 的主要不变量分布在多个服务和生命周期边界之间。<p>例如，rpi 里“工具结果必须以正确调用 ID 回到 context”主要由工具执行路径和消息类型承担。Cordis 里除了这个执行关系，还要保证 session event 能按顺序追加、下一步消息进入正确 inbox、实例结束时相关 fiber 被取消，服务撤销时不留下监听器。<p>Cordis 不是因此“不可靠”。它是在维护更多种类的不变量：Agent 执行只是其中一类。<h2 id=you-que-dian-bu-shi-gong-neng-qing-dan-er-shi-kong-zhi-quan-jiao-huan><a aria-label="Anchor link for: you-que-dian-bu-shi-gong-neng-qing-dan-er-shi-kong-zhi-quan-jiao-huan" class=zola-anchor href=#you-que-dian-bu-shi-gong-neng-qing-dan-er-shi-kong-zhi-quan-jiao-huan>优缺点不是功能清单，而是控制权交换</a></h2><h3 id=rpi-agent-loop-de-you-shi><a aria-label="Anchor link for: rpi-agent-loop-de-you-shi" class=zola-anchor href=#rpi-agent-loop-de-you-shi>rpi Agent Loop 的优势</a></h3><p><strong>1. 执行路径短，源码阅读成本低。</strong><p>从 <code>run_agent_loop</code> 进入 <code>run_loop</code>，模型请求、工具准备、结果回写和停止判断有一条清晰主线。排查“工具为什么没有执行”“结果为什么没有进入下一轮”时，搜索范围相对集中。<p><strong>2. 替换模型和工具不必重做控制流。</strong><p><code>StreamFn</code> 隔离模型调用，<code>AgentTool</code> 隔离工具实现。测试时可以使用 faux provider、内存执行环境和固定工具结果，直接断言消息顺序和文件状态，不必让真实模型决定测试是否走到目标分支。<p><strong>3. 执行顺序和边界更容易做成确定性测试。</strong><p>截断调用不执行、并行完成顺序与 transcript 顺序分离、取消 token 向工具传播，这些都可以围绕 loop 建立测试。对一个只想可靠完成任务闭环的应用来说，这种确定性比“能挂多少插件”更重要。<p><strong>4. 集成形态灵活。</strong><p>调用方可以自己提供 UI、Provider、事件处理和持久化，也可以在进程边界外通过 RPC 使用 Agent。需要的能力可以逐步接入，不必一开始接受完整应用容器。<h3 id=rpi-agent-loop-de-dai-jia><a aria-label="Anchor link for: rpi-agent-loop-de-dai-jia" class=zola-anchor href=#rpi-agent-loop-de-dai-jia>rpi Agent Loop 的代价</a></h3><p><strong>1. 宿主需要自己承担应用级装配。</strong><p>当系统出现多个 Agent、多个 profile、多套工具注册表和不同 session 时，调用方需要自行定义它们的生命周期和依赖关系。rpi-agent 提供的是执行核心，不是完整插件操作系统。<p><strong>2. 生命周期规则容易散落到 loop 外。</strong><p>取消一个 run、停止一个工具、保存一条 session event、销毁一个外部资源，可能分别由调用方、harness、工具实现和 Provider 负责。只使用 Agent Loop 并不会自动获得统一的作用域管理。<p><strong>3. 扩展之间的组合约束需要宿主维护。</strong><p>如果插件 A 依赖插件 B，或者不同插件要监听同一个事件，宿主需要决定注册顺序、冲突处理、隔离范围和卸载策略。接口提供了接入点，却不等于自动解决应用拓扑。<h3 id=cordis-de-you-shi><a aria-label="Anchor link for: cordis-de-you-shi" class=zola-anchor href=#cordis-de-you-shi>Cordis 的优势</a></h3><p><strong>1. 能把 Agent 应用拆成可组合服务。</strong><p>LLM、工具、session、system prompt、Agent factory 和策略都可以成为 context 中的服务。替换一个服务时，依赖它的代码通过注入获得新实现，不必把全局引用逐处改掉。<p><strong>2. 生命周期是一等问题。</strong><p>Fiber、effect 和 scope dispose 让异步任务、取消和资源释放有共同的作用域。对于会动态加载、隔离或热替换插件的应用，这比单独传递一个 cancellation token 更完整。<p><strong>3. 事件机制适合做横向能力。</strong><p>日志、指标、审计、UI 更新和策略钩子可以作为事件监听者接入。不同分发模式还能表达并行观察、串行处理和 waterfall 式修改，而不是所有模块都直接调用 Agent 内部方法。<p><strong>4. 适合组织复杂应用，而不仅是执行一次任务。</strong><p>当一个系统里同时存在多个 Agent、工具包、会话、模型路由和用户 profile，Context 能提供共同的组织边界。应用可以按作用域创建一组服务，再整体销毁或替换。<h3 id=cordis-de-dai-jia><a aria-label="Anchor link for: cordis-de-dai-jia" class=zola-anchor href=#cordis-de-dai-jia>Cordis 的代价</a></h3><p><strong>1. 概念和间接层更多。</strong><p>一次工具调用不再只是“调用 loop 的 execute”。读者需要同时理解 Context、inject、service、事件、Fiber、scope 和具体 Agent 实现。问题可能出在循环本身，也可能出在依赖没有注入、事件没有发布或作用域提前销毁。<p><strong>2. 扩展性会转化为调试成本。</strong><p>服务越可替换，真实运行路径越不由单个文件决定。要知道 <code>ctx.llm</code> 到底是哪一个实现，需要追踪 profile、插件加载顺序和 context patch。模块之间的边界更松，调用链的发现成本也更高。<p><strong>3. 生命周期抽象要求团队遵守约定。</strong><p>有 Fiber 不代表所有外部副作用都能回滚；有 dispose 不代表每个插件都正确注册清理逻辑；取消 token 也不能撤销已经落盘的文件修改。如果团队没有把 scope、session 和副作用边界写清楚，运行时能力越强，错误组合的空间也越大。<p><strong>4. 单体小应用可能会显得过重。</strong><p>如果应用只有一个 Agent、几个固定工具和一个明确的运行入口，完整插件运行时带来的 Context、事件和生命周期层，可能超过问题本身的复杂度。此时为了“未来可扩展”提前引入它，未必是收益。<h2 id=zen-yang-gong-ping-di-bi-jiao-liang-zhe><a aria-label="Anchor link for: zen-yang-gong-ping-di-bi-jiao-liang-zhe" class=zola-anchor href=#zen-yang-gong-ping-di-bi-jiao-liang-zhe>怎样公平地比较两者</a></h2><p>可以用三个问题先对齐比较对象。<h3 id=wen-ti-yi-ni-shi-zai-jie-jue-yi-ci-zhi-xing-huan-shi-zu-zhi-yi-ge-ying-yong><a aria-label="Anchor link for: wen-ti-yi-ni-shi-zai-jie-jue-yi-ci-zhi-xing-huan-shi-zu-zhi-yi-ge-ying-yong" class=zola-anchor href=#wen-ti-yi-ni-shi-zai-jie-jue-yi-ci-zhi-xing-huan-shi-zu-zhi-yi-ge-ying-yong>问题一：你是在解决一次执行，还是组织一个应用？</a></h3><p>如果最急的问题是：<ul><li>工具调用结果没有回到下一轮；<li>多个工具的结果顺序不稳定；<li>模型输出被截断却执行了半个调用；<li>取消后 loop 仍然继续请求；</ul><p>那么你需要先看 Agent Loop 的控制流。引入更大的运行时不能替代对这些不变量的处理。<p>如果最急的问题是：<ul><li>不同 profile 要挂不同模型和工具；<li>插件要动态启停；<li>一个 Agent 创建的任务需要整体取消；<li>session、事件、工具和策略要由多个模块共享；</ul><p>那么你面对的是 runtime 组织问题。单独增加 loop 的 hooks，可能会把应用容器重新造一遍。<h3 id=wen-ti-er-ni-xu-yao-ti-huan-neng-li-huan-shi-xu-yao-guan-li-neng-li-de-sheng-ming-zhou-qi><a aria-label="Anchor link for: wen-ti-er-ni-xu-yao-ti-huan-neng-li-huan-shi-xu-yao-guan-li-neng-li-de-sheng-ming-zhou-qi" class=zola-anchor href=#wen-ti-er-ni-xu-yao-ti-huan-neng-li-huan-shi-xu-yao-guan-li-neng-li-de-sheng-ming-zhou-qi>问题二：你需要替换能力，还是需要管理能力的生命周期？</a></h3><p>rpi 的 <code>StreamFn</code> 和 <code>AgentTool</code> 解决的是“可以替换什么”。<p>Cordis 的 Context、<code>inject</code> 和 Fiber 继续解决“替换以后由谁拥有它、谁依赖它、何时停止它”。<p>这两者不是同义词。一个工厂函数可以让 Provider 可替换，却不自动告诉应用旧 Provider 何时释放连接；一个事件监听器可以观察工具结果，却不自动决定它应该在 session 销毁时取消订阅。<h3 id=wen-ti-san-ni-yuan-yi-ba-kong-zhi-liu-fen-san-dao-duo-shao-bian-jie><a aria-label="Anchor link for: wen-ti-san-ni-yuan-yi-ba-kong-zhi-liu-fen-san-dao-duo-shao-bian-jie" class=zola-anchor href=#wen-ti-san-ni-yuan-yi-ba-kong-zhi-liu-fen-san-dao-duo-shao-bian-jie>问题三：你愿意把控制流分散到多少边界？</a></h3><p>集中式 loop 的好处是读者可以在一条调用链里建立心智模型。分布式 runtime 的好处是能力可以由多个服务独立演进。<p>代价也正好相反：前者把宿主责任留在外面，后者把一次执行拆到更多 seam。选择哪一个，取决于系统真正需要多少独立变化的部件，而不是“框架越大越先进”。<h2 id=xuan-ze-jian-yi-san-chong-gui-mo-san-chong-zu-he><a aria-label="Anchor link for: xuan-ze-jian-yi-san-chong-gui-mo-san-chong-zu-he" class=zola-anchor href=#xuan-ze-jian-yi-san-chong-gui-mo-san-chong-zu-he>选择建议：三种规模，三种组合</a></h2><h3 id=zhi-xiang-qian-ru-yi-ge-ke-kao-de-agent-bi-huan><a aria-label="Anchor link for: zhi-xiang-qian-ru-yi-ge-ke-kao-de-agent-bi-huan" class=zola-anchor href=#zhi-xiang-qian-ru-yi-ge-ke-kao-de-agent-bi-huan>只想嵌入一个可靠的 Agent 闭环</a></h3><p>选择 rpi-agent 或类似的集中式 loop 更直接。<p>提供一个模型请求函数、一组工具、一个事件接收器和取消信号，就能先验证任务闭环。测试可以从固定的 <code>edit_file</code> 开始：检查模型调用是否产生、工具参数是否被验证、结果是否按调用 ID 回写、没有工具调用时是否结束。<p>此时不要先为插件市场、热卸载和多租户作用域设计完整 runtime。那些问题尚未出现，提前引入只会增加调试路径。<h3 id=xu-yao-duo-fu-wu-duo-cha-jian-he-dong-tai-sheng-ming-zhou-qi><a aria-label="Anchor link for: xu-yao-duo-fu-wu-duo-cha-jian-he-dong-tai-sheng-ming-zhou-qi" class=zola-anchor href=#xu-yao-duo-fu-wu-duo-cha-jian-he-dong-tai-sheng-ming-zhou-qi>需要多服务、多插件和动态生命周期</a></h3><p>选择 Cordis + agent-loop 更合理。<p>这里的关键不是 Cordis 会“替你完成更聪明的推理”，而是它让 Agent Loop 处在一个可以组合的服务环境里。模型、工具、session、事件和运行作用域可以按应用需要装配。<p>但要把 <code>agent-loop</code> 插件和 Cordis 核心分开验收：先确认具体 <code>turn/step</code> 的消息和工具语义，再确认 context 注入、事件顺序、Fiber 清理和 dispose 行为。不能因为插件被成功加载，就推断任务闭环和生命周期都已经正确。<h3 id=da-xing-xi-tong-fen-ceng-zu-he-er-bu-shi-er-xuan-yi><a aria-label="Anchor link for: da-xing-xi-tong-fen-ceng-zu-he-er-bu-shi-er-xuan-yi" class=zola-anchor href=#da-xing-xi-tong-fen-ceng-zu-he-er-bu-shi-er-xuan-yi>大型系统：分层组合，而不是二选一</a></h3><p>第三种方案是借鉴两者的分工：<pre class="giallo z-l-code z-d-code"><code data-lang=plain><span class=giallo-l><span>应用 runtime：Context / plugin / session / scope / events</span></span>
+<span class=giallo-l><span>                              ↓</span></span>
+<span class=giallo-l><span>执行 driver：Agent Loop / turn / tool scheduler / stop semantics</span></span>
+<span class=giallo-l><span>                              ↓</span></span>
+<span class=giallo-l><span>能力接口：LLM / tools / execution environment</span></span></code></pre><p>在这个结构里，runtime 负责“有哪些能力、谁拥有它们、什么时候销毁”，loop 负责“本次请求如何推进、工具结果怎样回到下一轮”。<p>这也是最值得保留的边界：不要让插件运行时直接吞掉所有执行语义，也不要让 Agent Loop 变成一个同时管理 UI、插件、session 和全局配置的巨型对象。<h2 id=zui-hou-xian-wen-zi-ji-que-de-shi-na-yi-chong-bu-bian-liang><a aria-label="Anchor link for: zui-hou-xian-wen-zi-ji-que-de-shi-na-yi-chong-bu-bian-liang" class=zola-anchor href=#zui-hou-xian-wen-zi-ji-que-de-shi-na-yi-chong-bu-bian-liang>最后：先问自己缺的是哪一种“不变量”</a></h2><p>rpi Agent Loop 和 Cordis 的核心区别，不在于一个用 Rust、一个用 TypeScript，也不在于某一方列出的功能更多。<p>它们维护的是两组不同的不变量：<ul><li>rpi 关心 assistant 消息、ToolCall、ToolResult 和下一轮请求之间的连续性；<li>Cordis 关心服务依赖、事件分发、作用域、插件和异步任务之间的连续性。</ul><p>一次 <code>edit_file</code> 让这条边界变得具体：<ul><li>模型提出修改，loop 负责让程序执行并把结果带回模型；<li>runtime 负责决定 <code>edit_file</code> 从哪里注入、属于哪个 Agent、产生的事件写入哪个 session，以及这个任务结束时哪些资源一起清理。</ul><p>如果你的问题是“下一步怎么走”，先读 loop。如果你的问题是“整个应用里的这些部件怎么共存、替换和退出”，再读 runtime。两者最后可以组合，但不应该在一开始就把它们当成同一个东西。<h2 id=yuan-ma-ru-kou-yu-ban-ben-bian-jie><a aria-label="Anchor link for: yuan-ma-ru-kou-yu-ban-ben-bian-jie" class=zola-anchor href=#yuan-ma-ru-kou-yu-ban-ben-bian-jie>源码入口与版本边界</a></h2><p>本文使用的 rpi 入口：<ul><li><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/27bc919df41cc08846682774b48bd2aa0a33e158/crates/rpi-agent/src/agent_loop.rs target=_blank><code>rpi-agent/src/agent_loop.rs</code></a>：<code>run_agent_loop</code>、<code>run_loop</code>、<code>stream_assistant_response</code>、工具执行与停止路径；<li><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/27bc919df41cc08846682774b48bd2aa0a33e158/crates/rpi-agent/src/types.rs target=_blank><code>rpi-agent/src/types.rs</code></a>：消息、工具结果和上下文类型；<li><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/27bc919df41cc08846682774b48bd2aa0a33e158/crates/rpi-agent/README.md target=_blank><code>rpi-agent/README.md</code></a>：rpi-agent 的定位与公共接口；<li><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/27bc919df41cc08846682774b48bd2aa0a33e158/crates/rpi-harness/src/agent_harness.rs target=_blank><code>rpi-harness/src/agent_harness.rs</code></a>：<code>run_core_with_entry</code>、上下文构造、运行恢复与持久化装配；<li><a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/27bc919df41cc08846682774b48bd2aa0a33e158/crates/rpi-harness/src/frame_progress.rs target=_blank><code>rpi-harness/src/frame_progress.rs</code></a> 与 <a rel="noopener noreferrer external" href=https://github.com/bigfish1913/pi-rust/blob/27bc919df41cc08846682774b48bd2aa0a33e158/crates/rpi-harness/src/settle.rs target=_blank><code>rpi-harness/src/settle.rs</code></a>：流式进度和消息定稿的记录边界。</ul><p>本文使用的 deepseek-harness 入口：<ul><li><a rel="noopener noreferrer external" href=https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent-loop/src/index.ts target=_blank><code>packages/core/agent-loop/src/index.ts</code></a>：<code>AgentLoop</code> 服务、Agent 创建、发布与销毁；<li><a rel="noopener noreferrer external" href=https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/packages/core/agent-loop/src/agent.ts target=_blank><code>packages/core/agent-loop/src/agent.ts</code></a>：<code>send</code>、<code>preStep</code>、<code>turn</code>、<code>step</code> 与请求构造；<li><a rel="noopener noreferrer external" href=https://github.com/deepseek-ai/deepseek-harness/blob/47f943859bef60e4160492346772ded9b24f765a/docs/architecture.zh.md target=_blank><code>docs/architecture.zh.md</code></a>：<code>ctx.agents</code>、<code>ctx.agentLoop</code>、<code>ctx.llm</code>、<code>ctx.tools</code> 和 session 的整体关系。</ul><p>固定提交只是本文的事实边界。两个项目的主分支继续变化时，函数名、插件版本和生命周期细节都应重新核对。</section><hr><footer class="mt-12 flex flex-col" accesskey=_ tabindex=-1><div class="mb-2 flex flex-wrap"><span class="block-bg mr-1.5 mb-1.5 rounded-lg px-5 py-1.5">标签</span><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/agent/>Agent</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/rust/>Rust</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/typescript/>TypeScript</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/jia-gou/>架构</a><a class="block-bg block-hover mr-1.5 mb-1.5 rounded-lg px-5 py-1.5 no-underline" href=https://blog.bigfisharc.cn/tags/yuan-ma-jie-du/>源码解读</a></div></footer><nav class="block-bg mt-12 flex flex-wrap rounded-lg text-lg"><a class="block-hover-mask ml-auto flex min-w-[50%] grow items-center justify-end rounded-r-md p-6 pl-3 font-semibold no-underline" accesskey=. href=https://blog.bigfisharc.cn/blog/20261024-1055-xiang-ba-rpifang-jin-liu-lan-qi-cong-an-zhuang-dao-di-yi-ci-hui-hua-de-rpi-webjiao-cheng/><span>把 Vibecoding 随身携带：升级新的 rpi 的 web 扩展作区</span><span class=ml-1.5>›</span></a></nav><section aria-labelledby=cloud-recommendations-title class=cloud-recommendations><h2 id=cloud-recommendations-title>云服务器推荐</h2><p>如果你需要部署博客、Docker 服务或个人项目，可以参考：<div class=cloud-recommendations__links><a href="https://cloud.tencent.com/act/pro/cps_3?fromSource=gwzcw.6688284.6688284.6688284&utm_medium=cps&utm_id=gwzcw.6688284.6688284.6688284" rel="sponsored noopener" target=_blank>腾讯云特惠产品合集页</a><a href="https://www.aliyun.com/minisite/goods?userCode=bo4ispft" rel="sponsored noopener" target=_blank>阿里云云小站官方上云特惠</a></div><p class=cloud-recommendations__disclosure>本文包含推广链接。通过链接购买不会增加你的费用，但我可能获得少量佣金。</section><style>.cloud-recommendations{box-sizing:border-box;border:1px solid color-mix(in srgb, currentColor 18%, transparent);background:color-mix(in srgb, currentColor 4%, transparent);border-radius:.65rem;width:100%;margin:2rem 0;padding:1rem 1.15rem}.cloud-recommendations h2{margin-top:0;font-size:1.05rem}.cloud-recommendations p{margin-bottom:.75rem}.cloud-recommendations__links{flex-wrap:wrap;gap:.65rem;display:flex}.cloud-recommendations__links a{border:1px solid;border-radius:.4rem;padding:.45rem .75rem;text-decoration:none;display:inline-block}.cloud-recommendations__disclosure{opacity:.72;margin:.85rem 0 0;font-size:.82rem}</style><link href=https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.css rel=stylesheet><style>#comments{--waline-white:#fff;--waline-light-grey:#a1a1aa;--waline-dark-grey:#52525b;--waline-theme-color:#18181b;--waline-active-color:#3f3f46;--waline-color:#18181b;--waline-bg-color:#00000008;--waline-bg-color-light:#0000000d;--waline-bg-color-hover:#00000012;--waline-border-color:#e4e4e7;--waline-border:1px solid #e4e4e7;--waline-disable-bg-color:#f4f4f5;--waline-disable-color:#a1a1aa;--waline-bq-color:#e4e4e7;--waline-info-bg-color:#0000000d;--waline-info-color:#71717a;--waline-badge-color:#71717a;margin-top:3rem}#comments>h2{margin-bottom:1rem;font-size:1.25rem;font-weight:600}html.dark #comments{--waline-white:#18181b;--waline-light-grey:#71717a;--waline-dark-grey:#a1a1aa;--waline-theme-color:#fafafa;--waline-active-color:#d4d4d8;--waline-color:#e4e4e7;--waline-bg-color:#ffffff14;--waline-bg-color-light:#ffffff0f;--waline-bg-color-hover:#ffffff24;--waline-border-color:#3f3f46;--waline-border:1px solid #3f3f46;--waline-disable-bg-color:#ffffff0f;--waline-disable-color:#71717a;--waline-bq-color:#3f3f46;--waline-info-bg-color:#ffffff0f;--waline-info-color:#a1a1aa;--waline-badge-color:#a1a1aa}#comments [data-waline] .wl-panel{border-radius:8px}#comments [data-waline] a{text-underline-offset:2px;text-decoration:underline 1px}#comments [data-waline] a.wl-btn,#comments [data-waline] .wl-user a{text-decoration:none}#comments [data-waline] .wl-header,#comments [data-waline] .wl-card{border-bottom:1px solid var(--waline-border-color)}#comments [data-waline] .wl-preview hr{border-top:1px solid var(--waline-border-color);border-bottom:none}#comments [data-waline] .wl-btn{border-radius:8px;font-weight:500}#comments [data-waline] .wl-header input,#comments [data-waline] .wl-editor{font-family:inherit}#comments [data-waline] .wl-card .wl-time,#comments [data-waline] .wl-card .wl-meta>span{font-variant-numeric:tabular-nums}</style><section aria-label=评论区 class=waline-comments id=comments><h2>评论</h2><div id=waline></div><noscript><p>评论功能需要浏览器启用 JavaScript。</p></noscript></section><script type=module>import { init } from "https://registry.npmmirror.com/@waline/client/3.16.0/files/dist/waline.js";
+
+  // ============================================================
+  //  ⚠️ 为什么不能直接调 init(), 而要等到 DOMContentLoaded 之后
+  // ============================================================
+  //  主题 (zola-theme.min.js) 注册了:
+  //      document.addEventListener("DOMContentLoaded", zolaTheme.katex.init)
+  //  而 zolaTheme.katex.init 干的是:
+  //      renderMathInElement(document.body, { delimiters: [...] })
+  //  —— 对整个 body 跑 KaTeX auto-render, 就地拆分/替换文本节点。
+  //
+  //  坑在于 Waline 是 Vue 渲染的, 而且渲染是异步的 (要等接口回来)。
+  //  两者撞在一起时, KaTeX 会把 Vue 还没 patch 完的文本节点换掉, Vue 手里的
+  //  DOM 引用随之失效, 于是评论列表整个渲染不出来, 控制台刷:
+  //      TypeError: Cannot read properties of null (reading 'insertBefore')
+  //  症状极具迷惑性: 评论框和「N 评论」计数都正常, 就是看不到评论。
+  //
+  //  实测 (2026-10): 热缓存下必现, 冷缓存偶尔侥幸通过 —— 典型的竞态。
+  //  所以这里等 DOMContentLoaded 的监听器跑完 (主题的 KaTeX 就在里面),
+  //  再推迟一拍初始化, 顺序就确定了。
+  const start = () => init({
+    el: "#waline",
+    serverURL: "https://comment.bigfisharc.cn",
+    lang: "zh-CN",
+    // 主题的深色模式是 <html class="dark">, 传选择器让评论框跟着切
+    dark: "html.dark",
+    // 关掉图片上传: 默认实现是把图片 base64 塞进评论正文, 一张几 MB 的图
+    // 就是 Postgres 里一行几 MB 的数据, 而且没有回收机制。要开的话得自己接
+    // 对象存储 (RustFS 是 S3 兼容, 见 README「评论系统」)。
+    imageUploader: false,
+    // 默认表情包走 unpkg (国内不稳), 换成 npmmirror 镜像
+    emoji: ["https://registry.npmmirror.com/@waline/emojis/1.1.0/files/weibo"],
+    // 只要求填昵称, 邮箱和网址选填 —— 降低评论门槛
+    requiredMeta: ["nick"],
+    pageSize: 10,
+  });
+
+  // 顺便把评论区从 KaTeX 的扫描范围里摘出去。主题是在「调用时」才去读
+  // window.renderMathInElement 的, 所以这里包一层就能生效。
+  // 上面那个顺序修复是针对当前主题的; 这一层是防守用的: 万一将来主题的
+  // KaTeX 监听器注册得比我们早/晚发生变化, 也轮不到它来动 Vue 的 DOM。
+  const scopeKatex = () => {
+    const orig = window.renderMathInElement;
+    if (typeof orig !== "function" || orig.__walineScoped) return;
+    const scoped = (el, opts) => orig(el, Object.assign({}, opts || {}, {
+      ignoredClasses: [].concat((opts || {}).ignoredClasses || [], "waline-comments"),
+    }));
+    scoped.__walineScoped = true;
+    window.renderMathInElement = scoped;
+  };
+
+  const boot = () => { scopeKatex(); start(); };
+
+  if (document.readyState === "loading") {
+    // setTimeout 保证排在所有 DOMContentLoaded 监听器之后
+    document.addEventListener("DOMContentLoaded", () => setTimeout(boot, 0), { once: true });
+  } else {
+    setTimeout(boot, 0);
+  }</script></article></main><footer class="mx-auto flex lg:mt-5 max-w-3xl flex-wrap items-center px-4 py-3 text-sm opacity-60"><div class="mr-auto basis-full lg:basis-1/2">© 2026 bigfish | <a rel="noopener noreferrer external" href=https://creativecommons.org/licenses/by-sa/4.0/deed.zh target=_blank>CC BY-SA 4.0</a></div><div class="flex basis-full lg:basis-1/2 lg:justify-end"><span class="mr-6 lg:ml-6"> <a class=link href=https://www.getzola.org/ target=_blank>基于 Zola 制作</a> </span><a class=link href=https://www.getzola.org/themes/linkita/ target=_blank>✎ Linkita</a></div></footer><link href="https://blog.bigfisharc.cn/katex/katex.min.css?h=fd96a906320ab1dd35cb" rel=stylesheet><script src="https://blog.bigfisharc.cn/katex/katex.min.js?h=155f6c2d673c5912e3b4" defer></script><script src="https://blog.bigfisharc.cn/katex/contrib/auto-render.min.js?h=e5372d199bcdae8b4de7" defer></script><script>document.addEventListener("DOMContentLoaded", window.zolaTheme.katex.init);</script><script type=module>import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  const blocks = document.querySelectorAll('pre code[data-lang="mermaid"]');
+  blocks.forEach((code) => {
+    const diagram = document.createElement('pre');
+    diagram.className = 'mermaid bg-inherit';
+    diagram.setAttribute('translate', 'no');
+    diagram.textContent = code.textContent;
+    code.closest('pre').replaceWith(diagram);
+  });
+
+  if (blocks.length) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
+    });
+    await mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+    document.dispatchEvent(new Event('mermaid:rendered'));
+  }</script><script>(() => {
+  const enableMermaidZoom = () => {
+    const diagrams = document.querySelectorAll('article .mermaid:not(.article-mermaid--zoomable)');
+    if (!diagrams.length) return;
+
+    const lightbox = document.createElement('div');
+    lightbox.className = 'article-mermaid-lightbox';
+    lightbox.hidden = true;
+    lightbox.setAttribute('role', 'dialog');
+    lightbox.setAttribute('aria-modal', 'true');
+    lightbox.setAttribute('aria-label', '流程图预览');
+    lightbox.innerHTML = `
+      <div class="article-mermaid-lightbox__toolbar" role="toolbar" aria-label="流程图缩放控制">
+        <button type="button" data-mermaid-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+        <button type="button" data-mermaid-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+        <button type="button" data-mermaid-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+        <button type="button" data-mermaid-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+        <button type="button" data-mermaid-action="close" title="关闭（Esc）" aria-label="关闭流程图预览">×</button>
+      </div>
+      <div class="article-mermaid-lightbox__canvas"></div>
+    `;
+    document.body.appendChild(lightbox);
+
+    const canvas = lightbox.querySelector('.article-mermaid-lightbox__canvas');
+    const zoomOutButton = lightbox.querySelector('[data-mermaid-action="zoom-out"]');
+    const resetButton = lightbox.querySelector('[data-mermaid-action="reset"]');
+    const zoomInButton = lightbox.querySelector('[data-mermaid-action="zoom-in"]');
+    const fullscreenButton = lightbox.querySelector('[data-mermaid-action="fullscreen"]');
+    const closeButton = lightbox.querySelector('[data-mermaid-action="close"]');
+    let lastFocusedDiagram = null;
+    let zoomSvg = null;
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let spaceHeld = false;
+    let dragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginX = 0;
+    let dragOriginY = 0;
+
+    const updateZoom = () => {
+      if (!zoomSvg) return;
+      zoomSvg.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+      zoomSvg.style.transformOrigin = 'center center';
+      resetButton.textContent = `${Math.round(scale * 100)}%`;
+    };
+
+    const close = () => {
+      lightbox.hidden = true;
+      canvas.replaceChildren();
+      zoomSvg = null;
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      document.body.style.removeProperty('overflow');
+      if (lastFocusedDiagram) lastFocusedDiagram.focus();
+    };
+
+    const open = (diagram) => {
+      lastFocusedDiagram = diagram;
+      const svg = diagram.querySelector('svg');
+      if (!svg) return;
+      canvas.replaceChildren(svg.cloneNode(true));
+      zoomSvg = canvas.querySelector('svg');
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+      lightbox.hidden = false;
+      document.body.style.overflow = 'hidden';
+      closeButton.focus();
+    };
+
+    diagrams.forEach((diagram) => {
+      diagram.tabIndex = 0;
+      diagram.setAttribute('role', 'button');
+      diagram.setAttribute('aria-label', '点击放大流程图');
+      diagram.classList.add('article-mermaid--zoomable');
+      diagram.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        open(diagram);
+      });
+      diagram.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        open(diagram);
+      });
+    });
+
+    closeButton.addEventListener('click', close);
+    zoomInButton.addEventListener('click', () => {
+      scale = Math.min(4, scale + 0.25);
+      updateZoom();
+    });
+    zoomOutButton.addEventListener('click', () => {
+      scale = Math.max(0.5, scale - 0.25);
+      updateZoom();
+    });
+    resetButton.addEventListener('click', () => {
+      scale = 1;
+      offsetX = 0;
+      offsetY = 0;
+      updateZoom();
+    });
+    fullscreenButton.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else if (lightbox.requestFullscreen) {
+        await lightbox.requestFullscreen();
+      }
+    });
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!spaceHeld || !zoomSvg) return;
+      event.preventDefault();
+      dragging = true;
+      canvas.classList.add('article-pan--dragging');
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = offsetX;
+      dragOriginY = offsetY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (!dragging) return;
+      offsetX = dragOriginX + event.clientX - dragStartX;
+      offsetY = dragOriginY + event.clientY - dragStartY;
+      updateZoom();
+    });
+    const stopDragging = (event) => {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('article-pan--dragging');
+      if (event?.pointerId !== undefined && canvas.hasPointerCapture(event.pointerId)) {
+        canvas.releasePointerCapture(event.pointerId);
+      }
+    };
+    canvas.addEventListener('pointerup', stopDragging);
+    canvas.addEventListener('pointercancel', stopDragging);
+
+    canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      scale = Math.max(0.5, Math.min(4, scale + (event.deltaY < 0 ? 0.1 : -0.1)));
+      updateZoom();
+    }, { passive: false });
+
+    closeButton.addEventListener('click', close);
+    lightbox.addEventListener('click', (event) => {
+      if (event.target === lightbox) close();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = true;
+        canvas.classList.add('article-pan--ready');
+        if (!lightbox.hidden) event.preventDefault();
+      }
+      if (lightbox.hidden) return;
+      if (event.key === 'Escape') close();
+      if (event.key === '+' || event.key === '=') {
+        scale = Math.min(4, scale + 0.25);
+        updateZoom();
+      }
+      if (event.key === '-' || event.key === '_') {
+        scale = Math.max(0.5, scale - 0.25);
+        updateZoom();
+      }
+      if (event.key === '0') {
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
+        updateZoom();
+      }
+      if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+    });
+    document.addEventListener('keyup', (event) => {
+      if (event.code === 'Space') {
+        spaceHeld = false;
+        canvas.classList.remove('article-pan--ready');
+        stopDragging();
+      }
+    });
+  };
+
+  document.addEventListener('mermaid:rendered', enableMermaidZoom, { once: true });
+})();</script><script>(() => {
+  const shareSlug = "doR4UQobxxnZCqD2";
+  const stats = [...document.querySelectorAll('.umami-page-stats[data-umami-path]')];
+  if (!stats.length) return;
+
+  const baseUrl = "https://stat.bigfisharc.cn";
+  const statsUrl = `${baseUrl}/api/websites/355a9974-21d0-4b4d-84a2-820942ba1d4e/stats`;
+  const shareUrl = `${baseUrl}/api/share/${shareSlug}`;
+
+  fetch(shareUrl).then(response => {
+    if (!response.ok) throw new Error(`share: ${response.status}`);
+    return response.json();
+  }).then(share => {
+    const headers = {
+      'x-umami-share-context': 'share',
+      'x-umami-share-token': share.token,
+    };
+
+    return Promise.all(stats.map(stat => {
+      const params = new URLSearchParams({
+        startAt: '0',
+        endAt: String(Date.now()),
+        path: stat.dataset.umamiPath,
+      });
+
+      return fetch(`${statsUrl}?${params}`, { headers })
+        .then(response => {
+          if (!response.ok) throw new Error(`stats: ${response.status}`);
+          return response.json();
+        })
+        .then(data => ({ stat, data }));
+    }));
+  }).then(results => {
+    results.forEach(({ stat, data }) => {
+      const pageviews = Number(data.pageviews);
+      const visitors = Number(data.visitors);
+      if (!Number.isFinite(pageviews) || !Number.isFinite(visitors)) return;
+      stat.querySelector('[data-umami-pageviews]').textContent = pageviews.toLocaleString('zh-CN');
+      stat.querySelector('[data-umami-visitors]').textContent = visitors.toLocaleString('zh-CN');
+      stat.hidden = false;
+    });
+  }).catch(() => {});
+})();</script><script>(() => {
+  const images = document.querySelectorAll('article > section img:not(.katex img)');
+  if (!images.length) return;
+
+  const lightbox = document.createElement('div');
+  lightbox.className = 'article-image-lightbox';
+  lightbox.hidden = true;
+  lightbox.setAttribute('role', 'dialog');
+  lightbox.setAttribute('aria-modal', 'true');
+  lightbox.setAttribute('aria-label', '图片预览');
+  lightbox.innerHTML = `
+    <div class="article-image-lightbox__toolbar" role="toolbar" aria-label="图片缩放控制">
+      <button type="button" data-image-action="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+      <button type="button" data-image-action="reset" title="重置（0）" aria-label="重置大小">100%</button>
+      <button type="button" data-image-action="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+      <button type="button" data-image-action="fullscreen" title="全屏（F）" aria-label="切换全屏">⛶</button>
+      <button type="button" data-image-action="close" title="关闭（Esc）" aria-label="关闭图片预览">×</button>
+    </div>
+    <img class="article-image-lightbox__image" alt="">
+    <div class="article-image-lightbox__caption"></div>
+  `;
+  document.body.appendChild(lightbox);
+
+  const preview = lightbox.querySelector('.article-image-lightbox__image');
+  const caption = lightbox.querySelector('.article-image-lightbox__caption');
+  const zoomOutButton = lightbox.querySelector('[data-image-action="zoom-out"]');
+  const resetButton = lightbox.querySelector('[data-image-action="reset"]');
+  const zoomInButton = lightbox.querySelector('[data-image-action="zoom-in"]');
+  const fullscreenButton = lightbox.querySelector('[data-image-action="fullscreen"]');
+  const closeButton = lightbox.querySelector('[data-image-action="close"]');
+  let lastFocusedImage = null;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let spaceHeld = false;
+  let dragging = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const updateZoom = () => {
+    preview.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+    resetButton.textContent = `${Math.round(scale * 100)}%`;
+  };
+
+  const close = () => {
+    lightbox.hidden = true;
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    document.body.style.removeProperty('overflow');
+    if (lastFocusedImage) lastFocusedImage.focus();
+  };
+
+  const open = (image) => {
+    lastFocusedImage = image;
+    preview.src = image.currentSrc || image.src;
+    preview.alt = image.alt || '';
+    caption.textContent = image.alt || '';
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+    lightbox.hidden = false;
+    document.body.style.overflow = 'hidden';
+    closeButton.focus();
+  };
+
+  images.forEach((image) => {
+    image.classList.add('article-content-image');
+    image.tabIndex = 0;
+    image.setAttribute('role', 'button');
+    image.setAttribute('aria-label', image.alt ? `放大图片：${image.alt}` : '放大图片');
+    image.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(image);
+    });
+    image.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      open(image);
+    });
+  });
+
+  const changeZoom = (delta) => {
+    scale = Math.max(0.5, Math.min(4, scale + delta));
+    updateZoom();
+  };
+  closeButton.addEventListener('click', close);
+  zoomInButton.addEventListener('click', () => changeZoom(0.25));
+  zoomOutButton.addEventListener('click', () => changeZoom(-0.25));
+  resetButton.addEventListener('click', () => {
+    scale = 1;
+    offsetX = 0;
+    offsetY = 0;
+    updateZoom();
+  });
+  fullscreenButton.addEventListener('click', async () => {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (lightbox.requestFullscreen) await lightbox.requestFullscreen();
+  });
+  lightbox.addEventListener('pointerdown', (event) => {
+    if (!spaceHeld) return;
+    event.preventDefault();
+    dragging = true;
+    lightbox.classList.add('article-pan--dragging');
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    dragOriginX = offsetX;
+    dragOriginY = offsetY;
+    lightbox.setPointerCapture(event.pointerId);
+  });
+  lightbox.addEventListener('pointermove', (event) => {
+    if (!dragging) return;
+    offsetX = dragOriginX + event.clientX - dragStartX;
+    offsetY = dragOriginY + event.clientY - dragStartY;
+    updateZoom();
+  });
+  const stopDragging = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    lightbox.classList.remove('article-pan--dragging');
+    if (event?.pointerId !== undefined && lightbox.hasPointerCapture(event.pointerId)) {
+      lightbox.releasePointerCapture(event.pointerId);
+    }
+  };
+  lightbox.addEventListener('pointerup', stopDragging);
+  lightbox.addEventListener('pointercancel', stopDragging);
+
+  lightbox.addEventListener('wheel', (event) => {
+    if (!lightbox.hidden) {
+      event.preventDefault();
+      changeZoom(event.deltaY < 0 ? 0.1 : -0.1);
+    }
+  }, { passive: false });
+  lightbox.addEventListener('click', (event) => {
+    if (event.target === lightbox) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = true;
+      lightbox.classList.add('article-pan--ready');
+      if (!lightbox.hidden) event.preventDefault();
+    }
+    if (lightbox.hidden) return;
+    if (event.key === 'Escape') close();
+    if (event.key === '+' || event.key === '=') changeZoom(0.25);
+    if (event.key === '-' || event.key === '_') changeZoom(-0.25);
+    if (event.key === '0') { scale = 1; offsetX = 0; offsetY = 0; updateZoom(); }
+    if (event.key.toLowerCase() === 'f') fullscreenButton.click();
+  });
+  document.addEventListener('keyup', (event) => {
+    if (event.code === 'Space') {
+      spaceHeld = false;
+      lightbox.classList.remove('article-pan--ready');
+      stopDragging();
+    }
+  });
+})();</script>
